@@ -389,7 +389,7 @@ local function update_boss(dt, ctx)
     end
 end
 
-local function update_loot(dt)
+local function update_loot(dt, ctx)
     for i = 1, #loot_props do
         local l = loot_props[i]
         if l.active then
@@ -397,7 +397,16 @@ local function update_loot(dt)
                 local k = karts[j]
                 if not k.eliminated and k.respawn_timer <= 0 then
                     local dx, dz = k.pos.x - l.x, k.pos.z - l.z
-                    if dx * dx + dz * dz < 5.8 and math.abs(k.pos.y - l.y) < 2.2 then
+                    if dx * dx + dz * dz < 5.8 and math.abs(k.pos.y - l.y) < 2.2 and l.kind == "tnt_barrel" then
+                        -- Explosive barrel (T5.1): blast hits everyone close, leaves one TNT block
+                        l.active = false
+                        l.timer = LOOT_RESPAWN
+                        msg.post(l.id, "disable")
+                        weapon_system.explode(l.x, l.y, l.z, 4.5, 40, nil, karts, ctx, "barrel")
+                        pool_manager.spawn_shard(l.x, l.y + 0.8, l.z, 0, 1, true, "tnt")
+                        harness.beacon("loot_break", { sub = l.kind, by_player = k.is_player })
+                        break
+                    elseif dx * dx + dz * dz < 5.8 and math.abs(k.pos.y - l.y) < 2.2 then
                         l.active = false
                         l.timer = LOOT_RESPAWN
                         msg.post(l.id, "disable")
@@ -625,6 +634,11 @@ function M.start(event_override)
         for i = 1, #geom.decor do
             local dc = geom.decor[i]
             spawn_track_prop(geom.decor_model, vmath.vector3(dc.x, dc.y, dc.z), i * 0.9, dc.s)
+        end
+        -- Biome scenery from the generator (mesas, mine tunnels, ice spires, lava falls, ramp gate)
+        for i = 1, #(geom.scenery or {}) do
+            local sc = geom.scenery[i]
+            spawn_track_prop(sc.model, vmath.vector3(sc.x, sc.y, sc.z), sc.yaw, sc.s)
         end
 
         local sy = geom.start_yaw
@@ -1181,7 +1195,7 @@ function M.update(dt)
     weapon_system.update(dt, karts, ctx)
     update_markers(dt)
     update_player_audio()
-    update_loot(dt)
+    update_loot(dt, ctx)
     if active_event.mode == "boss" then update_boss(dt, ctx) end
     pool_manager.update_blasts(dt)
     if (state.flash or 0) > 0 then state.flash = math.max(0, state.flash - dt * 3.2) end

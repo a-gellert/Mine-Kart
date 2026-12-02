@@ -657,6 +657,64 @@ function generatePropModels() {
     }
     writeModel("fx_blast", m);
   }
+  // ---- T5.1 biome scenery -------------------------------------------------------------
+  // Canyon mesa: stacked, stepped rock blocks
+  {
+    const m = new MeshBuilder();
+    m.addBox(0, 2.5, 0, 9.0, 5.0, 7.5, 10, 2, 11, 2);
+    m.addBox(0.8, 6.5, -0.5, 6.5, 3.0, 5.5, 11, 2, 10, 2);
+    m.addBox(-0.6, 9.2, 0.4, 3.8, 2.4, 3.4, 10, 2, 11, 2);
+    m.addBox(3.6, 1.2, 3.2, 2.4, 2.4, 2.0, 11, 2);
+    writeModel("rock_mesa", m);
+  }
+  // Mine tunnel: three timber portal frames + plank roof + lantern, spans the road (20 m wide)
+  {
+    const m = new MeshBuilder();
+    for (const z of [-4, 0, 4]) {
+      m.addBox(-10.4, 3.2, z, 1.0, 6.4, 1.0, 8, 2);
+      m.addBox(10.4, 3.2, z, 1.0, 6.4, 1.0, 8, 2);
+      m.addBox(0, 6.7, z, 22.0, 1.0, 1.0, 9, 2);
+    }
+    m.addBox(0, 7.35, 0, 22.0, 0.3, 9.2, 9, 2);
+    m.addBox(0, 6.0, 0, 0.6, 0.6, 0.6, 9, 14); // lantern glow
+    writeModel("mine_tunnel", m);
+  }
+  // Ice spire: crystal stack
+  {
+    const m = new MeshBuilder();
+    m.addBox(0, 2.0, 0, 3.0, 4.0, 3.0, 10, 1, 7, 2);
+    m.addBox(0.3, 5.5, 0.2, 2.0, 3.0, 2.0, 11, 1, 7, 2);
+    m.addBox(-0.2, 8.0, 0, 1.1, 2.0, 1.1, 11, 1);
+    m.addBox(1.8, 1.4, -1.2, 1.2, 2.8, 1.2, 11, 1);
+    writeModel("ice_spire", m);
+  }
+  // Lava fall: basalt cliff with a glowing lava column and a pool
+  {
+    const m = new MeshBuilder();
+    m.addBox(0, 6.0, -1.2, 6.0, 12.0, 2.6, 12, 2);
+    m.addBox(0, 5.6, 0.3, 1.8, 11.2, 0.8, 2, 14, 3, 14);
+    m.addBox(0, 0.15, 1.6, 4.6, 0.3, 3.0, 2, 14, 3, 14);
+    writeModel("lava_fall", m);
+  }
+  // Ramp arch: glowing gate over the kicker ramp before every jump gap
+  {
+    const m = new MeshBuilder();
+    // posts beyond the guard walls (halfW + shoulder < 10 m), no colliders needed
+    m.addBox(-10.4, 3.6, 0, 1.0, 7.2, 1.0, 2, 3);
+    m.addBox(10.4, 3.6, 0, 1.0, 7.2, 1.0, 2, 3);
+    m.addBox(0, 7.4, 0, 21.8, 0.9, 1.0, 2, 3);
+    for (let i = -3; i <= 3; i++) m.addBox(i * 2.0, 7.4, 0.55, 1.0, 0.5, 0.12, i % 2 === 0 ? 0 : 1, 14);
+    writeModel("ramp_arch", m);
+  }
+  // Explosive roadside TNT barrel
+  {
+    const m = new MeshBuilder();
+    m.addBox(0, 0.6, 0, 1.0, 1.2, 1.0, 8, 1, 9, 1);
+    m.addBox(0, 0.6, 0, 1.06, 0.22, 1.06, 9, 1);
+    m.addBox(0, 1.28, 0, 0.18, 0.18, 0.18, 2, 14); // fuse
+    writeModel("tnt_barrel", m);
+  }
+
   // Garage ghost voxel (placement preview): a slightly oversized glowing cube
   {
     const m = new MeshBuilder();
@@ -1080,16 +1138,61 @@ function buildAllTracks() {
     generatedLua.push(`      { x = ${(fr2.p[0] + fr2.right[0] * 2.5).toFixed(2)}, y = ${fr2.p[1].toFixed(2)}, z = ${(fr2.p[2] + fr2.right[2] * 2.5).toFixed(2)}, yaw = ${yaw2.toFixed(4)}, kind = "${spec.shortcutModel}" },`);
     generatedLua.push(`    },`);
     // Roadside loot: crates / ore veins 5 m off the racing line on alternating sides, away
-    // from ramps, gaps and the bridge.
+    // from ramps, gaps and the bridge; plus explosive TNT barrels on the road edge (T5.1).
+    const nearSpecial = (li) => (li >= spec.bridgeRange[0] - 2 && li <= spec.bridgeRange[1] + 2) ||
+      (li >= spec.jumpGap[0] - 3 && li <= spec.jumpGap[1] + 1);
     generatedLua.push(`    loot = {`);
     const lootFrames = [12, 24, 40, 58, 86, 100, 112];
     lootFrames.forEach((li, n) => {
-      if (li >= spec.bridgeRange[0] - 2 && li <= spec.bridgeRange[1] + 2) return;
-      if (li >= spec.jumpGap[0] - 3 && li <= spec.jumpGap[1] + 1) return;
+      if (nearSpecial(li)) return;
       const fr = frames[li], side = (n % 2 === 0) ? 1 : -1;
       const kind = (n % 3 === 2) ? "ore_vein" : "loot_crate";
       generatedLua.push(`      { x = ${(fr.p[0] + fr.right[0] * side * 5.0).toFixed(2)}, y = ${fr.p[1].toFixed(2)}, z = ${(fr.p[2] + fr.right[2] * side * 5.0).toFixed(2)}, kind = "${kind}" },`);
     });
+    [33, 70, 94, 117].forEach((li, n) => {
+      if (nearSpecial(li)) return;
+      const fr = frames[li], side = (n % 2 === 0) ? -1 : 1;
+      generatedLua.push(`      { x = ${(fr.p[0] + fr.right[0] * side * (halfW - 1.4)).toFixed(2)}, y = ${fr.p[1].toFixed(2)}, z = ${(fr.p[2] + fr.right[2] * side * (halfW - 1.4)).toFixed(2)}, kind = "tnt_barrel" },`);
+    });
+    generatedLua.push(`    },`);
+
+    // Biome scenery (visual only, no colliders). Off-road pieces must keep clear of EVERY part
+    // of the spline (tracks loop close to themselves), spanning pieces sit on straight frames.
+    const clearOfTrack = (x, z, minD) => samples.every((s) => Math.hypot(s[0] - x, s[2] - z) > minD);
+    const scenery = [];
+    const fyaw = (fr) => Math.atan2(fr.fwd[0], fr.fwd[2]);
+    // glowing gate over the kicker ramp
+    { const fr = frames[(spec.jumpGap[0] - 2 + N) % N]; scenery.push({ x: fr.p[0], y: fr.p[1], z: fr.p[2], yaw: fyaw(fr), s: 1, model: "ramp_arch" }); }
+    const BIOME = {
+      atoll:   { model: "decor_totem", dists: [halfW + shW + 3.0], every: 9, s: [1.0, 1.4] },
+      canyon:  { model: "rock_mesa",   dists: [26, 34], every: 11, s: [0.8, 1.3] },
+      peaks:   { model: "ice_spire",   dists: [18, 27], every: 10, s: [0.9, 1.5] },
+      caldera: { model: "lava_fall",   dists: [20, 28], every: 13, s: [0.9, 1.2] },
+    }[spec.id];
+    if (BIOME) {
+      for (let i = 3, n = 0; i < N; i += BIOME.every, n++) {
+        if (nearSpecial(i)) continue;
+        const fr = frames[i], side = (n % 2 === 0) ? 1 : -1;
+        const d = BIOME.dists[n % BIOME.dists.length];
+        const x = fr.p[0] + fr.right[0] * side * d, z = fr.p[2] + fr.right[2] * side * d;
+        if (!clearOfTrack(x, z, halfW + shW + 2.5)) continue;
+        const s = BIOME.s[0] + ((n * 37) % 10) / 10 * (BIOME.s[1] - BIOME.s[0]);
+        // lava falls / mesas face the road
+        const yaw = Math.atan2(-fr.right[0] * side, -fr.right[2] * side);
+        scenery.push({ x, y: fr.p[1] - 0.5, z, yaw, s, model: BIOME.model });
+      }
+    }
+    if (spec.id === "canyon") {
+      for (const ti of [20, 100]) {
+        if (nearSpecial(ti)) continue;
+        const fr = frames[ti];
+        scenery.push({ x: fr.p[0], y: fr.p[1], z: fr.p[2], yaw: fyaw(fr), s: 1, model: "mine_tunnel" });
+      }
+    }
+    generatedLua.push(`    scenery = {`);
+    for (const sc of scenery) {
+      generatedLua.push(`      { x = ${sc.x.toFixed(2)}, y = ${sc.y.toFixed(2)}, z = ${sc.z.toFixed(2)}, yaw = ${sc.yaw.toFixed(4)}, s = ${sc.s.toFixed(2)}, model = "${sc.model}" },`);
+    }
     generatedLua.push(`    },`);
     generatedLua.push(`    bridges = {`);
     generatedLua.push(`      { x = ${bPos[0].toFixed(2)}, y = ${bPos[1].toFixed(2)}, z = ${bPos[2].toFixed(2)}, yaw = ${bYaw.toFixed(4)}, pitch = ${bPitch.toFixed(4)}, kind = "${spec.bridgeModel}", hp = 60 },`);

@@ -49,6 +49,41 @@ embedded_components {
   data: "prototype: \"/entities/pooled/shard.go\"\n"
 }
 embedded_components {
+  id: "tnt_barrel"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/tnt_barrel.go\"\n"
+}
+embedded_components {
+  id: "decor_totem"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/decor_totem.go\"\n"
+}
+embedded_components {
+  id: "rock_mesa"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/rock_mesa.go\"\n"
+}
+embedded_components {
+  id: "mine_tunnel"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/mine_tunnel.go\"\n"
+}
+embedded_components {
+  id: "ice_spire"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/ice_spire.go\"\n"
+}
+embedded_components {
+  id: "lava_fall"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/lava_fall.go\"\n"
+}
+embedded_components {
+  id: "ramp_arch"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/ramp_arch.go\"\n"
+}
+embedded_components {
   id: "ghost"
   type: "factory"
   data: "prototype: \"/entities/pooled/ghost.go\"\n"

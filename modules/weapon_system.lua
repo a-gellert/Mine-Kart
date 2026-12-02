@@ -258,6 +258,11 @@ local function explode_at(x, y, z, rad, dmg, owner, karts, ctx, weapon)
     end
 end
 
+-- Environmental blast (TNT barrels): same damage / FX / track evolution as gadget explosions
+function M.explode(x, y, z, rad, dmg, owner, karts, ctx, kind)
+    explode_at(x, y, z, rad, dmg, owner, karts, ctx, kind)
+end
+
 function M.update(dt, karts, ctx)
     -- 1. Roulette timers
     for i = 1, #karts do
