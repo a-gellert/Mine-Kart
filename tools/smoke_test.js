@@ -701,7 +701,75 @@ async function suiteAudio(baseUrl, port) {
   return run;
 }
 
-const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers, audio: suiteAudio };
+// T3.1 gadget feedback: incoming torpedo banner + blast flash; roadside loot burst & pickup
+async function suiteGadgets(baseUrl, port) {
+  const runs = [];
+  {
+    const run = new Run("gadgets:incoming");
+    const { cdp, close } = await launchChrome(port);
+    try {
+      await setViewport(cdp, 1280, 720);
+      await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1&bk_event=atoll&bk_incoming=torpedo" });
+      await run.step("race_start", () => waitBeacon(cdp, "race_start", 0, 60000));
+      await waitCanvasVisible(cdp).catch(() => {});
+      await run.step("go", () => waitBeacon(cdp, "go", 0, 20000));
+      const inc = await run.step("incoming torpedo warning", () => waitFor(async () => {
+        const s = await gameState(cdp); return s && s.incoming === "torpedo" ? { dist: +s.incoming_dist.toFixed(1) } : null;
+      }, 4000, "state.incoming == torpedo"));
+      if (inc) await run.shot(cdp, "gadgets_incoming_torpedo.png", { ground: SKY_COLORS });
+      const hit = await run.step("torpedo hits -> blast + flash", () => waitFor(async () => {
+        const s = await gameState(cdp);
+        const evs = await cdp.eval("window.__bk.events");
+        return s && s.flash > 0.1 && evs.some((e) => e.kind === "explosion" && e.weapon === "torpedo") ? { flash: +s.flash.toFixed(2) } : null;
+      }, 5000, "explosion + screen flash"));
+      if (hit) await run.shot(cdp, "gadgets_blast_flash.png");
+      await run.step("warning cleared after impact", () => waitFor(async () => {
+        const s = await gameState(cdp); return s && s.incoming === "";
+      }, 2000, "no incoming"));
+    } catch (e) {
+      run.failures.push("fatal: " + e.message);
+    } finally {
+      run.errors = cdp.errors;
+      run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+      await close();
+    }
+    runs.push(run);
+  }
+  {
+    const run = new Run("gadgets:loot");
+    const { cdp, close } = await launchChrome(port);
+    try {
+      await setViewport(cdp, 1280, 720);
+      const s = await driveEvent(cdp, run, baseUrl, { id: "atoll", mode: "cup", track: "atoll" }, {
+        laps: 1, lane: -5, speed: 2,
+        onState: async (st, w) => {
+          if (st.looted > 0 && !w.shotsTaken.has("loot")) {
+            w.shotsTaken.add("loot");
+            await run.shot(cdp, "gadgets_loot_pickup.png", { ground: SKY_COLORS });
+          }
+        },
+      });
+      if (s) {
+        const evs = run.beacons = (await cdp.eval("window.__bk.events").catch(() => [])) || [];
+        const byPlayer = evs.filter((e) => e.kind === "loot_break" && e.by_player).length;
+        console.log(`  info loot broken by player: ${byPlayer}`);
+        // the autopilot cuts corners between checkpoints, so it only crosses some loot spots
+        run.check(byPlayer >= 1, `player should burst roadside loot on its lane (got ${byPlayer})`);
+        run.check(run.shots.some((x) => /loot_pickup/.test(x)), "no loot block was collected");
+      }
+    } catch (e) {
+      run.failures.push("fatal: " + e.message);
+    } finally {
+      run.errors = cdp.errors;
+      run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+      await close();
+    }
+    runs.push(run);
+  }
+  return runs;
+}
+
+const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers, audio: suiteAudio, gadgets: suiteGadgets };
 
 async function main() {
   if (!fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {

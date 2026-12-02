@@ -25,6 +25,33 @@ function M.get_meteor_warnings()
     return meteor_warnings
 end
 
+-- Nearest homing torpedo locked on `kart`: returns distance (m) and bearing relative to the
+-- kart heading (rad, 0 = ahead, +pi/2 = left), or nil. A meteor marked on the kart -> "meteor".
+function M.get_incoming(kart)
+    if not kart then return nil end
+    local best_d, best_b = nil, 0
+    local projs = pool_manager.get_projectiles()
+    for i = 1, #projs do
+        local p = projs[i]
+        if p.active and p.kind == "torpedo" and p.target == kart then
+            local dx, dz = p.pos.x - kart.pos.x, p.pos.z - kart.pos.z
+            local d = math.sqrt(dx * dx + dz * dz)
+            if not best_d or d < best_d then
+                best_d = d
+                local b = math.atan2(dx, dz) - kart.yaw
+                while b > math.pi do b = b - math.pi * 2 end
+                while b < -math.pi do b = b + math.pi * 2 end
+                best_b = b
+            end
+        end
+    end
+    if best_d then return "torpedo", best_d, best_b end
+    for i = 1, #meteor_warnings do
+        if meteor_warnings[i].target == kart then return "meteor", 0, 0 end
+    end
+    return nil
+end
+
 function M.start_roulette(kart, guaranteed_id)
     if kart.weapon or kart.roulette_timer > 0 then return end
     kart.roulette_timer = kart.stats.roulette_delay or 1.2
@@ -195,9 +222,17 @@ function M.fire(kart, fire_back, karts, ctx)
     return true
 end
 
+local BLAST_RGB = {
+    torpedo = { 1.0, 1.7, 0.6 },  -- creeper green-white
+    meteor  = { 1.9, 0.7, 0.45 }, -- obsidian fire
+}
+
 local function explode_at(x, y, z, rad, dmg, owner, karts, ctx, weapon)
     audio.play("explosion", 0.8)
     harness.beacon("explosion", { weapon = weapon or "", by_player = (owner and owner.is_player) or false })
+    local c = BLAST_RGB[weapon] or { 1.6, 0.9, 0.35 }
+    pool_manager.spawn_blast(x, y, z, rad * 0.75, c[1], c[2], c[3], 0.34)
+    if ctx.on_flash then ctx.on_flash(x, y, z, rad) end
     pool_manager.spawn_decal("crater", vmath.vector3(x, y, z), 14.0, 2.6, owner)
     for _ = 1, 8 do
         pool_manager.spawn_shard(x, y + 0.5, z, 2, 14, false)

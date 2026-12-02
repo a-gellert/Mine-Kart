@@ -109,6 +109,11 @@ embedded_components {
   data: "sound: \"/assets/sfx/drift.wav\"\n"
 }
 embedded_components {
+  id: "alarm"
+  type: "sound"
+  data: "sound: \"/assets/sfx/alarm.wav\"\n"
+}
+embedded_components {
   id: "engine_loop"
   type: "sound"
   data: "sound: \"/assets/sfx/engine_loop.wav\"\nlooping: 1\ngain: 0.0\n"

@@ -13,6 +13,9 @@ local SPARK_COUNT = 120
 local next_spark = 1
 local spark_scale = vmath.vector3(1, 1, 1)
 local rings = {}
+local blasts = {}
+local next_blast = 1
+local blast_scale = vmath.vector3(1, 1, 1)
 local projectiles = {}
 local decals = {}
 local kart_slots = {}
@@ -121,6 +124,14 @@ function M.init()
         }
     end
 
+    -- 2b'. Explosion balls
+    for i = 1, 6 do
+        local id = factory.create("/factories#blast", HIDDEN_POS)
+        msg.post(id, "disable")
+        blasts[i] = { id = id, url = msg.url(nil, id, "mesh"), active = false, t = 0, dur = 0.3, rad = 1,
+            col = vmath.vector4(1, 1, 1, 1) }
+    end
+
     -- 2c. Meteor impact warning rings
     for i = 1, 4 do
         local id = factory.create("/factories#warn_ring", HIDDEN_POS)
@@ -202,9 +213,48 @@ function M.clear_race_pools()
         rings[i].on = false
         msg.post(rings[i].id, "disable")
     end
+    for i = 1, #blasts do
+        blasts[i].active = false
+        msg.post(blasts[i].id, "disable")
+    end
 end
 
 function M.get_rings() return rings end
+
+-- Expanding, fading voxel explosion ball (radius grows to `rad` over `dur`)
+function M.spawn_blast(x, y, z, rad, r, g, b, dur)
+    local bl = blasts[next_blast]
+    next_blast = (next_blast % #blasts) + 1
+    if not bl.active then msg.post(bl.id, "enable") end
+    bl.active = true
+    bl.t = 0
+    bl.dur = dur or 0.32
+    bl.rad = rad or 3
+    bl.col.x, bl.col.y, bl.col.z, bl.col.w = r or 1.6, g or 0.9, b or 0.35, 1
+    go.set_position(vmath.vector3(x, y + 0.8, z), bl.id)
+    blast_scale.x, blast_scale.y, blast_scale.z = 0.3, 0.3, 0.3
+    go.set_scale(blast_scale, bl.id)
+end
+
+function M.update_blasts(dt)
+    for i = 1, #blasts do
+        local bl = blasts[i]
+        if bl.active then
+            bl.t = bl.t + dt
+            local k = bl.t / bl.dur
+            if k >= 1 then
+                bl.active = false
+                msg.post(bl.id, "disable")
+            else
+                local s = bl.rad * (0.25 + 0.75 * (1 - (1 - k) * (1 - k)))
+                blast_scale.x, blast_scale.y, blast_scale.z = s, s * 0.8, s
+                go.set_scale(blast_scale, bl.id)
+                bl.col.w = (1 - k) * (1 - k)
+                go.set(bl.url, "tint", bl.col)
+            end
+        end
+    end
+end
 
 -- Emissive spark: colour (r,g,b) fades out over ttl, shrinks, falls with light gravity
 function M.spawn_spark(x, y, z, vx, vy, vz, r, g, b, ttl, size)

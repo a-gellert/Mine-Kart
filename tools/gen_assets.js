@@ -645,6 +645,36 @@ function generatePropModels() {
     m.addBox(0, 0.12, 0, 0.9, 0.2, 0.9, 10, 14); // bullseye
     writeModel("fx_warn_ring", m);
   }
+  // Explosion: chunky voxel ball (unit radius, scaled at runtime to the blast radius)
+  {
+    const m = new MeshBuilder();
+    m.addBox(0, 0, 0, 1.5, 1.5, 1.5, 11, 14);
+    m.addBox(0, 0, 0, 2.0, 0.9, 0.9, 11, 14);
+    m.addBox(0, 0, 0, 0.9, 2.0, 0.9, 11, 14);
+    m.addBox(0, 0, 0, 0.9, 0.9, 2.0, 11, 14);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      m.addBox(sx * 0.62, sy * 0.62, sz * 0.62, 0.55, 0.55, 0.55, 11, 14);
+    }
+    writeModel("fx_blast", m);
+  }
+  // Roadside loot crate (wood, gold "?" bands) and ore vein (stone with glowing ore studs)
+  {
+    const m = new MeshBuilder();
+    m.addBox(0, 0.55, 0, 1.1, 1.1, 1.1, 0, 1, 1, 1);
+    m.addBox(0, 0.55, 0, 1.16, 0.18, 1.16, 9, 14);
+    m.addBox(0, 0.55, 0, 0.18, 1.16, 1.16, 9, 14);
+    writeModel("loot_crate", m);
+  }
+  {
+    const m = new MeshBuilder();
+    m.addBox(0, 0.62, 0, 1.3, 1.24, 1.3, 2, 1, 3, 1);
+    m.addBox(0.4, 0.95, 0.66, 0.3, 0.3, 0.12, 13, 14);   // ender violet
+    m.addBox(-0.35, 0.45, 0.66, 0.3, 0.3, 0.12, 4, 14);  // redstone glow
+    m.addBox(0.66, 0.4, -0.3, 0.12, 0.3, 0.3, 6, 14);    // ice blue
+    m.addBox(-0.66, 0.9, 0.2, 0.12, 0.3, 0.3, 13, 14);
+    m.addBox(0.1, 1.25, -0.2, 0.3, 0.12, 0.3, 4, 14);
+    writeModel("ore_vein", m);
+  }
 }
 
 // ============================================================================
@@ -1042,6 +1072,18 @@ function buildAllTracks() {
     const fr2 = frames[72];
     const yaw2 = Math.atan2(fr2.fwd[0], fr2.fwd[2]);
     generatedLua.push(`      { x = ${(fr2.p[0] + fr2.right[0] * 2.5).toFixed(2)}, y = ${fr2.p[1].toFixed(2)}, z = ${(fr2.p[2] + fr2.right[2] * 2.5).toFixed(2)}, yaw = ${yaw2.toFixed(4)}, kind = "${spec.shortcutModel}" },`);
+    generatedLua.push(`    },`);
+    // Roadside loot: crates / ore veins 5 m off the racing line on alternating sides, away
+    // from ramps, gaps and the bridge.
+    generatedLua.push(`    loot = {`);
+    const lootFrames = [12, 24, 40, 58, 86, 100, 112];
+    lootFrames.forEach((li, n) => {
+      if (li >= spec.bridgeRange[0] - 2 && li <= spec.bridgeRange[1] + 2) return;
+      if (li >= spec.jumpGap[0] - 3 && li <= spec.jumpGap[1] + 1) return;
+      const fr = frames[li], side = (n % 2 === 0) ? 1 : -1;
+      const kind = (n % 3 === 2) ? "ore_vein" : "loot_crate";
+      generatedLua.push(`      { x = ${(fr.p[0] + fr.right[0] * side * 5.0).toFixed(2)}, y = ${fr.p[1].toFixed(2)}, z = ${(fr.p[2] + fr.right[2] * side * 5.0).toFixed(2)}, kind = "${kind}" },`);
+    });
     generatedLua.push(`    },`);
     generatedLua.push(`    bridges = {`);
     generatedLua.push(`      { x = ${bPos[0].toFixed(2)}, y = ${bPos[1].toFixed(2)}, z = ${bPos[2].toFixed(2)}, yaw = ${bYaw.toFixed(4)}, pitch = ${bPitch.toFixed(4)}, kind = "${spec.bridgeModel}", hp = 60 },`);

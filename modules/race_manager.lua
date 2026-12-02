@@ -32,6 +32,15 @@ local ghost_reported = {}
 local frame_no = 0        -- rendered frames (see M.on_frame)
 local arrows = {}         -- shortcut marker arrows { id, x, y, z, entry, phase }
 local broken_bridges = {} -- collapsed bridge entries (AI eases off before the ravine)
+local loot_props = {}     -- roadside crates / ore veins { id, x, y, z, kind, active, timer }
+
+-- Roadside loot (T3.1): any kart driving into a crate / ore vein bursts it into magnetic
+-- mini-blocks (collected by the player); it regrows after LOOT_RESPAWN seconds.
+local LOOT_RESPAWN = 25.0
+local LOOT_MATS = {
+    loot_crate = { "wood", "wood", "stone", "slime", "tnt" },
+    ore_vein = { "obsidian", "ice", "redstone", "stone" },
+}
 local active_event = nil
 
 local state = {
@@ -77,6 +86,7 @@ local function cleanup_track()
     ghost_reported = {}
     arrows = {}
     broken_bridges = {}
+    loot_props = {}
     weapon_system.reset()
     pool_manager.clear_race_pools()
     pool_manager.hide_all_karts()
@@ -325,6 +335,42 @@ end
 -- Track markers (T2.3): shortcut arrows bob & spin; meteor warning rings track their target,
 -- shrink and pulse faster as the impact approaches.
 -- ---------------------------------------------------------------------------------------------
+local function update_loot(dt)
+    for i = 1, #loot_props do
+        local l = loot_props[i]
+        if l.active then
+            for j = 1, #karts do
+                local k = karts[j]
+                if not k.eliminated and k.respawn_timer <= 0 then
+                    local dx, dz = k.pos.x - l.x, k.pos.z - l.z
+                    if dx * dx + dz * dz < 5.8 and math.abs(k.pos.y - l.y) < 2.2 then
+                        l.active = false
+                        l.timer = LOOT_RESPAWN
+                        msg.post(l.id, "disable")
+                        local mats = LOOT_MATS[l.kind] or LOOT_MATS.loot_crate
+                        local n = (l.kind == "ore_vein") and 3 or 5
+                        for _ = 1, n do
+                            local m = mats[math.random(#mats)]
+                            pool_manager.spawn_shard(l.x, l.y + 0.6, l.z, 0, 1, true, m)
+                        end
+                        burst_at(l.x, l.y + 0.6, l.z, 6, l.kind == "ore_vein" and 2 or 0, 1, 1.2)
+                        local near = player_kart and ((player_kart.pos.x - l.x) ^ 2 + (player_kart.pos.z - l.z) ^ 2) < 900
+                        if near then audio.play("crate_break", 0.7) end
+                        harness.beacon("loot_break", { sub = l.kind, by_player = k.is_player })
+                        break
+                    end
+                end
+            end
+        else
+            l.timer = l.timer - dt
+            if l.timer <= 0 then
+                l.active = true
+                msg.post(l.id, "enable")
+            end
+        end
+    end
+end
+
 local marker_pos = vmath.vector3()
 local ring_tint = vmath.vector4(1, 1, 1, 1)
 local ring_scale = vmath.vector3(1, 1, 1)
@@ -441,6 +487,7 @@ function M.start(event_override)
     state.shrink_timer = 0
     state.elim_count = 0
     state.bot_bounces = 0
+    state.flash = 0
     state.bot_respawns = 0
     state.bot_why = {}
     state.bot_fall_cp = {}
@@ -504,6 +551,11 @@ function M.start(event_override)
                 and vmath.vector4(1.5, 1.2, 0.3, 0.95) or vmath.vector4(1.1, 0.5, 1.6, 0.95))
             destructibles[id].arrow = arrow
             arrows[#arrows + 1] = { id = arrow, x = d.x, y = d.y + 3.6, z = d.z, entry = destructibles[id], phase = i * 1.7 }
+        end
+        for i = 1, #(geom.loot or {}) do
+            local l = geom.loot[i]
+            local id = spawn_track_prop(l.kind, vmath.vector3(l.x, l.y, l.z), i * 0.7)
+            loot_props[#loot_props + 1] = { id = id, x = l.x, y = l.y, z = l.z, kind = l.kind, active = true, timer = 0 }
         end
         for i = 1, #geom.bridges do
             local br = geom.bridges[i]
@@ -599,7 +651,11 @@ function M.snapshot()
     local armor = 0
     for _, c in pairs(p.grid) do if not c.is_core then armor = armor + 1 end end
     local eng_on, eng_pitch, eng_gain, drift_gain = audio.get_loop_state()
+    local inc_kind, inc_dist = weapon_system.get_incoming(p)
+    local looted = 0
+    for _, n in pairs(state.looted_blocks or {}) do looted = looted + n end
     return {
+        incoming = inc_kind or "", incoming_dist = inc_dist or 0, flash = state.flash or 0, looted = looted,
         eng_on = eng_on, eng_pitch = eng_pitch, eng_gain = eng_gain, drift_gain = drift_gain,
         screen = "race",
         mode = active_event and active_event.mode or "",
@@ -802,6 +858,8 @@ function M.update(dt)
             if harness.params.bk_give and weapons_db.WEAPONS[harness.params.bk_give] and player_kart then
                 player_kart.weapon = harness.params.bk_give
             end
+            -- QA (?bk_incoming=torpedo): a homing torpedo launched at the player shortly after GO
+            if harness.params.bk_incoming == "torpedo" then state.debug_incoming_t = 0.6 end
         end
         update_markers(dt)
         update_player_audio()
@@ -811,6 +869,18 @@ function M.update(dt)
     end
 
     state.race_time = state.race_time + dt
+
+    if state.debug_incoming_t then
+        state.debug_incoming_t = state.debug_incoming_t - dt
+        if state.debug_incoming_t <= 0 and player_kart then
+            state.debug_incoming_t = nil
+            local fx, fz = math.sin(player_kart.yaw), math.cos(player_kart.yaw)
+            local shooter = karts[#karts] ~= player_kart and karts[#karts] or nil
+            pool_manager.spawn_projectile("torpedo",
+                vmath.vector3(player_kart.pos.x - fx * 35, player_kart.pos.y + 0.85, player_kart.pos.z - fz * 35),
+                player_kart.yaw, shooter, player_kart, 1.0)
+        end
+    end
 
     local is_derby = (active_event.mode == "derby")
     local geom = is_derby and tracks_db.DERBY or (tracks_db.BIOMES[active_event.track] or tracks_db.BIOMES.atoll).geom
@@ -834,6 +904,14 @@ function M.update(dt)
         on_temp_wall_removed = function(id)
             destructibles[id] = nil
             solid_props[id] = nil
+        end,
+        -- Screen flash for blasts near the player (read by the HUD)
+        on_flash = function(x, y, z, rad)
+            if not player_kart then return end
+            local dx, dz = player_kart.pos.x - x, player_kart.pos.z - z
+            local d = math.sqrt(dx * dx + dz * dz)
+            local reach = rad * 2.4
+            if d < reach then state.flash = math.max(state.flash or 0, 0.12 + 0.5 * (1 - d / reach)) end
         end,
         on_explosion = function(ex, ey, ez, rad)
             -- Break bridges, destructibles, or derby tiles near explosion!
@@ -1034,6 +1112,9 @@ function M.update(dt)
     weapon_system.update(dt, karts, ctx)
     update_markers(dt)
     update_player_audio()
+    update_loot(dt)
+    pool_manager.update_blasts(dt)
+    if (state.flash or 0) > 0 then state.flash = math.max(0, state.flash - dt * 3.2) end
     pool_manager.update_sparks(dt)
     pool_manager.update_shards(dt, player_kart, function(mat_id)
         state.looted_blocks[mat_id] = (state.looted_blocks[mat_id] or 0) + 1

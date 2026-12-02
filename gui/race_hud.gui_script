@@ -8,6 +8,7 @@ local audio = require("modules.audio")
 local progress = require("modules.progress")
 local platform = require("modules.platform")
 local web_overlay = require("modules.web_overlay")
+local weapon_system = require("modules.weapon_system")
 
 local DRIFT_COLORS = {
     [0] = ui.C_DIM,
@@ -45,6 +46,9 @@ function init(self)
 
     -- Speed lines edge FX
     self.speed_lines = ui.box(self.root, 960, 540, 1920, 1080, vmath.vector4(1, 1, 1, 0), "speed_lines")
+    -- Blast flash (drawn under every HUD panel)
+    self.flash_col = vmath.vector4(1.0, 0.96, 0.85, 1)
+    self.flash = ui.box(self.root, 960, 540, 1920, 1080, vmath.vector4(1, 1, 1, 0))
 
     -- Top-left: Rank + Lap / Mode
     local tl = ui.box(self.root, 170, 995, 290, 120, ui.C_BG, "panel_rounded")
@@ -86,6 +90,17 @@ function init(self)
     self.wpn_icon = ui.box(self.wpn_bg, 0, 0, 58, 58, ui.C_WHITE, "wpn_torpedo")
     gui.set_enabled(self.wpn_icon, false)
     self.wpn_lbl = ui.text(bot, 100, -44, "", 0.30, ui.C_GOLD, gui.PIVOT_CENTER)
+
+    -- Incoming gadget warning (torpedo locked on / meteor marked): pulsing banner + threat arrow
+    self.warn = ui.box(self.root, 960, 210, 430, 70, vmath.vector4(0.78, 0.08, 0.12, 0.85), "panel_rounded")
+    self.warn_arrow = ui.box(self.warn, -170, 0, 46, 46, ui.C_WHITE, "icon_right")
+    self.warn_txt = ui.text(self.warn, 25, 0, "", 0.6, ui.C_WHITE)
+    gui.set_enabled(self.warn, false)
+
+    -- Collected loot blocks this race (under the rank panel)
+    local lp = ui.box(self.root, 110, 905, 170, 56, ui.C_BG, "panel_rounded")
+    ui.box(lp, -45, 0, 34, 34, ui.C_WHITE, "mat_stone")
+    self.txt_loot = ui.text(lp, 22, 0, "+0", 0.5, ui.C_GREEN)
 
     -- Mobile Touch Controls (+20% hitboxes)
     self.touch_root = ui.box(self.root, 0, 0, 1, 1, vmath.vector4(0, 0, 0, 0))
@@ -199,6 +214,28 @@ function update(self, dt)
 
     -- Touch HUD visibility
     gui.set_enabled(self.touch_root, input_adapter.get_device() == "touch")
+
+    -- Incoming threat banner
+    local kind, dist, bearing = weapon_system.get_incoming(p)
+    if kind and not st.finished then
+        gui.set_enabled(self.warn, true)
+        gui.set_text(self.warn_txt, i18n.t("incoming_" .. kind))
+        local rate = (kind == "torpedo") and (12 + math.max(0, 60 - (dist or 60)) * 0.35) or 9
+        local pulse = 0.5 + 0.5 * math.sin(socket.gettime() * rate)
+        ui.set_alpha_color(self.warn, ui.C_CORAL, 0.55 + 0.4 * pulse)
+        gui.set_enabled(self.warn_arrow, kind == "torpedo")
+        -- icon_right at 90 deg points up (= ahead); positive bearing = threat on the left
+        gui.set_rotation(self.warn_arrow, vmath.vector3(0, 0, 90 + math.deg(bearing or 0)))
+        if kind == "torpedo" then audio.play("alarm", 0.45) end
+    else
+        gui.set_enabled(self.warn, false)
+    end
+
+    -- Loot counter & blast flash
+    local looted = 0
+    for _, n in pairs(st.looted_blocks or {}) do looted = looted + n end
+    gui.set_text(self.txt_loot, "+" .. looted)
+    ui.set_alpha_color(self.flash, self.flash_col, math.min(0.75, st.flash or 0))
 end
 
 function on_input(self, action_id, action)

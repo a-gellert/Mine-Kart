@@ -66,5 +66,7 @@ local M = {
     rotate_hint = "Jogue no modo paisagem",
     derby_sudden = "MORTE SÚBITA!",
     erase = "APAGAR",
+    incoming_torpedo = "TORPEDO!",
+    incoming_meteor = "METEORO!",
 }
 return M

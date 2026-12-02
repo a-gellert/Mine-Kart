@@ -37,6 +37,7 @@ local COOLDOWNS = {
     lava = 0.35,
     victory = 0.50,
     defeat = 0.50,
+    alarm = 0.75,
 }
 
 local master_gain = 1.0

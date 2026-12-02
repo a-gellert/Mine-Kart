@@ -66,5 +66,7 @@ local M = {
     rotate_hint = "Yatay modda oynayin",
     derby_sudden = "ANİ ÖLÜM!",
     erase = "SİL",
+    incoming_torpedo = "TORPİDO!",
+    incoming_meteor = "METEOR!",
 }
 return M

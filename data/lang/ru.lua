@@ -66,5 +66,7 @@ local M = {
     rotate_hint = "Играйте в горизонтальном режиме",
     derby_sudden = "ВНЕЗАПНАЯ СМЕРТЬ!",
     erase = "ЛАСТИК",
+    incoming_torpedo = "ТОРПЕДА!",
+    incoming_meteor = "МЕТЕОР!",
 }
 return M

@@ -59,6 +59,15 @@ M.TRACKS = {
       { x = -3.20, y = -0.01, z = 30.27, yaw = 0.0396, kind = "destructible_wood" },
       { x = 107.29, y = 0.51, z = -21.37, yaw = -2.7291, kind = "destructible_wood" },
     },
+    loot = {
+      { x = 4.81, y = -0.01, z = 13.26, kind = "loot_crate" },
+      { x = -2.98, y = 0.12, z = 66.30, kind = "loot_crate" },
+      { x = 54.34, y = 2.25, z = 103.96, kind = "ore_vein" },
+      { x = 124.91, y = 4.54, z = 55.69, kind = "loot_crate" },
+      { x = 60.44, y = 2.25, z = -78.31, kind = "loot_crate" },
+      { x = -6.48, y = 2.24, z = -87.63, kind = "ore_vein" },
+      { x = -13.11, y = 0.15, z = -46.91, kind = "loot_crate" },
+    },
     bridges = {
       { x = 22.27, y = 0.81, z = 96.18, yaw = 0.8658, pitch = -0.0284, kind = "bridge_wood", hp = 60 },
     },
@@ -140,6 +149,15 @@ M.TRACKS = {
     destructibles = {
       { x = -1.91, y = 0.66, z = 40.73, yaw = 0.2744, kind = "destructible_stone" },
       { x = 82.95, y = 3.38, z = -54.16, yaw = 2.7181, kind = "destructible_stone" },
+    },
+    loot = {
+      { x = 4.12, y = 0.07, z = 13.76, kind = "loot_crate" },
+      { x = 8.72, y = 2.34, z = 71.94, kind = "loot_crate" },
+      { x = 84.57, y = 10.28, z = 88.76, kind = "ore_vein" },
+      { x = 121.35, y = 5.87, z = 8.12, kind = "loot_crate" },
+      { x = 56.09, y = 6.97, z = -99.31, kind = "loot_crate" },
+      { x = -14.28, y = 2.23, z = -79.58, kind = "ore_vein" },
+      { x = -9.23, y = 0.15, z = -43.54, kind = "loot_crate" },
     },
     bridges = {
       { x = 112.44, y = 10.45, z = 70.35, yaw = 2.5471, pitch = 0.0406, kind = "bridge_wood", hp = 60 },
@@ -223,6 +241,15 @@ M.TRACKS = {
       { x = -3.05, y = 0.38, z = 38.21, yaw = 0.2904, kind = "destructible_stone" },
       { x = 69.93, y = 1.68, z = -70.47, yaw = -2.3620, kind = "destructible_stone" },
     },
+    loot = {
+      { x = 3.93, y = 0.05, z = 14.57, kind = "loot_crate" },
+      { x = 11.98, y = 1.96, z = 74.17, kind = "loot_crate" },
+      { x = 96.25, y = 8.04, z = 89.34, kind = "ore_vein" },
+      { x = 123.47, y = 3.75, z = -2.59, kind = "loot_crate" },
+      { x = 6.02, y = 5.99, z = -96.94, kind = "loot_crate" },
+      { x = -32.08, y = 1.71, z = -56.00, kind = "ore_vein" },
+      { x = -8.18, y = 0.07, z = -39.27, kind = "loot_crate" },
+    },
     bridges = {
       { x = 126.21, y = 6.02, z = 31.68, yaw = -3.0587, pitch = 0.0650, kind = "bridge_ice", hp = 60 },
     },
@@ -304,6 +331,14 @@ M.TRACKS = {
     destructibles = {
       { x = -3.95, y = 0.09, z = 31.58, yaw = 0.1901, kind = "destructible_stone" },
       { x = 59.41, y = 3.93, z = -70.24, yaw = -2.3251, kind = "destructible_stone" },
+    },
+    loot = {
+      { x = 4.03, y = -0.01, z = 13.90, kind = "loot_crate" },
+      { x = 10.38, y = 1.54, z = 70.53, kind = "loot_crate" },
+      { x = 112.01, y = 1.81, z = -5.76, kind = "loot_crate" },
+      { x = 0.75, y = 3.44, z = -91.05, kind = "loot_crate" },
+      { x = -29.77, y = 0.68, z = -50.54, kind = "ore_vein" },
+      { x = -6.49, y = -0.01, z = -37.57, kind = "loot_crate" },
     },
     bridges = {
       { x = 83.72, y = 5.96, z = 89.95, yaw = 1.9707, pitch = -0.0360, kind = "bridge_wood", hp = 60 },

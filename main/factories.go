@@ -49,6 +49,21 @@ embedded_components {
   data: "prototype: \"/entities/pooled/shard.go\"\n"
 }
 embedded_components {
+  id: "blast"
+  type: "factory"
+  data: "prototype: \"/entities/pooled/blast.go\"\n"
+}
+embedded_components {
+  id: "loot_crate"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/loot_crate.go\"\n"
+}
+embedded_components {
+  id: "ore_vein"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/ore_vein.go\"\n"
+}
+embedded_components {
   id: "marker_arrow"
   type: "factory"
   data: "prototype: \"/entities/track_props/marker_arrow.go\"\n"
