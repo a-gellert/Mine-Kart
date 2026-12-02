@@ -174,7 +174,7 @@ function M.fire(kart, fire_back, karts, ctx)
         -- 5s Pickaxe-Drill autopilot comeback mode!
         kart.drill_timer = weapons_db.WEAPONS.drill.duration * power
         kart.invuln_timer = math.max(kart.invuln_timer, kart.drill_timer)
-        if kart.drill_url then msg.post(kart.drill_url, "enable") end
+        -- drill cone visibility follows drill_timer in race_manager.sync_kart_visual
         if kart.is_player then audio.play("drill", 0.8) end
 
     elseif w_id == "meteor" then
@@ -234,10 +234,6 @@ function M.update(dt, karts, ctx)
                 k.roulette_item = nil
                 if k.is_player then audio.play("pickup", 0.7) end
             end
-        end
-        -- Hide drill mesh when drill expires
-        if k.drill_timer <= 0 and k.drill_url then
-            msg.post(k.drill_url, "disable")
         end
     end
 

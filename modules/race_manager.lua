@@ -212,7 +212,107 @@ local function spawn_kart(slot_idx, opts)
     go.set_position(k.pos, slot.id)
     go.set_rotation(vmath.quat_rotation_y(k.yaw), slot.id)
     go.set(slot.mesh_url, "tint", vmath.vector4(1, 1, 1, 1))
+    k.slot_ref = slot
+    k.spark_acc = 0
+    k.last_drift_tier = 0
     return k
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Drive FX (T2.2): drift sparks per tier, exhaust flame on boost, tier-3 fire shield
+-- ---------------------------------------------------------------------------------------------
+local TIER_RGB = {
+    [0] = { 0.92, 0.88, 0.80 }, -- tyre dust
+    [1] = { 0.22, 0.74, 0.98 }, -- blue
+    [2] = { 1.00, 0.56, 0.05 }, -- orange
+    [3] = { 0.78, 0.28, 1.00 }, -- purple
+}
+local FLAME_BASE = { 1.0, 0.62, 0.15 }
+local FX_RANGE2 = 70 * 70
+local flame_tint = vmath.vector4(1, 1, 1, 1)
+local flame_scale = vmath.vector3(1, 1, 1)
+local shield_tint = vmath.vector4(1, 1, 1, 0.5)
+local shield_scale = vmath.vector3(1, 1, 1)
+
+local function emit_wheel_sparks(k, count, rgb, speed_mul, size)
+    local sy, cy = math.sin(k.visual_yaw or k.yaw), math.cos(k.visual_yaw or k.yaw)
+    for n = 1, count do
+        local side = ((k.spark_side or 0) % 2 == 0) and -1.05 or 1.05
+        k.spark_side = (k.spark_side or 0) + 1
+        local lx, lz = side, -1.45
+        local wx = k.pos.x + lx * cy + lz * sy
+        local wz = k.pos.z - lx * sy + lz * cy
+        local back = 3.0 + math.random() * 5.0 * speed_mul
+        local lat = (math.random() - 0.5) * 4.0
+        pool_manager.spawn_spark(wx, k.pos.y + 0.12, wz,
+            -sy * back + cy * lat, 1.5 + math.random() * 3.5, -cy * back - sy * lat,
+            rgb[1], rgb[2], rgb[3], 0.22 + math.random() * 0.22, size)
+    end
+end
+
+local function update_kart_fx(k, dt)
+    local slot = k.slot_ref
+    if not slot or k.eliminated then return end
+    local near = true
+    if player_kart and k ~= player_kart then
+        local dx, dz = k.pos.x - player_kart.pos.x, k.pos.z - player_kart.pos.z
+        near = (dx * dx + dz * dz) < FX_RANGE2
+    end
+
+    pool_manager.set_kart_part(slot, "drill", k.drill_timer > 0)
+
+    -- Exhaust flame: any boost (drift turbo, pads, tricks, drill); colour = turbo tier
+    local boosting = (k.boost_timer > 0 or k.drill_timer > 0) and k.respawn_timer <= 0
+    pool_manager.set_kart_part(slot, "flame", boosting and near)
+    if boosting and near then
+        local rgb = (k.boost_tier and k.boost_tier > 0) and TIER_RGB[k.boost_tier] or FLAME_BASE
+        local flick = 0.75 + math.random() * 0.55
+        flame_tint.x, flame_tint.y, flame_tint.z, flame_tint.w = rgb[1] * 1.6, rgb[2] * 1.6, rgb[3] * 1.6, 1
+        flame_scale.x, flame_scale.y = 0.85 + math.random() * 0.3, 0.85 + math.random() * 0.3
+        flame_scale.z = flick * (0.9 + (k.boost_mult - 1.0) * 1.6)
+        go.set_scale(flame_scale, slot.parts.flame)
+        go.set(slot.flame_url, "tint", flame_tint)
+        -- embers from the tail
+        if math.random() < dt * 16 then
+            local sy, cy = math.sin(k.yaw), math.cos(k.yaw)
+            pool_manager.spawn_spark(k.pos.x - sy * 2.6, k.pos.y + 1.1, k.pos.z - cy * 2.6,
+                -sy * 6 + (math.random() - 0.5) * 2, 2 + math.random() * 2, -cy * 6 + (math.random() - 0.5) * 2,
+                rgb[1], rgb[2], rgb[3], 0.3, 1.2)
+        end
+    end
+
+    -- Tier-3 fire shield: pulsing cage, blinks out in its last half second
+    local shield = k.fire_shield_timer > 0 and k.respawn_timer <= 0
+    pool_manager.set_kart_part(slot, "shield", shield)
+    if shield then
+        local t = state.race_time * 16 + k.slot
+        local a = 0.42 + 0.22 * math.sin(t)
+        if k.fire_shield_timer < 0.5 and (math.floor(k.fire_shield_timer * 12) % 2 == 0) then a = 0.12 end
+        shield_tint.x, shield_tint.y, shield_tint.z, shield_tint.w = 1.25, 0.45, 1.6, a
+        local s = 1.0 + 0.03 * math.sin(t * 0.7)
+        shield_scale.x, shield_scale.y, shield_scale.z = s, s, s
+        go.set(slot.shield_url, "tint", shield_tint)
+        go.set_scale(shield_scale, slot.parts.shield)
+    end
+
+    -- Drift sparks from the rear wheels; a burst when the drift reaches a new tier
+    if k.drifting and k.grounded and near then
+        local tier = k.drift_tier or 0
+        if tier > (k.last_drift_tier or 0) then
+            emit_wheel_sparks(k, 12, TIER_RGB[tier], 1.6, 1.4)
+            if k.is_player then audio.play("pickup", 0.35) end
+        end
+        k.last_drift_tier = tier
+        k.spark_acc = (k.spark_acc or 0) + dt * (tier > 0 and 42 or 16)
+        local n = math.floor(k.spark_acc)
+        if n > 0 then
+            k.spark_acc = k.spark_acc - n
+            emit_wheel_sparks(k, math.min(n, 4), TIER_RGB[tier], 1.0, 0.8 + tier * 0.22)
+        end
+    else
+        k.last_drift_tier = 0
+        k.spark_acc = 0
+    end
 end
 
 local function sync_kart_visual(k, dt)
@@ -435,6 +535,8 @@ function M.snapshot()
         time = state.race_time, speed = p.speed, lap = p.lap, cp = p.cp_idx, rank = p.rank,
         x = p.pos.x, y = p.pos.y, z = p.pos.z, weapon = p.weapon or "",
         min_y = state.player_min_y or p.pos.y, air = state.player_max_air or 0,
+        drifting = p.drifting, drift_tier = p.drift_tier, boost = p.boost_timer,
+        boost_tier = p.boost_tier or 0, shield = p.fire_shield_timer,
         respawning = p.respawn_timer > 0, eliminated = p.eliminated,
         armor = armor,
     }
@@ -769,6 +871,7 @@ function M.update(dt)
         end
 
         sync_kart_visual(k, dt)
+        update_kart_fx(k, dt)
     end
 
     -- Kart-to-kart impacts
@@ -806,6 +909,7 @@ function M.update(dt)
 
     -- Weapons & shards update
     weapon_system.update(dt, karts, ctx)
+    pool_manager.update_sparks(dt)
     pool_manager.update_shards(dt, player_kart, function(mat_id)
         state.looted_blocks[mat_id] = (state.looted_blocks[mat_id] or 0) + 1
         audio.play("coin", 0.55)

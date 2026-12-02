@@ -592,6 +592,38 @@ function generatePropModels() {
     m.addBox(0, 3.5, 0, 2.35, 0.6, 2.35, 2, 14);
     writeModel("decor_pillar", m);
   }
+
+  // ---- Drive FX (emissive white cell 11,14 -> coloured at runtime through the "tint" constant)
+  // Drift spark / turbo ember
+  {
+    const m = new MeshBuilder();
+    m.addBox(0, 0, 0, 0.18, 0.18, 0.18, 11, 14);
+    writeModel("fx_spark", m);
+  }
+  // Twin exhaust flame (child of the kart at the exhaust tips; flames point backwards -Z)
+  {
+    const m = new MeshBuilder();
+    for (const sx of [-0.34, 0.34]) {
+      m.addBox(sx, 0, -0.12, 0.30, 0.30, 0.24, 11, 14);
+      m.addBox(sx, 0.02, -0.38, 0.22, 0.22, 0.28, 11, 14);
+      m.addBox(sx, 0.04, -0.64, 0.12, 0.12, 0.26, 11, 14);
+    }
+    writeModel("fx_exhaust_flame", m);
+  }
+  // Tier-3 fire shield: glowing voxel cage around the kart + flame tongues on the corners
+  {
+    const m = new MeshBuilder();
+    const hx = 1.62, y0 = 0.15, y1 = 2.55, hz = 2.45, t = 0.12;
+    for (const sx of [-hx, hx]) for (const sz of [-hz, hz]) {
+      m.addBox(sx, (y0 + y1) / 2, sz, t, y1 - y0, t, 11, 14);      // vertical edges
+      m.addBox(sx, y1 + 0.25, sz, 0.26, 0.5, 0.26, 11, 14);         // corner flame tongue
+    }
+    for (const y of [y0, y1]) {
+      for (const sz of [-hz, hz]) m.addBox(0, y, sz, hx * 2, t, t, 11, 14);
+      for (const sx of [-hx, hx]) m.addBox(sx, y, 0, t, t, hz * 2, 11, 14);
+    }
+    writeModel("fx_fire_shield", m);
+  }
 }
 
 // ============================================================================

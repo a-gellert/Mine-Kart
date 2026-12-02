@@ -525,7 +525,57 @@ async function suiteProps(baseUrl, port) {
   return runs;
 }
 
-const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull };
+// T2.2 drive FX: drift tiers 1..3 (sparks), turbo flame and tier-3 fire shield after release.
+// Drift right with Shift+D, then counter-steer (A) so the slide stays a wide arc on the road.
+async function suiteFx(baseUrl, port) {
+  const run = new Run("fx");
+  const { cdp, close } = await launchChrome(port);
+  try {
+    await setViewport(cdp, 1280, 720);
+    await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1&bk_event=atoll" });
+    await run.step("race_start", () => waitBeacon(cdp, "race_start", 0, 60000));
+    await waitCanvasVisible(cdp).catch(() => {});
+    await run.step("go", () => waitBeacon(cdp, "go", 0, 20000));
+    await key(cdp, "keyDown", "w", "KeyW", 87);
+    await run.step("reach drift speed", () => waitFor(async () => {
+      const s = await gameState(cdp); return s && s.speed > 22 ? { speed: +s.speed.toFixed(1) } : null;
+    }, 8000, "speed > 22"));
+    await key(cdp, "keyDown", "Shift", "ShiftLeft", 16);
+    await key(cdp, "keyDown", "d", "KeyD", 68);
+    await sleep(160);
+    await key(cdp, "keyUp", "d", "KeyD", 68);
+    await key(cdp, "keyDown", "a", "KeyA", 65); // counter-steer keeps a wide arc
+    for (const tier of [1, 2, 3]) {
+      const ok = await run.step(`drift tier ${tier}`, () => waitFor(async () => {
+        const s = await gameState(cdp);
+        if (s && !s.drifting && s.time > 3) throw new Error(`drift broke off at tier ${s.drift_tier} (speed ${s.speed.toFixed(1)})`);
+        return s && s.drift_tier >= tier ? { tier: s.drift_tier } : null;
+      }, 6000, `drift tier ${tier}`));
+      if (ok) await run.shot(cdp, `fx_drift_tier${tier}.png`, { ground: SKY_COLORS });
+    }
+    await key(cdp, "keyUp", "a", "KeyA", 65);
+    await key(cdp, "keyUp", "Shift", "ShiftLeft", 16);
+    const rel = await run.step("release -> turbo + fire shield", () => waitFor(async () => {
+      const s = await gameState(cdp);
+      return s && s.boost > 0 && s.shield > 0 ? { boost: +s.boost.toFixed(2), boost_tier: s.boost_tier, shield: +s.shield.toFixed(2) } : null;
+    }, 2000, "boost & shield"));
+    if (rel) {
+      run.check(rel.boost_tier === 3, `turbo after a tier-3 drift should be tier 3 (got ${rel.boost_tier})`);
+      await sleep(150);
+      await run.shot(cdp, "fx_turbo_fire_shield.png", { ground: SKY_COLORS });
+    }
+    await key(cdp, "keyUp", "w", "KeyW", 87);
+  } catch (e) {
+    run.failures.push("fatal: " + e.message);
+  } finally {
+    run.errors = cdp.errors;
+    run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+    await close();
+  }
+  return run;
+}
+
+const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx };
 
 async function main() {
   if (!fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {

@@ -49,6 +49,11 @@ embedded_components {
   data: "prototype: \"/entities/pooled/shard.go\"\n"
 }
 embedded_components {
+  id: "spark"
+  type: "factory"
+  data: "prototype: \"/entities/pooled/spark.go\"\n"
+}
+embedded_components {
   id: "projectile"
   type: "factory"
   data: "prototype: \"/entities/pooled/projectile.go\"\n"

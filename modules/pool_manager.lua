@@ -8,6 +8,10 @@ local ZERO_VEC   = vmath.vector3(0, 0, 0)
 local ONE_SCALE  = vmath.vector3(1, 1, 1)
 
 local shards = {}
+local sparks = {}
+local SPARK_COUNT = 120
+local next_spark = 1
+local spark_scale = vmath.vector3(1, 1, 1)
 local projectiles = {}
 local decals = {}
 local kart_slots = {}
@@ -26,18 +30,26 @@ local MAT_CELLS = {
     redstone = { 4, 14 },
 }
 
-local KART_PARTS = { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "shadow", "drill" }
+local KART_PARTS = { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "shadow", "drill", "flame", "shield" }
+-- Parts shown on demand only (gadget / boost / tier-3 drift); hidden whenever a kart is (re)enabled
+local ON_DEMAND = { drill = true, flame = true, shield = true }
 
 -- Enable/disable a kart and all of its child part objects (children are separate game objects).
--- The drill stays hidden unless explicitly shown by the weapon system.
 function M.set_kart_enabled(slot, enabled)
     local m = enabled and "enable" or "disable"
     msg.post(slot.id, m)
-    for i = 1, #slot.part_ids do
-        local pid = slot.part_ids[i]
-        if pid ~= slot.drill_id then msg.post(pid, m) end
+    for name, pid in pairs(slot.parts) do
+        msg.post(pid, (ON_DEMAND[name] and "disable") or m)
     end
-    msg.post(slot.drill_id, "disable")
+    slot.fx_flame, slot.fx_shield = false, false
+end
+
+-- On-demand part visibility with change tracking (no message spam every frame)
+function M.set_kart_part(slot, name, on)
+    local key = "fx_" .. name
+    if slot[key] == on then return end
+    slot[key] = on
+    msg.post(slot.parts[name], on and "enable" or "disable")
 end
 
 function M.init()
@@ -57,6 +69,9 @@ function M.init()
             index = i,
             id = root,
             part_ids = part_ids,
+            parts = part,
+            flame_url = msg.url(nil, part.flame, "model"),
+            shield_url = msg.url(nil, part.shield, "model"),
             mesh_url = msg.url(nil, root, "mesh"),
             shadow_url = part.shadow,
             drill_url = part.drill,
@@ -87,6 +102,21 @@ function M.init()
             ttl = 0,
             is_loot = false,
             loot_mat = nil,
+        }
+    end
+
+    -- 2b. Emissive drift sparks / turbo embers
+    for i = 1, SPARK_COUNT do
+        local id = factory.create("/factories#spark", HIDDEN_POS)
+        msg.post(id, "disable")
+        sparks[i] = {
+            id = id,
+            url = msg.url(nil, id, "mesh"),
+            active = false,
+            pos = vmath.vector3(HIDDEN_POS),
+            vel = vmath.vector3(ZERO_VEC),
+            col = vmath.vector4(1, 1, 1, 1),
+            ttl = 0, life = 1, size = 1,
         }
     end
 
@@ -155,6 +185,51 @@ function M.clear_race_pools()
     for i = 1, #decals do
         decals[i].active = false
         msg.post(decals[i].id, "disable")
+    end
+    for i = 1, #sparks do
+        sparks[i].active = false
+        msg.post(sparks[i].id, "disable")
+    end
+end
+
+-- Emissive spark: colour (r,g,b) fades out over ttl, shrinks, falls with light gravity
+function M.spawn_spark(x, y, z, vx, vy, vz, r, g, b, ttl, size)
+    local s = sparks[next_spark]
+    next_spark = (next_spark % #sparks) + 1
+    if not s.active then msg.post(s.id, "enable") end
+    s.active = true
+    s.pos.x, s.pos.y, s.pos.z = x, y, z
+    s.vel.x, s.vel.y, s.vel.z = vx, vy, vz
+    s.col.x, s.col.y, s.col.z, s.col.w = r, g, b, 1
+    s.ttl = ttl or 0.35
+    s.life = s.ttl
+    s.size = size or 1
+    go.set_position(s.pos, s.id)
+    return s
+end
+
+function M.update_sparks(dt)
+    for i = 1, #sparks do
+        local s = sparks[i]
+        if s.active then
+            s.ttl = s.ttl - dt
+            if s.ttl <= 0 then
+                s.active = false
+                msg.post(s.id, "disable")
+            else
+                s.vel.y = s.vel.y - 9.0 * dt
+                s.pos.x = s.pos.x + s.vel.x * dt
+                s.pos.y = s.pos.y + s.vel.y * dt
+                s.pos.z = s.pos.z + s.vel.z * dt
+                local k = s.ttl / s.life
+                s.col.w = k
+                local sc = s.size * (0.35 + 0.65 * k)
+                spark_scale.x, spark_scale.y, spark_scale.z = sc, sc, sc
+                go.set_position(s.pos, s.id)
+                go.set_scale(spark_scale, s.id)
+                go.set(s.url, "tint", s.col)
+            end
+        end
     end
 end
 

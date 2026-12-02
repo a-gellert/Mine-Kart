@@ -83,6 +83,8 @@ const KART_PARTS = {
   wheel: "/assets/models/wheel.model",
   shadow: "/assets/models/shadow_blob.model",
   drill: "/assets/models/drill_cone.model",
+  flame: "/assets/models/fx_exhaust_flame.model",
+  shield: "/assets/models/fx_fire_shield.model",
 };
 for (const [name, comp] of Object.entries(KART_PARTS)) {
   w(`entities/kart/parts/${name}.go`, `components {
@@ -102,6 +104,9 @@ const KART_CHILDREN = [
   ["wheel_rr", "wheel",  1.05, 0.40, -1.36],
   ["shadow",   "shadow", 0.0, 0.0, 0.0],
   ["drill",    "drill",  0.0, 0.75, 2.3],
+  // Exhaust tips: core cells (4|6, 3, 1) -> x ±0.34 (inside the model), y 1.10, back face z -2.21
+  ["flame",    "flame",  0.0, 1.10, -2.21],
+  ["shield",   "shield", 0.0, 0.0, 0.0],
 ];
 
 function vec(x, y, z) {

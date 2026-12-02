@@ -112,6 +112,7 @@ local function trigger_drift_release(k)
         if tier then
             k.boost_timer = math.max(k.boost_timer, tier.dur)
             k.boost_mult = math.max(k.boost_mult, tier.mult)
+            k.boost_tier = math.max(k.boost_tier or 0, k.drift_tier) -- flame colour
             if tier.shield then
                 k.fire_shield_timer = math.max(k.fire_shield_timer, 2.5)
             end
@@ -141,7 +142,7 @@ function M.step(k, input, dt, events)
     if k.drill_timer > 0 then k.drill_timer = math.max(0, k.drill_timer - dt) end
     if k.boost_timer > 0 then
         k.boost_timer = math.max(0, k.boost_timer - dt)
-        if k.boost_timer == 0 then k.boost_mult = 1.0 end
+        if k.boost_timer == 0 then k.boost_mult = 1.0; k.boost_tier = 0 end
     end
 
     -- Respawn countdown
