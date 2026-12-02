@@ -54,14 +54,22 @@ local function push_camera(fov_deg)
     msg.post("@render:", "set_voxel_camera", msg_cam)
 end
 
+-- Chase rig tuned so the player kart sits in the lower third of the frame (center ~69% from top)
+-- while the road ahead stays visible: lower & closer camera, look target further down the track.
+local CAM_DIST = 8.6
+local CAM_DIST_BOOST = 8.0
+local CAM_HEIGHT = 3.7
+local LOOK_AHEAD = 9.0
+local LOOK_HEIGHT = 1.5
+
 function M.reset_race_camera(kart)
     local fx, fz = math.sin(kart.yaw), math.cos(kart.yaw)
-    cam_pos.x = kart.pos.x - fx * 9.5
-    cam_pos.y = kart.pos.y + 4.4
-    cam_pos.z = kart.pos.z - fz * 9.5
-    cam_look.x = kart.pos.x + fx * 6.0
-    cam_look.y = kart.pos.y + 1.3
-    cam_look.z = kart.pos.z + fz * 6.0
+    cam_pos.x = kart.pos.x - fx * CAM_DIST
+    cam_pos.y = kart.pos.y + CAM_HEIGHT
+    cam_pos.z = kart.pos.z - fz * CAM_DIST
+    cam_look.x = kart.pos.x + fx * LOOK_AHEAD
+    cam_look.y = kart.pos.y + LOOK_HEIGHT
+    cam_look.z = kart.pos.z + fz * LOOK_AHEAD
     current_fov = 65.0
     shake_timer = 0
     shake_amp = 0
@@ -76,9 +84,9 @@ function M.update_race(kart, dt)
     local target_fov = boosting and 80.0 or (65.0 + math.min(6.0, math.max(0, kart.speed - 20.0) * 0.35))
     current_fov = current_fov + (target_fov - current_fov) * math.min(1, dt * 6.0)
 
-    local dist = boosting and 8.8 or 9.6
+    local dist = boosting and CAM_DIST_BOOST or CAM_DIST
     local desired_x = kart.pos.x - fx * dist
-    local desired_y = kart.pos.y + 4.4
+    local desired_y = kart.pos.y + CAM_HEIGHT
     local desired_z = kart.pos.z - fz * dist
 
     local lerp = math.min(1, dt * 10.5)
@@ -86,9 +94,9 @@ function M.update_race(kart, dt)
     cam_pos.y = cam_pos.y + (desired_y - cam_pos.y) * lerp
     cam_pos.z = cam_pos.z + (desired_z - cam_pos.z) * lerp
 
-    local look_x = kart.pos.x + fx * 6.0
-    local look_y = kart.pos.y + 1.3
-    local look_z = kart.pos.z + fz * 6.0
+    local look_x = kart.pos.x + fx * LOOK_AHEAD
+    local look_y = kart.pos.y + LOOK_HEIGHT
+    local look_z = kart.pos.z + fz * LOOK_AHEAD
     cam_look.x = cam_look.x + (look_x - cam_look.x) * math.min(1, dt * 14.0)
     cam_look.y = cam_look.y + (look_y - cam_look.y) * math.min(1, dt * 14.0)
     cam_look.z = cam_look.z + (look_z - cam_look.z) * math.min(1, dt * 14.0)

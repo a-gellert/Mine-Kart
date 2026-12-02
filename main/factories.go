@@ -1,47 +1,47 @@
 embedded_components {
   id: "kart_0"
-  type: "factory"
-  data: "prototype: \"/entities/kart/kart_0.go\"\n"
+  type: "collectionfactory"
+  data: "prototype: \"/entities/kart/kart_0.collection\"\n"
 }
 embedded_components {
   id: "kart_1"
-  type: "factory"
-  data: "prototype: \"/entities/kart/kart_1.go\"\n"
+  type: "collectionfactory"
+  data: "prototype: \"/entities/kart/kart_1.collection\"\n"
 }
 embedded_components {
   id: "kart_2"
-  type: "factory"
-  data: "prototype: \"/entities/kart/kart_2.go\"\n"
+  type: "collectionfactory"
+  data: "prototype: \"/entities/kart/kart_2.collection\"\n"
 }
 embedded_components {
   id: "kart_3"
-  type: "factory"
-  data: "prototype: \"/entities/kart/kart_3.go\"\n"
+  type: "collectionfactory"
+  data: "prototype: \"/entities/kart/kart_3.collection\"\n"
 }
 embedded_components {
   id: "kart_4"
-  type: "factory"
-  data: "prototype: \"/entities/kart/kart_4.go\"\n"
+  type: "collectionfactory"
+  data: "prototype: \"/entities/kart/kart_4.collection\"\n"
 }
 embedded_components {
   id: "kart_5"
-  type: "factory"
-  data: "prototype: \"/entities/kart/kart_5.go\"\n"
+  type: "collectionfactory"
+  data: "prototype: \"/entities/kart/kart_5.collection\"\n"
 }
 embedded_components {
   id: "kart_6"
-  type: "factory"
-  data: "prototype: \"/entities/kart/kart_6.go\"\n"
+  type: "collectionfactory"
+  data: "prototype: \"/entities/kart/kart_6.collection\"\n"
 }
 embedded_components {
   id: "kart_7"
-  type: "factory"
-  data: "prototype: \"/entities/kart/kart_7.go\"\n"
+  type: "collectionfactory"
+  data: "prototype: \"/entities/kart/kart_7.collection\"\n"
 }
 embedded_components {
   id: "kart_8"
-  type: "factory"
-  data: "prototype: \"/entities/kart/kart_8.go\"\n"
+  type: "collectionfactory"
+  data: "prototype: \"/entities/kart/kart_8.collection\"\n"
 }
 embedded_components {
   id: "shard"

@@ -42,6 +42,7 @@ local state = {
 }
 
 local events_scratch = {}
+local GRID_ROW_GAP = 7.0
 
 local BOT_CONFIGS = {
     { role = "speedster", preset = "speedster", helmet = 10, wheel = "slicks",  tier = 1, offset = -2.8 },
@@ -76,8 +77,8 @@ end
 local function spawn_kart(slot_idx, opts)
     local slot = pool_manager.get_kart_slot(slot_idx)
     slot.active = true
-    msg.post(slot.id, "enable")
-    msg.post(slot.drill_url, "disable")
+    pool_manager.set_kart_enabled(slot, true)
+    go.set_scale(vmath.vector3(1, 1, 1), slot.id)
 
     local grid = voxel_mesh.create_runtime_grid(opts.blueprint, opts.helmet_col)
     voxel_mesh.rebuild_mesh(slot.mesh_url, grid, false)
@@ -108,7 +109,10 @@ end
 
 local function sync_kart_visual(k, dt)
     if k.eliminated then
-        msg.post(k.go_id, "disable")
+        if not k.hidden then
+            k.hidden = true
+            pool_manager.set_kart_enabled(pool_manager.get_kart_slot(k.slot), false)
+        end
         return
     end
     go.set_position(k.pos, k.go_id)
@@ -250,28 +254,38 @@ function M.start(event_override)
             })
             karts = { player_kart, boss_kart }
         else
+            -- Staggered 2-wide grid: slot 0 = pole. Rows are 7 m apart and 3 m off-center so the
+            -- row right behind the player stays out of the chase camera's view.
+            local function grid_pos(slot_n)
+                local row = math.floor(slot_n / 2)
+                local lat = ((slot_n % 2 == 0) and -1 or 1) * 3.0
+                local fwd = -row * GRID_ROW_GAP
+                return sx + fx * fwd + rx * lat, sz + fz * fwd + rz * lat
+            end
+            -- Intro: player on pole (centered) with one slow bot straight ahead for the first hit.
+            -- Regular cup: player starts mid-pack (slot 4) so there is someone to overtake.
+            local player_slot = active_event.is_intro and -1 or 4
+            local px, pz
+            if player_slot < 0 then px, pz = sx, sz else px, pz = grid_pos(player_slot) end
             player_kart = spawn_kart(1, {
-                is_player = true,
-                x = sx + (active_event.is_intro and 0 or -rx * 2.2),
-                y = sy0,
-                z = sz + (active_event.is_intro and 0 or -fz * 2.0),
-                yaw = sy,
+                is_player = true, x = px, y = sy0, z = pz, yaw = sy,
                 blueprint = p.blueprint, engine_tier = eng_tier, wheel_id = p.wheel_id,
             })
             karts[1] = player_kart
+            local next_slot = active_event.is_intro and 2 or 0
             for i = 2, 8 do
                 local bc = BOT_CONFIGS[i - 1]
-                local row = math.floor((i - 1) / 2)
-                local col = ((i % 2 == 0) and 1 or -1) * 2.3
-                -- Put one slow bot straight ahead at z+14 on intro race for immediate first explosion!
-                local fwd_off = (active_event.is_intro and i == 2) and 13.0 or (row * -4.2)
-                local lat_off = (active_event.is_intro and i == 2) and 0.0 or col
+                local bx, bz
+                if active_event.is_intro and i == 2 then
+                    bx, bz = sx + fx * 13.0, sz + fz * 13.0
+                else
+                    if next_slot == player_slot then next_slot = next_slot + 1 end
+                    bx, bz = grid_pos(next_slot)
+                    next_slot = next_slot + 1
+                end
                 karts[i] = spawn_kart(i, {
                     is_player = false, ai_role = bc.role, ai_offset = bc.offset,
-                    x = sx + fx * fwd_off + rx * lat_off,
-                    y = sy0,
-                    z = sz + fz * fwd_off + rz * lat_off,
-                    yaw = sy,
+                    x = bx, y = sy0, z = bz, yaw = sy,
                     blueprint = presets.PRESETS[bc.preset], helmet_col = bc.helmet,
                     engine_tier = bc.tier, wheel_id = bc.wheel,
                 })

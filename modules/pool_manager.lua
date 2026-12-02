@@ -26,27 +26,50 @@ local MAT_CELLS = {
     redstone = { 4, 14 },
 }
 
+local KART_PARTS = { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "shadow", "drill" }
+
+-- Enable/disable a kart and all of its child part objects (children are separate game objects).
+-- The drill stays hidden unless explicitly shown by the weapon system.
+function M.set_kart_enabled(slot, enabled)
+    local m = enabled and "enable" or "disable"
+    msg.post(slot.id, m)
+    for i = 1, #slot.part_ids do
+        local pid = slot.part_ids[i]
+        if pid ~= slot.drill_id then msg.post(pid, m) end
+    end
+    msg.post(slot.drill_id, "disable")
+end
+
 function M.init()
-    -- 1. 8 race kart slots + 1 garage kart (slots 1..9 using kart_0..kart_8 buffers)
+    -- 1. 8 race kart slots + 1 garage kart (slots 1..9 using kart_0..kart_8 collections).
+    -- Each kart is a collection: root (voxel mesh) + child GOs for wheels / shadow / drill.
     for i = 1, 9 do
         local fid = "/factories#kart_" .. (i - 1)
-        local root = factory.create(fid, HIDDEN_POS)
+        local ids = collectionfactory.create(fid, HIDDEN_POS)
+        local root = ids[hash("/root")]
+        local part = {}
+        local part_ids = {}
+        for _, name in ipairs(KART_PARTS) do
+            part[name] = ids[hash("/" .. name)]
+            part_ids[#part_ids + 1] = part[name]
+        end
         local slot = {
             index = i,
             id = root,
+            part_ids = part_ids,
             mesh_url = msg.url(nil, root, "mesh"),
-            shadow_url = msg.url(nil, root, "shadow"),
-            drill_url = msg.url(nil, root, "drill"),
+            shadow_url = part.shadow,
+            drill_url = part.drill,
+            drill_id = part.drill,
             wheel_urls = {
-                fl = msg.url(nil, root, "wheel_fl"),
-                fr = msg.url(nil, root, "wheel_fr"),
-                rl = msg.url(nil, root, "wheel_rl"),
-                rr = msg.url(nil, root, "wheel_rr"),
+                fl = part.wheel_fl,
+                fr = part.wheel_fr,
+                rl = part.wheel_rl,
+                rr = part.wheel_rr,
             },
             active = false,
         }
-        msg.post(slot.drill_url, "disable")
-        msg.post(root, "disable")
+        M.set_kart_enabled(slot, false)
         kart_slots[i] = slot
     end
 
@@ -116,7 +139,7 @@ function M.hide_all_karts()
         local s = kart_slots[i]
         s.active = false
         go.set_position(HIDDEN_POS, s.id)
-        msg.post(s.id, "disable")
+        M.set_kart_enabled(s, false)
     end
 end
 

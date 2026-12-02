@@ -74,18 +74,40 @@ for (const trk of ["atoll", "canyon", "peaks", "caldera"]) {
   w(`entities/track_props/track_${trk}.go`, parts.join("\n") + "\n");
 }
 
-for (let i = 0; i < 9; i++) {
-  const wheels = [
-    ["wheel_fl", -1.05, 0.40,  1.35],
-    ["wheel_fr",  1.05, 0.40,  1.35],
-    ["wheel_rl", -1.05, 0.40, -1.35],
-    ["wheel_rr",  1.05, 0.40, -1.35],
-  ].map(([id, x, y, z]) => `components {
-  id: "${id}"
-  component: "/assets/models/wheel.model"
-  position { x: ${x} y: ${y} z: ${z} }
-}`).join("\n");
+// Kart = collection: root GO (voxel mesh) + child GOs for every part that moves on its own.
+// Wheels, shadow and drill MUST be separate game objects: go.set_position/go.set_rotation
+// ignore the "#component" part of a URL and would move the whole kart instead.
+// Parts are shared prototypes (embedded instances with identical data make Bob write the
+// same _generated_*.go concurrently and fail with a file lock).
+const KART_PARTS = {
+  wheel: "/assets/models/wheel.model",
+  shadow: "/assets/models/shadow_blob.model",
+  drill: "/assets/models/drill_cone.model",
+};
+for (const [name, comp] of Object.entries(KART_PARTS)) {
+  w(`entities/kart/parts/${name}.go`, `components {
+  id: "model"
+  component: "${comp}"
+}
+`);
+}
 
+const KART_CHILDREN = [
+  // id, part prototype, x, y, z
+  ["wheel_fl", "wheel", -1.05, 0.40,  1.35],
+  ["wheel_fr", "wheel",  1.05, 0.40,  1.35],
+  ["wheel_rl", "wheel", -1.05, 0.40, -1.35],
+  ["wheel_rr", "wheel",  1.05, 0.40, -1.35],
+  ["shadow",   "shadow", 0.0, 0.0, 0.0],
+  ["drill",    "drill",  0.0, 0.75, 2.3],
+];
+
+function vec(x, y, z) {
+  return `  position { x: ${x.toFixed(3)} y: ${y.toFixed(3)} z: ${z.toFixed(3)} }
+  rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }`;
+}
+
+for (let i = 0; i < 9; i++) {
   w(`entities/kart/kart_${i}.go`, `embedded_components {
   id: "mesh"
   type: "mesh"
@@ -97,16 +119,24 @@ for (let i = 0; i < 9; i++) {
   "normal_stream: \\"normal\\"\\n"
   ""
 }
-${wheels}
-components {
-  id: "shadow"
-  component: "/assets/models/shadow_blob.model"
+`);
+
+  const children = KART_CHILDREN.map(([id]) => `  children: "${id}"`).join("\n");
+  const embedded = KART_CHILDREN.map(([id, part, x, y, z]) => `instances {
+  id: "${id}"
+  prototype: "/entities/kart/parts/${part}.go"
+${vec(x, y, z)}
+}`).join("\n");
+
+  w(`entities/kart/kart_${i}.collection`, `name: "kart_${i}"
+instances {
+  id: "root"
+  prototype: "/entities/kart/kart_${i}.go"
+${children}
+${vec(0, 0, 0)}
 }
-components {
-  id: "drill"
-  component: "/assets/models/drill_cone.model"
-  position { x: 0.0 y: 0.75 z: 2.3 }
-}
+${embedded}
+scale_along_z: 0
 `);
 }
-console.log("Generated kart, track, and decor .go files.");
+console.log("Generated kart, track, and decor .go/.collection files.");
