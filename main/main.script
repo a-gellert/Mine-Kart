@@ -9,6 +9,7 @@ local audio = require("modules.audio")
 local i18n = require("modules.i18n")
 local platform = require("modules.platform")
 local web_overlay = require("modules.web_overlay")
+local harness = require("modules.harness")
 
 local function refresh_garage_kart()
     local slot = pool_manager.get_kart_slot(9)
@@ -22,12 +23,12 @@ local function refresh_garage_kart()
     voxel_mesh.rebuild_mesh(slot.mesh_url, p.blueprint, true, 5)
 end
 
-local function enter_race(self)
+local function enter_race(self, event_override)
     self.screen = "race"
     msg.post("/garage#garage_ui", "set_visible", { visible = false })
     msg.post("/results#results_popup", "set_visible", { visible = false })
     msg.post("/hud#hud_race", "set_visible", { visible = true })
-    race_manager.start()
+    race_manager.start(event_override or harness.take_event())
 end
 
 local function enter_garage(self)
@@ -40,6 +41,7 @@ local function enter_garage(self)
     msg.post("/garage#garage_ui", "set_visible", { visible = true })
     camera_rig.reset_garage_orbit()
     refresh_garage_kart()
+    harness.beacon("garage", { coins = progress.get().coins, races = progress.get().race_count })
 end
 
 function init(self)
@@ -66,6 +68,7 @@ function init(self)
         end)
     end
 
+    harness.init()
     platform.init()
     web_overlay.install_background()
     local p = progress.load()
@@ -89,6 +92,10 @@ function update(self, dt)
         race_manager.update(safe_dt)
         input_adapter.clear_edges()
     end
+    harness.publish_state(dt, function()
+        if self.screen == "race" then return race_manager.snapshot() end
+        return { screen = self.screen or "boot" }
+    end)
 end
 
 function on_input(self, action_id, action)
@@ -112,10 +119,12 @@ function on_message(self, message_id, message)
             enter_race(self)
         end
     elseif message_id == hash("restart_race") then
-        enter_race(self)
+        -- Replay the very same event (also keeps QA-forced events on restart)
+        enter_race(self, race_manager.get_active_event())
     elseif message_id == hash("show_results") then
         msg.post("/hud#hud_race", "set_visible", { visible = false })
         msg.post("/results#results_popup", "show_results", message)
+        harness.beacon("results", { rank = message.rank or 0, coins = message.coins or 0 })
     elseif message_id == hash("refresh_garage_kart") then
         refresh_garage_kart()
     end

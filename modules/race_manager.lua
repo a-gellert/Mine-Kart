@@ -14,6 +14,7 @@ local input_adapter = require("modules.input_adapter")
 local progress = require("modules.progress")
 local audio = require("modules.audio")
 local poki = require("modules.poki")
+local harness = require("modules.harness")
 
 local M = {}
 
@@ -296,11 +297,34 @@ function M.start(event_override)
     p.test_drive_engine = false
     camera_rig.reset_race_camera(player_kart)
     input_adapter.reset()
-    print(string.format("[RACE_DEBUG] p_pos=(%.2f,%.2f,%.2f) go_pos=%s cam=%s", player_kart.pos.x, player_kart.pos.y, player_kart.pos.z, tostring(go.get_position(player_kart.go_id)), tostring(camera_rig.get_pos())))
+    harness.beacon("race_start", {
+        mode = active_event.mode, track = active_event.track or "", laps = active_event.laps or 1,
+        intro = active_event.is_intro and true or false, karts = #karts, race = race_num,
+        x = player_kart.pos.x, y = player_kart.pos.y, z = player_kart.pos.z,
+    })
+end
+
+-- Compact live state for the QA harness (window.__bk.state)
+function M.snapshot()
+    local p = player_kart
+    if not p then return { screen = "race" } end
+    local armor = 0
+    for _, c in pairs(p.grid) do if not c.is_core then armor = armor + 1 end end
+    return {
+        screen = "race",
+        mode = active_event and active_event.mode or "",
+        track = active_event and active_event.track or "",
+        countdown = state.countdown, paused = state.paused, finished = state.finished,
+        time = state.race_time, speed = p.speed, lap = p.lap, cp = p.cp_idx, rank = p.rank,
+        x = p.pos.x, y = p.pos.y, z = p.pos.z, weapon = p.weapon or "",
+        respawning = p.respawn_timer > 0, eliminated = p.eliminated,
+        armor = armor,
+    }
 end
 
 function M.set_paused(b)
     state.paused = b and true or false
+    harness.beacon("pause", { paused = state.paused })
     if state.paused then poki.gameplay_stop()
     elseif state.active and not state.finished then poki.gameplay_start() end
 end
@@ -359,6 +383,11 @@ local function finish_race()
     progress.save()
 
     if rank <= 3 then audio.play("victory", 0.85) else audio.play("defeat", 0.7) end
+    harness.beacon("finish", {
+        mode = active_event.mode, track = active_event.track or "", rank = rank, coins = coins,
+        time = state.race_time, lap = player_kart and player_kart.lap or 0,
+        eliminated = player_kart and player_kart.eliminated or false,
+    })
     msg.post("/hud#hud_race", "race_finished", { rank = rank, coins = coins })
 end
 
@@ -397,6 +426,9 @@ local function update_checkpoints_and_ranks(geom, total_laps)
                 k.last_cp_yaw = math.atan2(cp.fx, cp.fz)
                 if nxt == 1 then
                     k.lap = k.lap + 1
+                    if k.is_player then
+                        harness.beacon("lap", { lap = k.lap, total = total_laps, time = state.race_time, rank = k.rank })
+                    end
                     -- Pit arch repairs lost voxel armor!
                     local restored = voxel_mesh.restore_from_blueprint(k)
                     if k.is_player and restored > 0 then audio.play("repair", 0.65) end
@@ -444,6 +476,7 @@ function M.update(dt)
             audio.play("go", 0.9)
             state.banner_key = "go"
             state.banner_timer = 1.0
+            harness.beacon("go", { mode = active_event.mode })
         end
         for i = 1, #karts do sync_kart_visual(karts[i], dt) end
         camera_rig.update_race(player_kart, dt)
@@ -547,6 +580,7 @@ function M.update(dt)
                 if k.is_player then
                     state.banner_key = "respawn"
                     state.banner_timer = 0.8
+                    harness.beacon("respawn", { reason = "fall", cp = k.cp_idx, x = k.pos.x, z = k.pos.z })
                 end
             end
         end

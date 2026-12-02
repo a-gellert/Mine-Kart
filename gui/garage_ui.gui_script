@@ -10,6 +10,7 @@ local progress = require("modules.progress")
 local platform = require("modules.platform")
 local i18n = require("modules.i18n")
 local audio = require("modules.audio")
+local harness = require("modules.harness")
 
 local function refresh_ui(self)
     local p = progress.get()
@@ -82,6 +83,7 @@ local function apply_preset(self, preset_id)
     progress.save()
     msg.post("/controller#main", "refresh_garage_kart")
     refresh_ui(self)
+    harness.beacon("preset", { id = preset_id, blocks = voxel_mesh.count_custom_blocks(p.blueprint) })
 end
 
 local function try_place_or_remove(self, sx, sy, force_remove)

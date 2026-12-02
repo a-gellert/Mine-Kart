@@ -104,7 +104,8 @@ function init(self)
 
     -- Pause Overlay
     self.pause_overlay = ui.box(self.root, 960, 540, 1920, 1080, vmath.vector4(0.05, 0.08, 0.14, 0.80))
-    local pbox = ui.box(self.pause_overlay, 960, 540, 480, 460, ui.C_CARD, "panel_rounded")
+    -- Child of the full-screen overlay (already centered at 960,540) -> local (0,0)
+    local pbox = ui.box(self.pause_overlay, 0, 0, 480, 460, ui.C_CARD, "panel_rounded")
     self.pause_title = ui.text(pbox, 0, 165, i18n.t("pause"), 0.82, ui.C_WHITE)
     self.btn_resume = ui.button(self.druid, pbox, 0, 65, 340, 78, i18n.t("resume"), ui.C_AQUA, "panel_rounded", function()
         set_paused_ui(self, false)

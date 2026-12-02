@@ -18,7 +18,8 @@
   - *Что сделать:* проверить порядок `disable`/`enable` и обновление буфера `resource.set_buffer` в [pool_manager.lua](../modules/pool_manager.lua) и [race_manager.lua](../modules/race_manager.lua), а также скорректировать ракурс `reset_race_camera` в [camera_rig.lua](../modules/camera_rig.lua), чтобы карт игрока гарантированно находился в нижней трети кадра.
   - *После выполнения:* пересобрать HTML5, проверить на скриншоте, сделать коммит и `git push origin main`.
 
-- [ ] **T1.2. Надёжный headless smoke-test**
+- [x] **T1.2. Надёжный headless smoke-test**
+  - *Сделано:* вместо ожидания лога `Running...` (он печатается до загрузки движка) игра публикует события-маяки `window.__bk` ([harness.lua](../modules/harness.lua): `race_start`, `go`, `pause`, `garage`, `preset`, `lap`, `finish`, `results`…), тест ждёт их и исчезновения сплэша Bridge (`#canvas` сверху), блокирует оффлайн-запросы Poki (загрузка ~2 с вместо ~10 с), проверяет скорость, пресет, «пустые» кадры и пишет `build/smoke/report_quick.json`. Найден и исправлен баг: окно паузы рисовалось в правом верхнем углу (двойное смещение 960/540).
   - *Что сделать:* в [smoke_test.js](../tools/smoke_test.js) дожидаться появления лога `Running...` (после таймаута оффлайн-SDK) перед снятием скриншотов и вводом клавиш, чтобы все 6 кадров (`race_start`, `driving_combat`, `pause`, `garage`, `tank_preset`, `mobile_touch`) всегда снимались стабильно.
   - *После выполнения:* прогнать `node tools/smoke_test.js`, убедиться в `ERRORS COUNT: 0`, сделать коммит и `git push origin main`.
 

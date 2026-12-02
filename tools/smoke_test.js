@@ -1,45 +1,60 @@
-// Headless Chrome CDP smoke test & screenshot capture for Block Kart: Crash & Craft 3D
+// Headless Chrome (CDP) smoke tests for Block Kart: Crash & Craft 3D.
+//
+//   node tools/smoke_test.js                    quick UI flow: race start -> drive/fire -> pause -> garage
+//                                               -> Tank preset -> race again -> mobile touch (6 screenshots)
+//   node tools/smoke_test.js --suite full       every track & mode driven to the finish by the autopilot,
+//                                               results popup -> back to garage (see modules/harness.lua)
+//
+// Options: --bundle <dir> (default dist/html5/Block Kart 3D)  --out <dir> (default build/smoke)
+//          --only atoll,derby  --speed 6  --timeout 240
+//
+// Synchronisation is event driven: the game publishes beacons into window.__bk (race_start, go, lap,
+// pause, garage, preset, finish, results ...). The driver never relies on fixed sleeps to know the
+// game state; sleeps are only used for "hold the key for N ms".
 const http = require("http");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
-const BUNDLE_DIR = path.join(ROOT, "dist", "html5", "Block Kart 3D");
-const OUT_DIR = process.argv[2] || path.join(ROOT, "build", "smoke");
-const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+const CHROME = process.env.CHROME_PATH || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+
+function arg(name, def) {
+  const i = process.argv.indexOf("--" + name);
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : def;
+}
+const SUITE = arg("suite", "quick");
+const BUNDLE_DIR = path.resolve(ROOT, arg("bundle", path.join("dist", "html5", "Block Kart 3D")));
+const OUT_DIR = path.resolve(ROOT, arg("out", path.join("build", "smoke")));
+const SPEED = arg("speed", "6");
+const RACE_TIMEOUT_S = +arg("timeout", "240");
+const ONLY = (arg("only", "") || "").split(",").filter(Boolean);
 
 const MIME = {
-  ".html": "text/html",
-  ".js": "application/javascript",
-  ".wasm": "application/wasm",
-  ".json": "application/json",
-  ".arcd": "application/octet-stream",
-  ".arci": "application/octet-stream",
-  ".dmanifest": "application/octet-stream",
-  ".projectc": "application/octet-stream",
-  ".png": "image/png",
+  ".html": "text/html", ".js": "application/javascript", ".wasm": "application/wasm",
+  ".json": "application/json", ".png": "image/png",
 };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// ---------------------------------------------------------------------------------------------
+// Infrastructure: static server, Chrome, CDP
+// ---------------------------------------------------------------------------------------------
 function startServer() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
-      const urlPath = (req.url || "/").split("?")[0];
-      let rel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
-      let full = path.join(BUNDLE_DIR, rel);
-      if (!fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+      let rel = decodeURIComponent((req.url || "/").split("?")[0]);
+      if (rel === "/") rel = "/index.html";
+      const full = path.join(BUNDLE_DIR, rel);
+      if (!full.startsWith(BUNDLE_DIR) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
         res.writeHead(404);
         res.end("Not found");
         return;
       }
-      const ext = path.extname(full).toLowerCase();
-      res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
+      res.writeHead(200, { "Content-Type": MIME[path.extname(full).toLowerCase()] || "application/octet-stream" });
       fs.createReadStream(full).pipe(res);
     });
-    srv.listen(0, "127.0.0.1", () => {
-      const addr = srv.address();
-      resolve({ srv, url: `http://127.0.0.1:${addr.port}/` });
-    });
+    srv.listen(0, "127.0.0.1", () => resolve({ srv, url: `http://127.0.0.1:${srv.address().port}/` }));
   });
 }
 
@@ -50,27 +65,22 @@ class CDP {
     this.pending = new Map();
     this.logs = [];
     this.errors = [];
-    this.ready = new Promise((res, rej) => {
-      this.ws.onopen = res;
-      this.ws.onerror = rej;
-    });
+    this.ready = new Promise((res, rej) => { this.ws.onopen = res; this.ws.onerror = rej; });
     this.ws.onmessage = (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.id && this.pending.has(msg.id)) {
         const { res, rej } = this.pending.get(msg.id);
         this.pending.delete(msg.id);
-        if (msg.error) rej(new Error(msg.error.message));
-        else res(msg.result);
+        if (msg.error) rej(new Error(msg.error.message)); else res(msg.result);
       } else if (msg.method === "Runtime.consoleAPICalled") {
         const text = (msg.params.args || []).map((a) => a.value ?? a.description ?? "").join(" ");
         this.logs.push(`[${msg.params.type}] ${text}`);
-        if (msg.params.type === "error" || /ERROR:(SCRIPT|GAMESYS|PHYSICS|RENDER)/i.test(text)) {
+        if (msg.params.type === "error" || /ERROR:(SCRIPT|GAMESYS|PHYSICS|RENDER|GRAPHICS|RESOURCE)/i.test(text)) {
           this.errors.push(text);
         }
       } else if (msg.method === "Runtime.exceptionThrown") {
         const ex = msg.params.exceptionDetails;
-        const txt = (ex?.text || "Exception") + " :: " + (ex?.exception?.description || ex?.exception?.value || "");
-        this.errors.push(txt);
+        this.errors.push((ex?.text || "Exception") + " :: " + (ex?.exception?.description || ex?.exception?.value || ""));
       }
     };
   }
@@ -81,145 +91,271 @@ class CDP {
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
-  close() {
-    this.ws.close();
+  async eval(expr) {
+    const r = await this.send("Runtime.evaluate", { expression: expr, returnByValue: true });
+    return r.result ? r.result.value : undefined;
   }
+  close() { try { this.ws.close(); } catch (_) {} }
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function launchChrome(port) {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "bk_smoke_"));
+  const proc = spawn(CHROME, [
+    "--headless=new", "--no-sandbox", "--disable-gpu-sandbox", "--enable-webgl",
+    "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+    "--autoplay-policy=no-user-gesture-required", "--mute-audio",
+    `--remote-debugging-port=${port}`, `--user-data-dir=${userData}`,
+    "--window-size=1280,720", "about:blank",
+  ], { stdio: "ignore" });
+  let targets = null;
+  for (let i = 0; i < 60; i++) {
+    try {
+      targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+      if (targets && targets.some((t) => t.type === "page")) break;
+    } catch (_) {}
+    await sleep(200);
+  }
+  const page = targets && targets.find((t) => t.type === "page");
+  if (!page) throw new Error("CDP page target not ready");
+  const cdp = new CDP(page.webSocketDebuggerUrl);
+  await cdp.ready;
+  await cdp.send("Page.enable");
+  await cdp.send("Runtime.enable");
+  // Offline Poki SDK calls otherwise hang 3-5 s each before the engine boots.
+  await cdp.send("Network.enable");
+  await cdp.send("Network.setBlockedURLs", { urls: ["*geo.poki.io*", "*ads.poki.com*", "*poki-gdn*"] });
+  return {
+    cdp,
+    async close() {
+      cdp.close();
+      proc.kill("SIGKILL");
+      await sleep(300);
+      try { fs.rmSync(userData, { recursive: true, force: true }); } catch (_) {}
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Game-aware helpers
+// ---------------------------------------------------------------------------------------------
+const VW = 1920, VH = 1080; // GUI virtual resolution (game.project display)
+
+async function setViewport(cdp, w, h, mobile = false, dpr = 1) {
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dpr, mobile });
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
+  cdp.vp = { w, h };
+}
+
+// GUI virtual (x, y from bottom-left, 1920x1080, adjust FIT) -> CSS pixels
+function v2s(cdp, vx, vy) {
+  const { w, h } = cdp.vp;
+  const s = Math.min(w / VW, h / VH);
+  const ox = (w - VW * s) / 2, oy = (h - VH * s) / 2;
+  return { x: Math.round(ox + vx * s), y: Math.round(h - (oy + vy * s)) };
+}
 
 async function key(cdp, type, keyName, code, vk) {
-  await cdp.send("Input.dispatchKeyEvent", {
-    type,
-    key: keyName,
-    code,
-    windowsVirtualKeyCode: vk,
-    nativeVirtualKeyCode: vk,
-  });
+  await cdp.send("Input.dispatchKeyEvent", { type, key: keyName, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
 }
-
-async function click(cdp, x, y) {
+async function tap(cdp, keyName, code, vk, holdMs = 90) {
+  await key(cdp, "keyDown", keyName, code, vk);
+  await sleep(holdMs);
+  await key(cdp, "keyUp", keyName, code, vk);
+}
+async function clickVirtual(cdp, vx, vy) {
+  const { x, y } = v2s(cdp, vx, vy);
   await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
-  await sleep(60);
+  await sleep(70);
   await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
 }
 
-async function shot(cdp, filename) {
-  const res = await cdp.send("Page.captureScreenshot", { format: "png" });
-  const out = path.join(OUT_DIR, filename);
-  fs.mkdirSync(OUT_DIR, { recursive: true });
-  fs.writeFileSync(out, Buffer.from(res.data, "base64"));
-  console.log("Saved screenshot:", out);
-}
-
-async function main() {
-  fs.mkdirSync(OUT_DIR, { recursive: true });
-  const { srv, url } = await startServer();
-  const userData = path.join(ROOT, "build", "chrome_profile_" + Date.now());
-  fs.mkdirSync(userData, { recursive: true });
-
-  const port = 9231;
-  const proc = spawn(CHROME, [
-    "--headless=new",
-    "--no-sandbox",
-    "--disable-gpu-sandbox",
-    "--enable-webgl",
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${userData}`,
-    "--window-size=1280,720",
-    "about:blank",
-  ], { stdio: "ignore" });
-
-  let cdp = null;
-  try {
-    let targets = null;
-    for (let i = 0; i < 40; i++) {
-      try {
-        const r = await fetch(`http://127.0.0.1:${port}/json`);
-        targets = await r.json();
-        if (targets && targets.length > 0) break;
-      } catch (_) {}
-      await sleep(200);
-    }
-    if (!targets || !targets[0]) throw new Error("CDP targets not ready");
-    cdp = new CDP(targets[0].webSocketDebuggerUrl);
-    await cdp.ready;
-    await cdp.send("Page.enable");
-    await cdp.send("Runtime.enable");
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-
-    await cdp.send("Page.navigate", { url });
-    // Wait for WASM boot and Race 1 start
-    await sleep(5000);
-    await click(cdp, 640, 360); // focus canvas
-    await sleep(1200);
-    await shot(cdp, "smoke_01_race_start.png");
-
-    // Drive forward into Item Box & Drift!
-    await key(cdp, "keyDown", "w", "KeyW", 87);
-    await sleep(2600);
-    await key(cdp, "keyDown", "d", "KeyD", 68);
-    await key(cdp, "keyDown", "Shift", "ShiftLeft", 16);
-    await sleep(1300);
-    await key(cdp, "keyUp", "d", "KeyD", 68);
-    await key(cdp, "keyUp", "Shift", "ShiftLeft", 16);
-    await key(cdp, "keyDown", "e", "KeyE", 69); // fire Creeper Torpedo!
+async function waitFor(fn, timeoutMs, label) {
+  const t0 = Date.now();
+  for (;;) {
+    const v = await fn();
+    if (v) return v;
+    if (Date.now() - t0 > timeoutMs) throw new Error(`Timeout (${Math.round(timeoutMs / 1000)}s) waiting for ${label}`);
     await sleep(100);
-    await key(cdp, "keyUp", "e", "KeyE", 69);
-    await sleep(800);
-    await shot(cdp, "smoke_02_driving_combat.png");
-    await key(cdp, "keyUp", "w", "KeyW", 87);
-
-    // Pause -> Open Garage (Pause modal Garage button is at virtual (960, 540-135=405) -> screen Y = (1080-405)/1080*720 = 450)
-    await key(cdp, "keyDown", "Escape", "Escape", 27);
-    await sleep(100);
-    await key(cdp, "keyUp", "Escape", "Escape", 27);
-    await sleep(500);
-    await shot(cdp, "smoke_03_pause_menu.png");
-
-    await click(cdp, 640, 450); // GARAGE button
-    await sleep(1000);
-    await shot(cdp, "smoke_04_garage_workbench.png");
-
-    // Click TANK preset on right panel: virtual (1740, 580-50=530) -> screen X = 1740/1920*1280 = 1160, Y = (1080-530)/1080*720 = 366
-    await click(cdp, 1160, 366);
-    await sleep(600);
-    await shot(cdp, "smoke_05_garage_tank_preset.png");
-
-    // Click RACE! button at top-right: virtual (960+720=1680, 1020) -> screen X = 1120, Y = 40
-    await click(cdp, 1120, 40);
-    await sleep(1200);
-
-    // Emulate Mobile Touch viewport & tap right touch button
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
-    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: [{ x: 156, y: 334, id: 1 }],
-    });
-    await sleep(600);
-    await shot(cdp, "smoke_06_mobile_touch.png");
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-
-    console.log("\n=== CONSOLE LOGS (ALL) ===");
-    for (const l of cdp.logs) console.log(l);
-    console.log("\n=== ERRORS COUNT:", cdp.errors.length, "===");
-    for (const e of cdp.errors) console.error("ERR:", e);
-    if (cdp.errors.length > 0) process.exitCode = 1;
-  } finally {
-    if (cdp) cdp.close();
-    proc.kill("SIGKILL");
-    srv.close();
-    await sleep(300);
-    try { fs.rmSync(userData, { recursive: true, force: true }); } catch (_) {}
   }
 }
 
+async function beaconCount(cdp) {
+  return (await cdp.eval("window.__bk ? window.__bk.events.length : 0")) || 0;
+}
+// Wait for a beacon of `kind` published after index `since` (and matching optional predicate)
+async function waitBeacon(cdp, kind, since, timeoutMs = 30000, pred = null) {
+  return waitFor(async () => {
+    const evs = await cdp.eval(`window.__bk ? window.__bk.events.slice(${since}) : []`);
+    return (evs || []).find((e) => e.kind === kind && (!pred || pred(e)));
+  }, timeoutMs, `beacon "${kind}"`);
+}
+async function gameState(cdp) {
+  return cdp.eval("window.__bk ? window.__bk.state : null");
+}
+// The Playgama Bridge splash covers the canvas until loading completes and fades out.
+async function waitCanvasVisible(cdp, timeoutMs = 30000) {
+  return waitFor(() => cdp.eval(
+    "(function(){var e=document.elementFromPoint(innerWidth/2,innerHeight/2);return !!e&&e.id==='canvas';})()"
+  ), timeoutMs, "canvas on top (splash gone)");
+}
+
+class Run {
+  constructor(name) {
+    this.name = name;
+    this.steps = [];
+    this.failures = [];
+    this.shots = [];
+  }
+  async step(label, fn) {
+    const t0 = Date.now();
+    try {
+      const info = await fn();
+      this.steps.push({ label, ok: true, ms: Date.now() - t0, info: info ?? null });
+      console.log(`  ok   ${label} (${Date.now() - t0} ms)${info ? "  " + JSON.stringify(info) : ""}`);
+      return info;
+    } catch (e) {
+      this.steps.push({ label, ok: false, ms: Date.now() - t0, error: e.message });
+      this.failures.push(`${label}: ${e.message}`);
+      console.log(`  FAIL ${label}: ${e.message}`);
+      return null;
+    }
+  }
+  check(cond, msg) {
+    if (!cond) { this.failures.push(msg); console.log(`  FAIL ${msg}`); }
+    return cond;
+  }
+  async shot(cdp, file) {
+    const res = await cdp.send("Page.captureScreenshot", { format: "png" });
+    const buf = Buffer.from(res.data, "base64");
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+    const out = path.join(OUT_DIR, file);
+    fs.writeFileSync(out, buf);
+    this.shots.push(out);
+    // A uniformly dark/blank frame compresses to a few KB; a rendered 3D scene is far larger.
+    this.check(buf.length > 25000, `screenshot ${file} looks blank (${buf.length} bytes)`);
+    console.log(`  shot ${out} (${Math.round(buf.length / 1024)} KB)`);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Suite: quick UI flow
+// ---------------------------------------------------------------------------------------------
+async function suiteQuick(baseUrl, port) {
+  const run = new Run("quick");
+  const { cdp, close } = await launchChrome(port);
+  try {
+    await setViewport(cdp, 1280, 720);
+    await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1" });
+
+    const start = await run.step("boot -> race_start beacon", () => waitBeacon(cdp, "race_start", 0, 60000));
+    if (!start) throw new Error("game did not boot");
+    run.check(start.mode === "cup" && start.intro === true, `first race must be the intro cup (got ${start.mode}/${start.intro})`);
+    await run.step("canvas visible (splash gone)", () => waitCanvasVisible(cdp));
+    await run.shot(cdp, "smoke_01_race_start.png");
+
+    let since = await beaconCount(cdp);
+    await run.step("countdown -> go", () => waitBeacon(cdp, "go", 0, 20000));
+    await run.step("drive, drift and fire", async () => {
+      let maxSpeed = 0;
+      const sample = async () => { const s = await gameState(cdp); if (s) maxSpeed = Math.max(maxSpeed, s.speed || 0); };
+      await key(cdp, "keyDown", "w", "KeyW", 87);
+      for (let i = 0; i < 13; i++) { await sleep(200); await sample(); }
+      await key(cdp, "keyDown", "d", "KeyD", 68);
+      await key(cdp, "keyDown", "Shift", "ShiftLeft", 16);
+      for (let i = 0; i < 6; i++) { await sleep(200); await sample(); }
+      await key(cdp, "keyUp", "d", "KeyD", 68);
+      await key(cdp, "keyUp", "Shift", "ShiftLeft", 16);
+      await tap(cdp, "e", "KeyE", 69);
+      await sleep(700);
+      await sample();
+      return { maxSpeed: +maxSpeed.toFixed(1) };
+    }).then((info) => info && run.check(info.maxSpeed > 8, `kart should accelerate on W (max speed ${info.maxSpeed})`));
+    await run.shot(cdp, "smoke_02_driving_combat.png");
+    await key(cdp, "keyUp", "w", "KeyW", 87);
+
+    since = await beaconCount(cdp);
+    await tap(cdp, "Escape", "Escape", 27);
+    await run.step("pause menu", () => waitBeacon(cdp, "pause", since, 5000, (e) => e.paused === true));
+    await sleep(250);
+    await run.shot(cdp, "smoke_03_pause_menu.png");
+
+    since = await beaconCount(cdp);
+    await clickVirtual(cdp, 960, 540 - 135); // pause -> GARAGE
+    await run.step("open garage", () => waitBeacon(cdp, "garage", since, 8000));
+    await sleep(500);
+    await run.shot(cdp, "smoke_04_garage_workbench.png");
+
+    since = await beaconCount(cdp);
+    await clickVirtual(cdp, 1740, 580 - 50); // right panel -> TANK preset
+    const preset = await run.step("apply Tank preset", () => waitBeacon(cdp, "preset", since, 5000, (e) => e.id === "tank"));
+    if (preset) run.check(preset.blocks > 0, `Tank preset should place blocks (got ${preset.blocks})`);
+    await sleep(400);
+    await run.shot(cdp, "smoke_05_garage_tank_preset.png");
+
+    since = await beaconCount(cdp);
+    await clickVirtual(cdp, 960 + 720, 1020); // top bar -> RACE!
+    await run.step("back to race", () => waitBeacon(cdp, "race_start", since, 10000));
+
+    await setViewport(cdp, 844, 390, true, 2);
+    await sleep(300);
+    const tp = v2s(cdp, 355, 155); // touch "right" button
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: tp.x, y: tp.y, id: 1 }] });
+    await sleep(600);
+    await run.shot(cdp, "smoke_06_mobile_touch.png");
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const st = await gameState(cdp);
+    run.check(st && st.screen === "race", "game should be racing after touch input");
+  } catch (e) {
+    run.failures.push("fatal: " + e.message);
+  } finally {
+    run.logs = cdp.logs;
+    run.errors = cdp.errors;
+    run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+    await close();
+  }
+  return run;
+}
+
+// ---------------------------------------------------------------------------------------------
+const SUITES = { quick: suiteQuick };
+
+async function main() {
+  if (!fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {
+    console.error("Bundle not found:", BUNDLE_DIR, "\nBuild first: node tools/build_web.js");
+    process.exit(2);
+  }
+  const suite = SUITES[SUITE];
+  if (!suite) { console.error("Unknown suite:", SUITE, "available:", Object.keys(SUITES).join(", ")); process.exit(2); }
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const { srv, url } = await startServer();
+  console.log(`Suite "${SUITE}" on ${url}`);
+  let runs = [];
+  try {
+    const res = await suite(url, 9231);
+    runs = Array.isArray(res) ? res : [res];
+  } finally {
+    srv.close();
+  }
+
+  let failed = 0;
+  const report = { suite: SUITE, when: new Date().toISOString(), runs: [] };
+  for (const r of runs) {
+    const errs = r.errors || [];
+    if (errs.length) r.failures.push(`${errs.length} console error(s)`);
+    report.runs.push({ name: r.name, ok: r.failures.length === 0, failures: r.failures, steps: r.steps, shots: r.shots, errors: errs, beacons: r.beacons });
+    console.log(`\n[${r.name}] ${r.failures.length === 0 ? "PASS" : "FAIL"}`);
+    for (const f of r.failures) console.log("   - " + f);
+    for (const e of errs) console.log("   ERR: " + e);
+    if (r.failures.length) failed++;
+  }
+  fs.writeFileSync(path.join(OUT_DIR, `report_${SUITE}.json`), JSON.stringify(report, null, 2));
+  const totalErrors = runs.reduce((a, r) => a + (r.errors || []).length, 0);
+  console.log(`\n=== ERRORS COUNT: ${totalErrors} === RUNS: ${runs.length - failed}/${runs.length} passed ===`);
+  process.exitCode = failed ? 1 : 0;
+}
+
 main().catch((e) => {
-  console.error("Smoke test failed:", e);
+  console.error("Smoke test crashed:", e);
   process.exit(1);
 });
