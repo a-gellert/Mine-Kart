@@ -377,9 +377,14 @@ async function suiteQuick(baseUrl, port) {
     await clickVirtual(cdp, 960 + 720, 1020); // top bar -> RACE!
     await run.step("back to race", () => waitBeacon(cdp, "race_start", since, 10000));
 
+    since = await beaconCount(cdp);
     await setViewport(cdp, 844, 390, true, 2);
-    await sleep(300);
-    const tp = v2s(cdp, 355, 155); // touch "right" button
+    // touch buttons are edge-pinned (T4.3): locate them from the layout beacon
+    const lay = await waitBeacon(cdp, "layout", since, 3000).catch(() => null);
+    const s = Math.min(844 / VW, 390 / VH);
+    const tp = lay
+      ? { x: Math.round(lay.touch_l_x * 844 + (355 - 150) * s), y: Math.round(390 - lay.touch_l_y * 390) }
+      : v2s(cdp, 355, 155);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: tp.x, y: tp.y, id: 1 }] });
     await sleep(600);
     await run.shot(cdp, "smoke_06_mobile_touch.png", { ground: SKY_COLORS });
@@ -893,7 +898,57 @@ async function suiteOnboarding(baseUrl, port) {
   return run;
 }
 
-const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers, audio: suiteAudio, gadgets: suiteGadgets, boss: suiteBoss, onboarding: suiteOnboarding };
+// T4.3 adaptive UI: HUD corner groups hug the real screen edges on 16:9, 21:9, 4:3 and a phone
+// in landscape (with emulated notch safe-area when the CDP build supports it); garage panels too.
+async function suiteLayout(baseUrl, port) {
+  const run = new Run("layout");
+  const { cdp, close } = await launchChrome(port);
+  const VIEWS = [
+    { name: "16x9", w: 1280, h: 720 },
+    { name: "21x9", w: 2560, h: 1080 },
+    { name: "4x3", w: 1024, h: 768 },
+    { name: "phone", w: 844, h: 390, mobile: true, dpr: 2, safe: { top: 0, left: 47, bottom: 21, right: 47 } },
+  ];
+  try {
+    await setViewport(cdp, 640, 360); // start elsewhere so every view below is a real resize
+    await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1" + (arg("nopin", "") ? "&bk_nopin=1" : "") });
+    await run.step("race_start", () => waitBeacon(cdp, "race_start", 0, 60000));
+    await waitCanvasVisible(cdp).catch(() => {});
+    for (const v of VIEWS) {
+      const since = await beaconCount(cdp);
+      let safeOk = false;
+      if (v.safe) {
+        safeOk = await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: v.safe }).then(() => true).catch(() => false);
+      }
+      await setViewport(cdp, v.w, v.h, !!v.mobile, v.dpr || 1);
+      const L = await run.step(`${v.name}: layout beacon`, () => waitBeacon(cdp, "layout", since, 4000));
+      if (!L) continue;
+      await sleep(300);
+      await run.shot(cdp, `layout_${v.name}_race.png`, { ground: SKY_COLORS });
+      const r = (x) => +x.toFixed(3);
+      console.log(`  info ${v.name}: ex=${L.ex.toFixed(0)} ey=${L.ey.toFixed(0)} safeL=${L.safe_l.toFixed(0)} rank@${r(L.tl_x)},${r(L.tl_y)} pause@${r(L.pause_x)} touchL@${r(L.touch_l_x)} drift@${r(L.drift_x)} bottom@${r(L.bottom_y)}${v.safe ? " safe-area emu " + (safeOk ? "on" : "unsupported") : ""}`);
+      // rank panel centre within ~200 virtual px of the left edge, pause button near the right edge
+      const s = Math.min(v.w / VW, v.h / VH) * (v.dpr || 1);
+      const W = v.w * (v.dpr || 1), H = v.h * (v.dpr || 1);
+      const leftPx = L.tl_x * W, rightGap = W - L.pause_x * W, topGap = H - L.tl_y * H;
+      run.check(leftPx < 260 * s + (L.safe_l || 0) * s, `${v.name}: rank panel not at the left edge (${leftPx.toFixed(0)} px)`);
+      run.check(rightGap < 120 * s + (L.safe_r || 0) * s, `${v.name}: pause button not at the right edge (gap ${rightGap.toFixed(0)} px)`);
+      run.check(topGap < 140 * s, `${v.name}: top HUD not at the top edge (gap ${topGap.toFixed(0)} px)`);
+      run.check(L.bottom_y * H < 140 * s, `${v.name}: speed panel not at the bottom edge`);
+      if (v.safe && safeOk) run.check(L.safe_l > 0, `${v.name}: safe-area insets were not applied`);
+    }
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: {} }).catch(() => {});
+  } catch (e) {
+    run.failures.push("fatal: " + e.message);
+  } finally {
+    run.errors = cdp.errors;
+    run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+    await close();
+  }
+  return run;
+}
+
+const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers, audio: suiteAudio, gadgets: suiteGadgets, boss: suiteBoss, onboarding: suiteOnboarding, layout: suiteLayout };
 
 async function main() {
   if (!fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {

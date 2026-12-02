@@ -399,6 +399,13 @@ function init(self)
         self.mat_btns[mid] = { bg = bg, cnt = cnt }
     end
 
+    -- Adaptive layout (T4.3): panels hug their screen edges + safe area
+    self.layout = {}
+    ui.pin(self.layout, top, 0, 1)
+    ui.pin(self.layout, left, -1, 0)
+    ui.pin(self.layout, right, 1, 0)
+    ui.pin(self.layout, bot, 0, -1)
+
     refresh_ui(self)
 end
 
@@ -475,10 +482,13 @@ function on_message(self, message_id, message)
         gui.set_enabled(self.root, self.visible)
         if self.visible then
             msg.post(".", "acquire_input_focus")
+            ui.apply_layout(self.layout, ui.compute_layout())
             refresh_ui(self)
         else
             msg.post(".", "release_input_focus")
         end
+    elseif message_id == hash("orientation_changed") then
+        if self.visible then ui.apply_layout(self.layout, ui.compute_layout()) end
     end
     self.druid:on_message(message_id, message)
 end

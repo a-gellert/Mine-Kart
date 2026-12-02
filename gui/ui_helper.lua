@@ -1,6 +1,56 @@
 local audio = require("modules.audio")
+local web_overlay = require("modules.web_overlay")
 
 local M = {}
+
+-- ---------------------------------------------------------------------------------------------
+-- Adaptive layout (T4.3). The 1920x1080 virtual canvas is scaled to FIT and centred, so on wider
+-- (21:9, phones in landscape) or taller (4:3) screens there are extra virtual units on the sides /
+-- top & bottom. Edge-pinned nodes move into that space, minus the device safe-area insets.
+-- ---------------------------------------------------------------------------------------------
+M.VW, M.VH = 1920, 1080
+
+function M.compute_layout()
+    if M.disabled then return { ex = 0, ey = 0, l = 0, r = 0, t = 0, b = 0 } end
+    local w, h = window.get_size()
+    local cw, ch = math.max(1, w or M.VW), math.max(1, h or M.VH)
+    local l, r, t, b = 0, 0, 0, 0
+    local ins = web_overlay.get_safe_insets()
+    if ins and ins.w and ins.w > 0 and ins.h > 0 then
+        cw, ch = ins.w, ins.h -- CSS pixels, same space as the insets
+        l, r, t, b = ins.l or 0, ins.r or 0, ins.t or 0, ins.b or 0
+    end
+    local s = math.min(cw / M.VW, ch / M.VH)
+    return {
+        ex = math.max(0, (cw / s - M.VW) * 0.5), -- extra virtual units left/right
+        ey = math.max(0, (ch / s - M.VH) * 0.5), -- extra virtual units top/bottom
+        l = l / s, r = r / s, t = t / s, b = b / s,
+    }
+end
+
+-- Register a node to be pinned: ax -1 left / 1 right / 0 centre, ay 1 top / -1 bottom / 0 centre
+function M.pin(list, node, ax, ay)
+    list[#list + 1] = { node = node, base = gui.get_position(node), ax = ax, ay = ay }
+end
+
+-- Full-screen backdrop that must grow with the extra space
+function M.stretch(list, node)
+    list[#list + 1] = { node = node, base_size = gui.get_size(node), stretch = true }
+end
+
+function M.apply_layout(list, L)
+    for i = 1, #list do
+        local e = list[i]
+        if e.stretch then
+            gui.set_size(e.node, vmath.vector3(e.base_size.x + 2 * L.ex, e.base_size.y + 2 * L.ey, 0))
+        else
+            local x, y = e.base.x, e.base.y
+            if e.ax < 0 then x = x - L.ex + L.l elseif e.ax > 0 then x = x + L.ex - L.r end
+            if e.ay > 0 then y = y + L.ey - L.t elseif e.ay < 0 then y = y - L.ey + L.b end
+            gui.set_position(e.node, vmath.vector3(x, y, e.base.z))
+        end
+    end
+end
 
 M.TEX = "ui"
 M.FONT = "main"

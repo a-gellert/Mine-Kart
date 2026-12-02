@@ -9,6 +9,7 @@ local progress = require("modules.progress")
 local platform = require("modules.platform")
 local web_overlay = require("modules.web_overlay")
 local weapon_system = require("modules.weapon_system")
+local harness = require("modules.harness")
 
 local DRIFT_COLORS = {
     [0] = ui.C_DIM,
@@ -51,10 +52,11 @@ function init(self)
     self.flash = ui.box(self.root, 960, 540, 1920, 1080, vmath.vector4(1, 1, 1, 0))
 
     -- Top-left: Rank + Lap / Mode
-    local tl = ui.box(self.root, 170, 995, 290, 120, ui.C_BG, "panel_rounded")
-    self.txt_rank = ui.text(tl, -60, 10, "1/8", 1.15, ui.C_GOLD, gui.PIVOT_CENTER)
-    self.txt_lap  = ui.text(tl, 60, 22, "LAP 1/3", 0.48, ui.C_WHITE, gui.PIVOT_CENTER)
-    self.txt_mode = ui.text(tl, 60, -18, "", 0.36, ui.C_AQUA, gui.PIVOT_CENTER)
+    -- left-aligned labels so long mode / track names never run into the rank
+    local tl = ui.box(self.root, 200, 995, 350, 120, ui.C_BG, "panel_rounded")
+    self.txt_rank = ui.text(tl, -105, 10, "1/8", 1.15, ui.C_GOLD, gui.PIVOT_CENTER)
+    self.txt_lap  = ui.text(tl, -40, 22, "LAP 1/3", 0.48, ui.C_WHITE, gui.PIVOT_W)
+    self.txt_mode = ui.text(tl, -40, -18, "", 0.36, ui.C_AQUA, gui.PIVOT_W)
 
     -- Top-center: Countdown & Event Banner + Boss HP bar
     self.txt_center = ui.text(self.root, 960, 740, "", 1.6, ui.C_GOLD, gui.PIVOT_CENTER)
@@ -138,6 +140,47 @@ function init(self)
     self.ori = ui.orientation_overlay(self.root)
     self.fire_touch_start_y = {}
     sync_mute_icon(self)
+
+    -- Adaptive layout: corner groups hug their screen edges (+ safe area), backdrops stretch
+    self.layout = {}
+    ui.pin(self.layout, tl, -1, 1)
+    ui.pin(self.layout, lp, -1, 1)
+    ui.pin(self.layout, self.boss_bar_holder, 0, 1)
+    ui.pin(self.layout, self.btn_pause.node, 1, 1)
+    ui.pin(self.layout, self.btn_mute.node, 1, 1)
+    ui.pin(self.layout, self.btn_fs.node, 1, 1)
+    ui.pin(self.layout, bot, 0, -1)
+    ui.pin(self.layout, self.warn, 0, -1)
+    ui.pin(self.layout, self.touch_left, -1, -1)
+    ui.pin(self.layout, self.touch_right, -1, -1)
+    ui.pin(self.layout, self.touch_brake, 1, -1)
+    ui.pin(self.layout, self.touch_drift, 1, -1)
+    ui.pin(self.layout, self.touch_fire, 1, -1)
+    ui.stretch(self.layout, self.speed_lines)
+    ui.stretch(self.layout, self.flash)
+    ui.stretch(self.layout, self.pause_overlay)
+    ui.stretch(self.layout, self.ori.root)
+    self.tl_panel, self.bot_panel = tl, bot
+end
+
+local function apply_layout(self)
+    ui.disabled = harness.params.bk_nopin == "1" -- QA: measure the engine's raw GUI mapping
+    local L = ui.compute_layout()
+    ui.apply_layout(self.layout, L)
+    -- QA: where the edge groups ended up, as fractions of the window
+    local w, h = window.get_size()
+    local function frac(node)
+        local p = gui.get_screen_position(node)
+        return p.x / math.max(1, w), p.y / math.max(1, h)
+    end
+    local tlx, tly = frac(self.tl_panel)
+    local px, py = frac(self.btn_pause.node)
+    local tx, ty = frac(self.touch_left)
+    local dx, dy = frac(self.touch_drift)
+    local bx, by = frac(self.bot_panel)
+    harness.beacon("layout", { screen = "race", w = w, h = h, ex = L.ex, ey = L.ey, safe_l = L.l, safe_r = L.r,
+        tl_x = tlx, tl_y = tly, pause_x = px, pause_y = py, touch_l_x = tx, touch_l_y = ty,
+        drift_x = dx, drift_y = dy, bottom_y = by })
 end
 
 function update(self, dt)
@@ -282,6 +325,7 @@ function on_message(self, message_id, message)
             msg.post(".", "acquire_input_focus")
             sync_mute_icon(self)
             check_orientation(self)
+            apply_layout(self)
         else
             msg.post(".", "release_input_focus")
         end
@@ -294,7 +338,10 @@ function on_message(self, message_id, message)
     elseif message_id == hash("race_finished") then
         msg.post("/controller#main", "show_results", message)
     elseif message_id == hash("orientation_changed") then
-        if self.visible then check_orientation(self) end
+        if self.visible then
+            check_orientation(self)
+            apply_layout(self)
+        end
     end
     self.druid:on_message(message_id, message)
 end

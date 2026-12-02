@@ -40,7 +40,7 @@ game_binding = /input/game.input_bindingc
 input_method = HiddenInputField
 
 [html5]
-scale_mode = fit
+scale_mode = stretch
 wasm_streaming = 1
 show_fullscreen_button = 0
 show_made_with_defold = 0
