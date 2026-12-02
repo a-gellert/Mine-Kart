@@ -958,9 +958,32 @@ function buildAllTracks() {
     writeModel(`track_${spec.id}_visual`, visualMesh);
 
     // Export Lua checkpoints (16 evenly spaced gates starting at index 4 so index 1..16 loops cleanly)
+    // Checkpoints double as respawn points: never place one over the jump gap (respawning in
+    // mid-air above the gap was an endless fall loop) - move it to the landing side.
     const cpIndices = [];
     for (let k = 0; k < 16; k++) {
-      cpIndices.push(Math.floor((k * N) / 16) % N);
+      let ci = Math.floor((k * N) / 16) % N;
+      if (ci >= spec.jumpGap[0] - 2 && ci <= spec.jumpGap[1]) ci = (spec.jumpGap[1] + 2) % N;
+      cpIndices.push(ci);
+    }
+
+    // Start grid: 8 slots (2 wide, 7 m rows) following the spline backwards from the start line
+    // so the back rows stay on the road where the track curves behind the start.
+    const gridSlots = [];
+    for (let n = 0; n < 8; n++) {
+      const row = Math.floor(n / 2), side = (n % 2 === 0) ? -1 : 1;
+      let need = row * 7.0, idx = 1, cur = [frames[1].p[0], frames[1].p[1], frames[1].p[2]];
+      while (need > 0) {
+        const prev = frames[(idx - 1 + N) % N].p;
+        const d = Math.hypot(prev[0] - cur[0], prev[2] - cur[2]);
+        if (d >= need) { const t = need / d; cur = [cur[0] + (prev[0] - cur[0]) * t, cur[1] + (prev[1] - cur[1]) * t, cur[2] + (prev[2] - cur[2]) * t]; need = 0; }
+        else { need -= d; cur = [prev[0], prev[1], prev[2]]; idx = (idx - 1 + N) % N; }
+      }
+      const fr = frames[idx];
+      gridSlots.push({
+        x: cur[0] + fr.right[0] * side * 3.0, y: cur[1] + 0.6, z: cur[2] + fr.right[2] * side * 3.0,
+        yaw: Math.atan2(fr.fwd[0], fr.fwd[2]),
+      });
     }
 
     const bMidIdx = Math.floor((spec.bridgeRange[0] + spec.bridgeRange[1]) * 0.5);
@@ -989,6 +1012,11 @@ function buildAllTracks() {
     generatedLua.push(`    decor_model = "${spec.decorModel}",`);
     generatedLua.push(`    start_pos = { ${frames[1].p[0].toFixed(2)}, ${(frames[1].p[1] + 0.6).toFixed(2)}, ${frames[1].p[2].toFixed(2)} },`);
     generatedLua.push(`    start_yaw = ${Math.atan2(frames[1].fwd[0], frames[1].fwd[2]).toFixed(4)},`);
+    generatedLua.push(`    grid = {`);
+    for (const g of gridSlots) {
+      generatedLua.push(`      { x = ${g.x.toFixed(2)}, y = ${g.y.toFixed(2)}, z = ${g.z.toFixed(2)}, yaw = ${g.yaw.toFixed(4)} },`);
+    }
+    generatedLua.push(`    },`);
     generatedLua.push(`    checkpoints = {`);
     for (const ci of cpIndices) {
       const fr = frames[ci];

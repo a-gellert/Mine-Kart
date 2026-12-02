@@ -31,6 +31,7 @@ local solid_props = {}    -- go id -> destructible / bridge / tile entry (QA gho
 local ghost_reported = {}
 local frame_no = 0        -- rendered frames (see M.on_frame)
 local arrows = {}         -- shortcut marker arrows { id, x, y, z, entry, phase }
+local broken_bridges = {} -- collapsed bridge entries (AI eases off before the ravine)
 local active_event = nil
 
 local state = {
@@ -75,6 +76,7 @@ local function cleanup_track()
     solid_props = {}
     ghost_reported = {}
     arrows = {}
+    broken_bridges = {}
     weapon_system.reset()
     pool_manager.clear_race_pools()
     pool_manager.hide_all_karts()
@@ -124,6 +126,7 @@ end
 local function collapse_bridge(br)
     if br.broken then return end
     br.broken = true
+    broken_bridges[#broken_bridges + 1] = br
     set_prop_solid(br.id, false)
     local ice = (br.kind == "bridge_ice")
     burst_at(br.x, br.y + 0.4, br.z, 18, ice and 10 or 8, ice and 1 or 2, 9.0)
@@ -437,6 +440,11 @@ function M.start(event_override)
     state.derby_time = 0
     state.shrink_timer = 0
     state.elim_count = 0
+    state.bot_bounces = 0
+    state.bot_respawns = 0
+    state.bot_why = {}
+    state.bot_fall_cp = {}
+    state.wall_scrapes = 0
 
     local is_derby = (active_event.mode == "derby")
     if is_derby then
@@ -530,36 +538,40 @@ function M.start(event_override)
         else
             -- Staggered 2-wide grid: slot 0 = pole. Rows are 7 m apart and 3 m off-center so the
             -- row right behind the player stays out of the chase camera's view.
+            -- Slots come from the generator (they follow the spline behind the start line);
+            -- the straight-line fallback is only for tracks without exported grid data.
             local function grid_pos(slot_n)
+                local g = geom.grid and geom.grid[slot_n + 1]
+                if g then return g.x, g.z, g.y, g.yaw end
                 local row = math.floor(slot_n / 2)
                 local lat = ((slot_n % 2 == 0) and -1 or 1) * 3.0
                 local fwd = -row * GRID_ROW_GAP
-                return sx + fx * fwd + rx * lat, sz + fz * fwd + rz * lat
+                return sx + fx * fwd + rx * lat, sz + fz * fwd + rz * lat, sy0, sy
             end
             -- Intro: player on pole (centered) with one slow bot straight ahead for the first hit.
             -- Regular cup: player starts mid-pack (slot 4) so there is someone to overtake.
             local player_slot = active_event.is_intro and -1 or 4
-            local px, pz
-            if player_slot < 0 then px, pz = sx, sz else px, pz = grid_pos(player_slot) end
+            local px, pz, py, pyaw = sx, sz, sy0, sy
+            if player_slot >= 0 then px, pz, py, pyaw = grid_pos(player_slot) end
             player_kart = spawn_kart(1, {
-                is_player = true, x = px, y = sy0, z = pz, yaw = sy,
+                is_player = true, x = px, y = py, z = pz, yaw = pyaw,
                 blueprint = p.blueprint, engine_tier = eng_tier, wheel_id = p.wheel_id,
             })
             karts[1] = player_kart
             local next_slot = active_event.is_intro and 2 or 0
             for i = 2, 8 do
                 local bc = BOT_CONFIGS[i - 1]
-                local bx, bz
+                local bx, bz, by, byaw = 0, 0, sy0, sy
                 if active_event.is_intro and i == 2 then
                     bx, bz = sx + fx * 13.0, sz + fz * 13.0
                 else
                     if next_slot == player_slot then next_slot = next_slot + 1 end
-                    bx, bz = grid_pos(next_slot)
+                    bx, bz, by, byaw = grid_pos(next_slot)
                     next_slot = next_slot + 1
                 end
                 karts[i] = spawn_kart(i, {
                     is_player = false, ai_role = bc.role, ai_offset = bc.offset,
-                    x = bx, y = sy0, z = bz, yaw = sy,
+                    x = bx, y = by, z = bz, yaw = byaw,
                     blueprint = presets.PRESETS[bc.preset], helmet_col = bc.helmet,
                     engine_tier = bc.tier, wheel_id = bc.wheel,
                 })
@@ -680,6 +692,11 @@ local function finish_race()
         time = state.race_time, lap = player_kart and player_kart.lap or 0,
         eliminated = player_kart and player_kart.eliminated or false,
         min_y = state.player_min_y or 0, air = state.player_max_air or 0,
+        bot_bounces = state.bot_bounces or 0, bot_respawns = state.bot_respawns or 0,
+        wall_scrapes = state.wall_scrapes or 0,
+        bot_fall = state.bot_why.fall or 0, bot_stuck = state.bot_why.stuck or 0,
+        bot_noprog = state.bot_why.no_progress or 0,
+        bot_fall_cp = (function() local t = {} for cp, n in pairs(state.bot_fall_cp) do t[#t + 1] = cp .. ":" .. n end return table.concat(t, " ") end)(),
     })
     msg.post("/hud#hud_race", "race_finished", { rank = rank, coins = coins })
 end
@@ -804,6 +821,12 @@ function M.update(dt)
         checkpoints = geom.checkpoints,
         item_boxes = item_boxes,
         derby_tiles = is_derby and derby_tiles or nil,
+        broken_bridges = (#broken_bridges > 0) and broken_bridges or nil,
+        can_smash = function(kk, id)
+            local e = destructibles[id]
+            if not e or e.broken then return true end
+            return kart_combat.can_smash_destructible(kk, e.kind)
+        end,
         on_temp_wall = function(id, tw)
             destructibles[id] = { id = id, x = tw.pos.x, y = tw.pos.y, z = tw.pos.z, kind = tw.kind, broken = false, temp_ref = tw }
             solid_props[id] = destructibles[id]
@@ -873,6 +896,11 @@ function M.update(dt)
 
         check_ghost_hit(events_scratch.floor_id, k, "floor")
         check_ghost_hit(events_scratch.destructible_hit_id, k, "wall")
+        -- QA telemetry: bot wall contacts (rising edge)
+        if not k.is_player then
+            if events_scratch.wall_hit and not k.was_wall then state.wall_scrapes = (state.wall_scrapes or 0) + 1 end
+            k.was_wall = events_scratch.wall_hit
+        end
 
         -- Handle destructible wall collision
         if events_scratch.destructible_hit_id then
@@ -882,13 +910,20 @@ function M.update(dt)
                     break_destructible(entry, k)
                 else
                     -- Bounce back gently if too slow / no obsidian or turbo
-                    if k.is_player then harness.beacon("wall_bounce", { kind = entry.kind, speed = k.speed }) end
+                    -- count distinct bumps (the whisker keeps touching for several frames)
+                    if not k.was_bounce then
+                        if k.is_player then harness.beacon("wall_bounce", { sub = entry.kind, speed = k.speed })
+                        else state.bot_bounces = (state.bot_bounces or 0) + 1 end
+                    end
+                    k.bounced_now = true
                     k.speed = -math.max(6.0, math.abs(k.speed) * 0.4)
                     k.vel.x = -k.vel.x * 0.4
                     k.vel.z = -k.vel.z * 0.4
                 end
             end
         end
+        k.was_bounce = k.bounced_now or false
+        k.bounced_now = false
 
         if k.is_player then
             -- QA telemetry: lowest point reached (ravine detour) and longest airtime (jumps)
@@ -922,6 +957,10 @@ function M.update(dt)
                 local reason = (k.stuck_t > STUCK_TIME) and "stuck" or "no_progress"
                 k.stuck_t, k.cp_timer = 0, 0
                 k.respawn_timer = config.RESPAWN_DELAY
+                if not k.is_player then
+                    state.bot_respawns = (state.bot_respawns or 0) + 1
+                    state.bot_why[reason] = (state.bot_why[reason] or 0) + 1
+                end
                 if k.is_player then
                     state.banner_key = "respawn"
                     state.banner_timer = 0.8
@@ -941,6 +980,11 @@ function M.update(dt)
                 if k.is_player then finish_race() end
             else
                 k.respawn_timer = config.RESPAWN_DELAY
+                if not k.is_player then
+                    state.bot_respawns = (state.bot_respawns or 0) + 1
+                    state.bot_why.fall = (state.bot_why.fall or 0) + 1
+                    state.bot_fall_cp[k.cp_idx] = (state.bot_fall_cp[k.cp_idx] or 0) + 1
+                end
                 if k.is_player then
                     state.banner_key = "respawn"
                     state.banner_timer = 0.8

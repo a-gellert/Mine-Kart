@@ -9,6 +9,72 @@ local function wrap_angle(a)
     return a
 end
 
+-- Obstacle probes (T3.2): guard walls + destructible / Instant Wall props
+local GRP_WALLS = { hash("wall"), hash("destructible") }
+local GRP_DESTR = hash("destructible")
+local r_from, r_to = vmath.vector3(), vmath.vector3()
+
+local function probe(kart, ang, len)
+    local a = kart.yaw + ang
+    r_from.x, r_from.y, r_from.z = kart.pos.x, kart.pos.y + 0.8, kart.pos.z
+    r_to.x, r_to.y, r_to.z = r_from.x + math.sin(a) * len, r_from.y, r_from.z + math.cos(a) * len
+    return physics.raycast(r_from, r_to, GRP_WALLS)
+end
+
+-- Returns steer override (-1 / 1 / nil), a throttle cap and an optional forced throttle
+local function avoid_obstacles(kart, ctx, steer, dt)
+    kart.avoid_t = (kart.avoid_t or 0) - dt
+    kart.reverse_t = (kart.reverse_t or 0) - dt
+    -- Three-point turn in progress: back off with opposite lock (steering inverts in reverse),
+    -- which swings the nose toward the free side
+    if kart.reverse_t > 0 and kart.avoid_dir then
+        return -kart.avoid_dir, 1.0, -1.0
+    end
+    local cap = 1.0
+    local len = math.max(6.0, math.min(20.0, math.abs(kart.speed) * 0.55 + 4.0))
+    local hit = probe(kart, 0, len)
+    if hit then
+        local blocked
+        if hit.group == GRP_DESTR then
+            -- ram it only if this kart breaks it right now (speed / obsidian ram / turbo / drill)
+            blocked = not (ctx.can_smash and ctx.can_smash(kart, hit.id))
+        else
+            local fx, fz = math.sin(kart.yaw), math.cos(kart.yaw)
+            blocked = (hit.normal.x * fx + hit.normal.z * fz) < -0.5 -- head-on, not grazing
+        end
+        if blocked then
+            local l = probe(kart, 0.6, len * 0.9)
+            local r = probe(kart, -0.6, len * 0.9)
+            local lf = l and l.fraction or 1
+            local rf = r and r.fraction or 1
+            -- +angle probes the left side; turning left = steer -1 in our convention
+            if lf > rf + 0.05 then kart.avoid_dir = -1
+            elseif rf > lf + 0.05 then kart.avoid_dir = 1
+            else kart.avoid_dir = (steer >= 0) and 1 or -1 end
+            kart.avoid_t = 0.45
+            if hit.fraction < 0.4 then cap = 0.55 end
+            -- nose almost on the obstacle and too slow to turn away: reverse out
+            if hit.fraction * len < 3.2 and math.abs(kart.speed) < 8.0 then
+                kart.reverse_t = 0.6
+                return -kart.avoid_dir, 1.0, -1.0
+            end
+        end
+    end
+    -- Collapsed bridge ahead: ease off so the kart takes the ravine detour instead of flying
+    if ctx.broken_bridges then
+        local fx, fz = math.sin(kart.yaw), math.cos(kart.yaw)
+        for i = 1, #ctx.broken_bridges do
+            local b = ctx.broken_bridges[i]
+            local dx, dz = b.x - kart.pos.x, b.z - kart.pos.z
+            local along = dx * fx + dz * fz
+            local across = math.abs(dx * fz - dz * fx)
+            if along > 4 and along < 32 and across < 9 then cap = math.min(cap, 0.7) end
+        end
+    end
+    if kart.avoid_t > 0 and kart.avoid_dir then return kart.avoid_dir, cap end
+    return nil, cap
+end
+
 -- Voxel Derby: a point is safe if it is over a live, non-collapsing tile (with margin)
 local TILE_HALF = 4.5
 local function derby_safe_at(tiles, x, z, margin)
@@ -126,6 +192,8 @@ function M.compute_input(kart, all_karts, player_kart, ctx)
 
     -- Inverted sign matches kart_raycast steer (+1 = right = -yaw)
     local steer = math.max(-1, math.min(1, -err * 1.85))
+    local avoid_steer, throttle_cap, throttle_force = avoid_obstacles(kart, ctx, steer, ctx.dt or 0.016)
+    if avoid_steer then steer = avoid_steer end
     out_input.steer = steer
 
     -- Speedster drifts around tight turns
@@ -150,7 +218,7 @@ function M.compute_input(kart, all_karts, player_kart, ctx)
         end
     end
     if derby_throttle then throttle = derby_throttle end
-    out_input.throttle = math.min(1.0, throttle)
+    out_input.throttle = throttle_force or math.min(1.0, throttle, throttle_cap)
 
     -- Fire held gadget after a short natural delay
     if kart.weapon then

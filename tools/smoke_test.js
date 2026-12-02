@@ -406,6 +406,8 @@ async function driveEvent(cdp, run, baseUrl, ev, opts = {}) {
     broken: broken.map((b) => b.prop), playerSmash: broken.filter((b) => b.by_player).length,
     bounces: evs.filter((e) => e.kind === "wall_bounce").length,
     ghostHits: evs.filter((e) => e.kind === "ghost_hit").map((e) => `${e.prop}:${e.sub}`),
+    botBounces: fin ? fin.bot_bounces : null, botRespawns: fin ? fin.bot_respawns : null,
+    botWallHits: fin ? fin.wall_scrapes : null,
     maxSpeed: +watch.maxSpeed.toFixed(1),
     minY: fin ? +(fin.min_y || 0).toFixed(2) : +watch.minY.toFixed(2), maxAir: fin ? +(fin.air || 0).toFixed(2) : null,
   };
