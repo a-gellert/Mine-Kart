@@ -841,7 +841,59 @@ async function suiteBoss(baseUrl, port) {
   return run;
 }
 
-const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers, audio: suiteAudio, gadgets: suiteGadgets, boss: suiteBoss };
+// T4.2 first 60 seconds: instant race -> finish -> garage pulses the gifted Slime block ->
+// pick it, place it -> RACE! pulses -> next race starts, onboarding marked done
+async function suiteOnboarding(baseUrl, port) {
+  const run = new Run("onboarding");
+  const { cdp, close } = await launchChrome(port);
+  try {
+    await setViewport(cdp, 1280, 720);
+    const s = await driveEvent(cdp, run, baseUrl, { id: "intro", mode: "cup", track: "atoll" }, {});
+    const boot = (run.steps.find((x) => /race_start/.test(x.label)) || {}).ms;
+    console.log(`  info zero-friction start: race_start ${boot} ms after navigation`);
+    run.check(boot !== undefined && boot < 15000, `first race should start right away (${boot} ms)`);
+    if (s) {
+      await run.step("garage pulses the Slime gift", () => waitBeacon(cdp, "onboard", 0, 3000, (e) => e.stage === "slime"));
+      const g = await cdp.eval("window.__bk.events.filter(e=>e.kind==='garage').pop()");
+      run.check(g && g.slime >= 6, `race-1 gift should give >= 6 slime (got ${g && g.slime})`);
+      await sleep(300);
+      await run.shot(cdp, "onboarding_1_slime_pulse.png");
+      await clickVirtual(cdp, 960, 100); // palette: slime slot (4th of 7, centred)
+      await sleep(300);
+      let placed = null;
+      for (const [hx, hy] of [[560, 420], [720, 420], [600, 450], [640, 330], [700, 380]]) {
+        const s0 = await beaconCount(cdp);
+        await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: hx, y: hy });
+        const g = await waitBeacon(cdp, "ghost", s0, 800, (e) => e.valid === true).catch(() => null);
+        if (!g) continue;
+        await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: hx, y: hy, button: "left", clickCount: 1 });
+        await sleep(60);
+        await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: hx, y: hy, button: "left", clickCount: 1 });
+        placed = await waitBeacon(cdp, "place", s0, 1500).catch(() => null);
+        if (placed) break;
+      }
+      run.check(placed && placed.sub === "slime", `slime block should be placed (got ${placed && placed.sub})`);
+      await run.step("RACE! button pulses next", () => waitBeacon(cdp, "onboard", 0, 3000, (e) => e.stage === "race"));
+      await sleep(300);
+      await run.shot(cdp, "onboarding_2_race_pulse.png");
+      const since = await beaconCount(cdp);
+      await clickVirtual(cdp, 960 + 720, 1020);
+      await run.step("onboarding done -> race 2", async () => {
+        await waitBeacon(cdp, "onboard", since, 3000, (e) => e.stage === "done");
+        return waitBeacon(cdp, "race_start", since, 10000);
+      });
+    }
+  } catch (e) {
+    run.failures.push("fatal: " + e.message);
+  } finally {
+    run.errors = cdp.errors;
+    run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+    await close();
+  }
+  return run;
+}
+
+const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers, audio: suiteAudio, gadgets: suiteGadgets, boss: suiteBoss, onboarding: suiteOnboarding };
 
 async function main() {
   if (!fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {

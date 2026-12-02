@@ -43,7 +43,8 @@ local function enter_garage(self)
     msg.post("/garage#garage_ui", "set_visible", { visible = true })
     camera_rig.reset_garage_orbit()
     refresh_garage_kart()
-    harness.beacon("garage", { coins = progress.get().coins, races = progress.get().race_count })
+    harness.beacon("garage", { coins = progress.get().coins, races = progress.get().race_count,
+        slime = progress.get().inventory.slime or 0 })
 end
 
 function init(self)

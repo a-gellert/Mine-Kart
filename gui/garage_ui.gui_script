@@ -12,6 +12,8 @@ local i18n = require("modules.i18n")
 local audio = require("modules.audio")
 local harness = require("modules.harness")
 
+local update_onboarding -- forward declaration (defined below refresh_ui, used by it)
+
 local function refresh_ui(self)
     local p = progress.get()
     local stats = voxel_mesh.compute_stats(p.blueprint, p.test_drive_engine and 4 or p.engine_tier, p.wheel_id, false)
@@ -59,8 +61,32 @@ local function refresh_ui(self)
     end
 
     gui.set_enabled(self.btn_ram.node, p.trophies and p.trophies.obsidian_ram or false)
+    update_onboarding(self, p)
     gui.set_text(self.lang_lbl, string.upper(i18n.get_language()))
     gui.play_flipbook(self.mute_icon, audio.is_muted() and "icon_muted" or "icon_sound")
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Wordless onboarding after the first race (T4.2): the gifted Slime slot pulses until it is
+-- selected, then (once a slime block is on the kart) the RACE! button pulses. Done = race starts.
+-- ---------------------------------------------------------------------------------------------
+local function onboarding_stage(p)
+    if p.settings.onboarded or (p.race_count or 0) < 1 or not p.unlocked_mats.slime then return nil end
+    for _, mat in pairs(p.blueprint) do
+        if mat == "slime" then return "race" end
+    end
+    return "slime"
+end
+
+update_onboarding = function(self, p)
+    local stage = onboarding_stage(p)
+    if stage ~= self.onboard_stage then
+        self.onboard_stage = stage
+        -- reset scales of previously pulsing nodes
+        gui.set_scale(self.mat_btns.slime.bg, vmath.vector3(1, 1, 1))
+        gui.set_scale(self.btn_race.node, vmath.vector3(1, 1, 1))
+        if stage then harness.beacon("onboard", { stage = stage }) end
+    end
 end
 
 local function apply_preset(self, preset_id)
@@ -263,6 +289,12 @@ function init(self)
     self.mute_icon = ui.box(self.btn_mute.node, 0, 0, 34, 34, ui.C_WHITE, "icon_sound")
 
     self.btn_race = ui.button(self.druid, top, 720, 0, 320, 70, i18n.t("race"), ui.C_AMBER, "panel_rounded", function()
+        local p = progress.get()
+        if self.onboard_stage then
+            p.settings.onboarded = true
+            progress.save()
+            harness.beacon("onboard", { stage = "done" })
+        end
         msg.post("/controller#main", "start_race")
     end, 0.72)
 
@@ -370,9 +402,24 @@ function init(self)
     refresh_ui(self)
 end
 
+local pulse_scale = vmath.vector3(1, 1, 1)
 function update(self, dt)
     if not self.visible then return end
     self.druid:update(dt)
+    if self.onboard_stage then
+        self.onboard_t = (self.onboard_t or 0) + dt
+        local s = 1.0 + 0.09 * (0.5 + 0.5 * math.sin(self.onboard_t * 7.0))
+        pulse_scale.x, pulse_scale.y = s, s
+        if self.onboard_stage == "slime" and self.selected_mat ~= "slime" then
+            gui.set_scale(self.mat_btns.slime.bg, pulse_scale)
+            local glow = 0.5 + 0.5 * math.sin(self.onboard_t * 7.0)
+            gui.set_color(self.mat_btns.slime.bg, vmath.vector4(0.17 + 0.25 * glow, 0.24 + 0.6 * glow, 0.35 + 0.1 * glow, 0.96))
+        elseif self.onboard_stage == "slime" then
+            gui.set_scale(self.mat_btns.slime.bg, vmath.vector3(1, 1, 1)) -- picked: now place it
+        elseif self.onboard_stage == "race" then
+            gui.set_scale(self.btn_race.node, pulse_scale)
+        end
+    end
 end
 
 function on_input(self, action_id, action)

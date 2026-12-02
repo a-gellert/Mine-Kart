@@ -61,6 +61,13 @@ local function sanitize(d)
     if type(d.owned_wheels) ~= "table" then d.owned_wheels = def.owned_wheels end
     if type(d.settings) ~= "table" then d.settings = def.settings end
     if type(d.trophies) ~= "table" then d.trophies = {} end
+    if type(d.gifts) ~= "table" then
+        -- older saves: a material unlocked before this field existed came from its milestone gift
+        d.gifts = {}
+        for _, mat in ipairs({ "slime", "tnt", "ice", "redstone" }) do
+            if d.unlocked_mats[mat] then d.gifts[mat] = true end
+        end
+    end
     -- Saved blocks on cells that became part of the (extended) core chassis go back to inventory
     for k, mat_id in pairs(d.blueprint) do
         if presets.CORE_MAP[k] or not blocks_db.get(mat_id) then
@@ -115,23 +122,24 @@ function M.add_block(mat_id, amount)
 end
 
 -- Progression milestones matching GDD §9 (15-min session pace)
+-- Gifts are tracked separately from "unlocked": roadside loot can unlock a material early,
+-- which used to swallow the milestone gift (e.g. 1 looted slime instead of the +6 gift).
+local MILESTONES = {
+    { race = 1, mat = "slime", amount = 6 },
+    { race = 2, mat = "tnt", amount = 4 },
+    { race = 4, mat = "ice", amount = 6 },
+    { race = 5, mat = "redstone", amount = 4 },
+}
+
 function M.unlock_race_milestones(race_num)
     local d = M.get()
-    if race_num >= 1 and not d.unlocked_mats.slime then
-        d.unlocked_mats.slime = true
-        d.inventory.slime = (d.inventory.slime or 0) + 6
-    end
-    if race_num >= 2 and not d.unlocked_mats.tnt then
-        d.unlocked_mats.tnt = true
-        d.inventory.tnt = (d.inventory.tnt or 0) + 4
-    end
-    if race_num >= 4 and not d.unlocked_mats.ice then
-        d.unlocked_mats.ice = true
-        d.inventory.ice = (d.inventory.ice or 0) + 6
-    end
-    if race_num >= 5 and not d.unlocked_mats.redstone then
-        d.unlocked_mats.redstone = true
-        d.inventory.redstone = (d.inventory.redstone or 0) + 4
+    d.gifts = d.gifts or {}
+    for _, m in ipairs(MILESTONES) do
+        if race_num >= m.race and not d.gifts[m.mat] then
+            d.gifts[m.mat] = true
+            d.unlocked_mats[m.mat] = true
+            d.inventory[m.mat] = (d.inventory[m.mat] or 0) + m.amount
+        end
     end
 end
 
