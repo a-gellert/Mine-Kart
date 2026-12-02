@@ -68,5 +68,8 @@ local M = {
     erase = "APAGAR",
     incoming_torpedo = "TORPEDO!",
     incoming_meteor = "METEORO!",
+    boss_ram = "INVESTIDA!",
+    preset_ram = "ARÍETE OBSIDIANA",
+    trophy_ram = "TROFÉU: PROJETO DO ARÍETE DE OBSIDIANA!",
 }
 return M

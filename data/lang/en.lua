@@ -68,5 +68,8 @@ local M = {
     erase = "ERASE",
     incoming_torpedo = "TORPEDO!",
     incoming_meteor = "METEOR!",
+    boss_ram = "RAM INCOMING!",
+    preset_ram = "OBSIDIAN RAM",
+    trophy_ram = "TROPHY: OBSIDIAN RAM BLUEPRINT!",
 }
 return M

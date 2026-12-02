@@ -45,6 +45,7 @@ local function default_save()
             lang = nil,
             mirror_x = true,
         },
+        trophies = {},
     }
 end
 
@@ -59,6 +60,7 @@ local function sanitize(d)
     if type(d.unlocked_mats) ~= "table" then d.unlocked_mats = def.unlocked_mats end
     if type(d.owned_wheels) ~= "table" then d.owned_wheels = def.owned_wheels end
     if type(d.settings) ~= "table" then d.settings = def.settings end
+    if type(d.trophies) ~= "table" then d.trophies = {} end
     -- Saved blocks on cells that became part of the (extended) core chassis go back to inventory
     for k, mat_id in pairs(d.blueprint) do
         if presets.CORE_MAP[k] or not blocks_db.get(mat_id) then
@@ -131,6 +133,16 @@ function M.unlock_race_milestones(race_num)
         d.unlocked_mats.redstone = true
         d.inventory.redstone = (d.inventory.redstone or 0) + 4
     end
+end
+
+-- First Boss Duel win: Obsidian Ram blueprint + enough obsidian to build it. Returns true once.
+function M.grant_boss_trophy()
+    local d = M.get()
+    if d.trophies.obsidian_ram then return false end
+    d.trophies.obsidian_ram = true
+    d.unlocked_mats.obsidian = true
+    d.inventory.obsidian = (d.inventory.obsidian or 0) + 8
+    return true
 end
 
 function M.grant_rare_chest()

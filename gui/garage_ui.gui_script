@@ -58,6 +58,7 @@ local function refresh_ui(self)
         gui.set_color(slot.bg, (self.selected_mat == mid and not self.remove_mode) and ui.C_GOLD or (unlocked and ui.C_ELEV or ui.C_CARD))
     end
 
+    gui.set_enabled(self.btn_ram.node, p.trophies and p.trophies.obsidian_ram or false)
     gui.set_text(self.lang_lbl, string.upper(i18n.get_language()))
     gui.play_flipbook(self.mute_icon, audio.is_muted() and "icon_muted" or "icon_sound")
 end
@@ -261,7 +262,7 @@ function init(self)
     end
 
     -- Right Auto-build & Mirror Panel
-    local right = ui.box(self.root, 1740, 580, 280, 480, ui.C_BG, "panel_rounded")
+    local right = ui.box(self.root, 1740, 580, 280, 560, ui.C_BG, "panel_rounded")
     self.btn_mirror = ui.button(self.druid, right, 0, 175, 230, 62, i18n.t("mirror_x"), ui.C_AQUA, "panel_rounded", function()
         local p = progress.get()
         p.settings.mirror_x = not p.settings.mirror_x
@@ -276,6 +277,10 @@ function init(self)
     ui.button(self.druid, right, 0, -50, 230, 56, i18n.t("preset_tank"), ui.C_ELEV, "panel_rounded", function() apply_preset(self, "tank") end, 0.38)
     ui.button(self.druid, right, 0, -115, 230, 56, i18n.t("preset_drift"), ui.C_ELEV, "panel_rounded", function() apply_preset(self, "drifter") end, 0.38)
     ui.button(self.druid, right, 0, -185, 230, 52, i18n.t("clear_all"), ui.C_CARD, "panel_rounded", function() apply_preset(self, "empty") end, 0.36)
+    -- Trophy blueprint (first Boss Duel win)
+    self.btn_ram = ui.button(self.druid, right, 0, -245, 230, 52, i18n.t("preset_ram"), ui.C_PURPLE, "panel_rounded", function()
+        if progress.get().trophies.obsidian_ram then apply_preset(self, "ram") end
+    end, 0.38)
 
     -- Bottom 7-Material Palette Bar
     local bot = ui.box(self.root, 960, 100, 1180, 140, ui.C_BG, "panel_rounded")

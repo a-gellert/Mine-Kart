@@ -166,6 +166,9 @@ function M.compute_input(kart, all_karts, player_kart, ctx)
             else
                 tx, tz = cp.x + rx * lat, cp.z + rz * lat
             end
+        elseif kart.ai_role == "boss" and kart.dash_t and player_kart and not player_kart.eliminated then
+            -- Boss ram dash: charge straight at the player
+            tx, tz = player_kart.pos.x, player_kart.pos.z
         elseif kart.ai_role == "sniper" and ctx.item_boxes then
             local best_box, bd2 = nil, 280
             for i = 1, #ctx.item_boxes do
@@ -208,7 +211,7 @@ function M.compute_input(kart, all_karts, player_kart, ctx)
     elseif ctx.is_intro then
         throttle = 0.72 -- gentle pace for first 60s onboarding race!
     elseif kart.ai_role == "boss" then
-        throttle = 0.98
+        throttle = kart.windup_t and 0.45 or ((kart.boss_hits or 0) >= 2 and 1.0 or 0.98)
     elseif player_kart and not ctx.is_derby then
         local diff = kart.progress - player_kart.progress
         if diff > 150 then -- > ~60m ahead

@@ -377,6 +377,7 @@ async function driveEvent(cdp, run, baseUrl, ev, opts = {}) {
   if (opts.laps) q.set("bk_laps", String(opts.laps));
   if (opts.breakAll) q.set("bk_break", "1");
   if (opts.lane != null) q.set("bk_lane", String(opts.lane));
+  for (const [k, v] of Object.entries(opts.extra || {})) q.set(k, v);
   await cdp.send("Page.navigate", { url: `${baseUrl}?${q}` });
   const start = await run.step(`${ev.id}: race_start`, () => waitBeacon(cdp, "race_start", 0, 60000));
   if (!start) return null;
@@ -769,7 +770,50 @@ async function suiteGadgets(baseUrl, port) {
   return runs;
 }
 
-const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers, audio: suiteAudio, gadgets: suiteGadgets };
+// T3.3 Boss Duel: phase-2 start, traps / telegraphed ram dash, win -> trophy -> RAM preset
+async function suiteBoss(baseUrl, port) {
+  const run = new Run("boss");
+  const { cdp, close } = await launchChrome(port);
+  try {
+    await setViewport(cdp, 1280, 720);
+    const s = await driveEvent(cdp, run, baseUrl, { id: "boss", mode: "boss" }, {
+      speed: 2, extra: { bk_boss_hits: "1" },
+      onState: async (st, w) => {
+        if (st.boss_windup && !w.shotsTaken.has("windup")) {
+          w.shotsTaken.add("windup");
+          await run.shot(cdp, "boss_ram_windup.png", { ground: SKY_COLORS });
+        }
+      },
+    });
+    const evs = (await cdp.eval("window.__bk.events").catch(() => [])) || [];
+    const traps = evs.filter((e) => e.kind === "boss_trap").length;
+    const dashes = evs.filter((e) => e.kind === "boss_dash").length;
+    const phases = evs.filter((e) => e.kind === "boss_phase").map((e) => e.phase);
+    console.log(`  info boss traps=${traps} dashes=${dashes} phases=${phases.join(",")}`);
+    run.check(phases.includes(2), "boss should start in phase 2 (bk_boss_hits=1)");
+    run.check(traps + dashes > 0, "boss never attacked (no trap, no ram dash)");
+    if (s && s.rank === 1) {
+      run.check(evs.some((e) => e.kind === "trophy"), "first boss win must grant the trophy");
+      // driveEvent already went back to the garage: the RAM preset button is now available
+      await sleep(400);
+      const since = await beaconCount(cdp);
+      await clickVirtual(cdp, 1740, 580 - 245);
+      const pr = await run.step("apply trophy RAM preset", () => waitBeacon(cdp, "preset", since, 4000, (e) => e.id === "ram"));
+      if (pr) run.check(pr.blocks >= 15, `RAM preset placed ${pr.blocks} blocks`);
+      await sleep(400);
+      await run.shot(cdp, "boss_trophy_ram_garage.png");
+    }
+  } catch (e) {
+    run.failures.push("fatal: " + e.message);
+  } finally {
+    run.errors = cdp.errors;
+    run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+    await close();
+  }
+  return run;
+}
+
+const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers, audio: suiteAudio, gadgets: suiteGadgets, boss: suiteBoss };
 
 async function main() {
   if (!fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {

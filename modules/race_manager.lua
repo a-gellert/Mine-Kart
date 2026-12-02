@@ -335,6 +335,60 @@ end
 -- Track markers (T2.3): shortcut arrows bob & spin; meteor warning rings track their target,
 -- shrink and pulse faster as the impact approaches.
 -- ---------------------------------------------------------------------------------------------
+-- ---------------------------------------------------------------------------------------------
+-- Boss Duel (T3.3): phases by armour hits. 1: drops lava / Instant Wall traps when the player
+-- tails it; 2+: telegraphed ram dash (red wind-up, then turbo charge at the player); 3: faster.
+-- ---------------------------------------------------------------------------------------------
+local function update_boss(dt, ctx)
+    local b, p = boss_kart, player_kart
+    if not b or b.eliminated or not p or b.respawn_timer > 0 then return end
+    local phase = math.min(3, (b.boss_hits or 0) + 1)
+    if phase ~= state.boss_phase then
+        state.boss_phase = phase
+        if phase > 1 then
+            state.banner_key = "boss_hit"
+            state.banner_timer = 1.2
+        end
+        harness.beacon("boss_phase", { phase = phase })
+    end
+    b.dash_cd = (b.dash_cd or 2.5) - dt
+    b.trap_cd = (b.trap_cd or 1.5) - dt
+    local dx, dz = p.pos.x - b.pos.x, p.pos.z - b.pos.z
+    local d = math.sqrt(dx * dx + dz * dz)
+    local ahead = dx * math.sin(b.yaw) + dz * math.cos(b.yaw) -- > 0: player in front of the boss
+
+    if b.windup_t then
+        b.windup_t = b.windup_t - dt
+        if b.windup_t <= 0 then
+            b.windup_t = nil
+            b.dash_t = 0.9
+            b.boost_timer = math.max(b.boost_timer, 0.9)
+            b.boost_mult = math.max(b.boost_mult, 1.6)
+            if d < 40 then audio.play("boost", 0.8) end
+            harness.beacon("boss_dash", { dist = d })
+        end
+    elseif phase >= 2 and b.dash_cd <= 0 and d < 30 and ahead > -4 then
+        -- catch-up charge: the 0.9 s turbo closes ~20 m on a player that pulled ahead
+        b.windup_t = 0.6
+        b.dash_cd = (phase >= 3) and 4.5 or 7.0
+        state.banner_key = "boss_ram"
+        state.banner_timer = 0.9
+        audio.play("alarm", 0.6)
+    end
+    if b.dash_t then
+        b.dash_t = b.dash_t - dt
+        if b.dash_t <= 0 then b.dash_t = nil end
+    end
+
+    if b.trap_cd <= 0 and ahead < -2 and d < 45 and not b.windup_t and not b.dash_t then
+        b.trap_cd = (phase >= 3) and 3.5 or 6.0
+        b.weapon = (phase == 1 or math.random() < 0.5) and "lava" or "wall"
+        local w = b.weapon
+        weapon_system.fire(b, false, karts, ctx)
+        harness.beacon("boss_trap", { sub = w, phase = phase })
+    end
+end
+
 local function update_loot(dt)
     for i = 1, #loot_props do
         local l = loot_props[i]
@@ -436,9 +490,12 @@ local function sync_kart_visual(k, dt)
         go.set_scale(vmath.vector3(1, 1, 1), k.go_id)
     end
 
-    -- Hit flash
+    -- Hit flash / boss ram wind-up (pulsing red)
     if k.hit_flash > 0 then
         go.set(k.mesh_url, "tint", vmath.vector4(2.4, 2.4, 2.4, 1.0))
+    elseif k.windup_t then
+        local on = (math.floor(k.windup_t * 14) % 2) == 0
+        go.set(k.mesh_url, "tint", on and vmath.vector4(2.2, 0.5, 0.45, 1.0) or vmath.vector4(1, 1, 1, 1))
     else
         go.set(k.mesh_url, "tint", vmath.vector4(1, 1, 1, 1))
     end
@@ -481,6 +538,8 @@ function M.start(event_override)
     state.banner_timer = 0
     state.gameplay_started = false
     state.debug_break = (harness.params.bk_break == "1")
+    state.boss_phase = nil
+    state.trophy = nil
     state.player_min_y = nil
     state.player_max_air = 0
     state.derby_time = 0
@@ -633,6 +692,10 @@ function M.start(event_override)
 
     p.test_drive_engine = false
     if harness.autopilot then player_kart.ai_offset = harness.lane or 0 end
+    -- QA (?bk_boss_hits=N): start the duel in a later boss phase
+    if boss_kart and tonumber(harness.params.bk_boss_hits or "") then
+        boss_kart.boss_hits = tonumber(harness.params.bk_boss_hits)
+    end
     audio.engine_start()
     audio.engine_pause(false)
     camera_rig.reset_race_camera(player_kart)
@@ -656,6 +719,8 @@ function M.snapshot()
     for _, n in pairs(state.looted_blocks or {}) do looted = looted + n end
     return {
         incoming = inc_kind or "", incoming_dist = inc_dist or 0, flash = state.flash or 0, looted = looted,
+        boss_phase = state.boss_phase or 0, boss_windup = boss_kart and boss_kart.windup_t ~= nil or false,
+        boss_hits = boss_kart and boss_kart.boss_hits or 0,
         eng_on = eng_on, eng_pitch = eng_pitch, eng_gain = eng_gain, drift_gain = drift_gain,
         screen = "race",
         mode = active_event and active_event.mode or "",
@@ -728,6 +793,10 @@ local function finish_race()
         if won then
             p.bosses_defeated = p.bosses_defeated + 1
             progress.add_block("obsidian", 6)
+            if progress.grant_boss_trophy() then
+                state.trophy = "obsidian_ram"
+                harness.beacon("trophy", { sub = "obsidian_ram" })
+            end
         end
     else
         coins = config.FINISH_COINS[rank] or 10
@@ -1113,6 +1182,7 @@ function M.update(dt)
     update_markers(dt)
     update_player_audio()
     update_loot(dt)
+    if active_event.mode == "boss" then update_boss(dt, ctx) end
     pool_manager.update_blasts(dt)
     if (state.flash or 0) > 0 then state.flash = math.max(0, state.flash - dt * 3.2) end
     pool_manager.update_sparks(dt)

@@ -68,5 +68,8 @@ local M = {
     erase = "ЛАСТИК",
     incoming_torpedo = "ТОРПЕДА!",
     incoming_meteor = "МЕТЕОР!",
+    boss_ram = "ТАРАН!",
+    preset_ram = "ОБСИДИАН. ТАРАН",
+    trophy_ram = "ТРОФЕЙ: ЧЕРТЁЖ ОБСИДИАНОВОГО ТАРАНА!",
 }
 return M

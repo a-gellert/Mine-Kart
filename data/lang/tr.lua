@@ -68,5 +68,8 @@ local M = {
     erase = "SİL",
     incoming_torpedo = "TORPİDO!",
     incoming_meteor = "METEOR!",
+    boss_ram = "KOÇ SALDIRISI!",
+    preset_ram = "OBSİDYEN KOÇ",
+    trophy_ram = "KUPA: OBSİDYEN KOÇ PLANI!",
 }
 return M

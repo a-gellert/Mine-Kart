@@ -166,6 +166,20 @@ M.PRESETS = {
         put(5, 2, 10, "wood")
     end),
 
+    -- Trophy blueprint (first Boss Duel win): Obsidian Ram - double obsidian prow + stone flanks
+    ram = make_preset(function(put, sym)
+        for x = 3, 7 do
+            put(x, 1, 11, "obsidian")
+            put(x, 1, 12, "obsidian")
+        end
+        for x = 4, 6 do put(x, 2, 11, "obsidian") end
+        put(5, 1, 13, "obsidian")
+        sym(3, 1, 5, "stone")
+        sym(3, 1, 6, "stone")
+        sym(3, 1, 7, "stone")
+        sym(3, 1, 8, "stone")
+    end),
+
     -- 6. Boss: Obsidian Bulldozer (massive multi-layer obsidian + TNT + redstone beast)
     boss_bulldozer = make_preset(function(put, sym)
         for x = 2, 8 do

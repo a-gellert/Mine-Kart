@@ -20,6 +20,10 @@ local function populate(self, rank, coins)
 
     self.doubled = false
     gui.set_enabled(self.btn_2x.node, true)
+
+    -- First boss win: trophy blueprint announcement
+    gui.set_enabled(self.txt_trophy, st.trophy ~= nil)
+    if st.trophy then gui.set_text(self.txt_trophy, i18n.t("trophy_ram")) end
 end
 
 function init(self)
@@ -34,6 +38,8 @@ function init(self)
     self.txt_rank   = ui.text(card, 0, 110, "#1", 1.35, ui.C_WHITE)
     self.txt_coins  = ui.text(card, 0, 30, "+120 COINS", 0.56, ui.C_GOLD)
     self.txt_blocks = ui.text(card, 0, -25, "+0 BLOCKS", 0.48, ui.C_GREEN)
+    self.txt_trophy = ui.text(card, 0, 245, "", 0.44, ui.C_PURPLE)
+    gui.set_enabled(self.txt_trophy, false)
 
     self.btn_2x = ui.button(self.druid, card, 0, -105, 420, 74, i18n.t("claim_2x"), ui.C_GREEN, "panel_rounded", function()
         if self.doubled then return end
