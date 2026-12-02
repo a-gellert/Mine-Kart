@@ -569,6 +569,8 @@ function M.start(event_override)
 
     p.test_drive_engine = false
     if harness.autopilot then player_kart.ai_offset = harness.lane or 0 end
+    audio.engine_start()
+    audio.engine_pause(false)
     camera_rig.reset_race_camera(player_kart)
     input_adapter.reset()
     harness.beacon("race_start", {
@@ -584,7 +586,9 @@ function M.snapshot()
     if not p then return { screen = "race" } end
     local armor = 0
     for _, c in pairs(p.grid) do if not c.is_core then armor = armor + 1 end end
+    local eng_on, eng_pitch, eng_gain, drift_gain = audio.get_loop_state()
     return {
+        eng_on = eng_on, eng_pitch = eng_pitch, eng_gain = eng_gain, drift_gain = drift_gain,
         screen = "race",
         mode = active_event and active_event.mode or "",
         track = active_event and active_event.track or "",
@@ -601,6 +605,7 @@ end
 
 function M.set_paused(b)
     state.paused = b and true or false
+    audio.engine_pause(state.paused or state.finished)
     harness.beacon("pause", { paused = state.paused })
     if state.paused then poki.gameplay_stop()
     elseif state.active and not state.finished then poki.gameplay_start() end
@@ -608,7 +613,16 @@ end
 
 function M.stop()
     state.active = false
+    audio.engine_stop()
     cleanup_track()
+end
+
+-- Player engine / tyre audio from the kart state
+local function update_player_audio()
+    local p = player_kart
+    if not p or p.eliminated then audio.engine_set(0, false, false); return end
+    local vmax = (p.stats and p.stats.v_max) or 31
+    audio.engine_set(math.abs(p.speed) / vmax, p.drifting and p.grounded, p.boost_timer > 0 or p.drill_timer > 0)
 end
 
 function M.get_state()
@@ -630,6 +644,7 @@ end
 local function finish_race()
     if state.finished then return end
     state.finished = true
+    audio.engine_pause(true)
     poki.gameplay_stop()
     local p = progress.get()
     p.race_count = p.race_count + 1
@@ -772,6 +787,7 @@ function M.update(dt)
             end
         end
         update_markers(dt)
+        update_player_audio()
         for i = 1, #karts do sync_kart_visual(karts[i], dt) end
         camera_rig.update_race(player_kart, dt)
         return
@@ -973,6 +989,7 @@ function M.update(dt)
     -- Weapons & shards update
     weapon_system.update(dt, karts, ctx)
     update_markers(dt)
+    update_player_audio()
     pool_manager.update_sparks(dt)
     pool_manager.update_shards(dt, player_kart, function(mat_id)
         state.looted_blocks[mat_id] = (state.looted_blocks[mat_id] or 0) + 1

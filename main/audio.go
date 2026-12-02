@@ -109,6 +109,16 @@ embedded_components {
   data: "sound: \"/assets/sfx/drift.wav\"\n"
 }
 embedded_components {
+  id: "engine_loop"
+  type: "sound"
+  data: "sound: \"/assets/sfx/engine_loop.wav\"\nlooping: 1\ngain: 0.0\n"
+}
+embedded_components {
+  id: "drift_loop"
+  type: "sound"
+  data: "sound: \"/assets/sfx/drift_loop.wav\"\nlooping: 1\ngain: 0.0\n"
+}
+embedded_components {
   id: "ambient"
   type: "sound"
   data: "sound: \"/assets/sfx/ambient.wav\"\nlooping: 1\ngain: 0.22\n"

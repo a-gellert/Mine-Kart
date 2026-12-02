@@ -1323,6 +1323,36 @@ function generateSFX() {
     const beatEnv = 1 - ((t * 8) % 1) * 0.7;
     return { freq: bassNotes[step], amp: 0.18 * beatEnv, wave: "tri", noise: (step % 2 === 1) ? 0.08 : 0.02 };
   }));
+
+  // ---- Seamless loops for continuous engine / drift audio (pitch-shifted at runtime).
+  // Every periodic component completes an integer number of cycles in LOOP_S, and the
+  // tail (incl. noise) is cross-faded into the head, so the loop point has no click.
+  const SR = 16000, LOOP_S = 0.5, XF = 400; // 25 ms cross-fade
+  function seamless(fn) {
+    const n = Math.round(LOOP_S * SR);
+    const raw = new Float32Array(n + XF);
+    for (let i = 0; i < n + XF; i++) raw[i] = fn(i / SR);
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      if (i < XF) { const w = i / XF; out[i] = raw[i] * w + raw[n + i] * (1 - w); }
+      else out[i] = raw[i];
+    }
+    return out;
+  }
+  const TAU = Math.PI * 2;
+  const saw = (x) => 2 * (x - Math.floor(x + 0.5));
+  // Engine: 60 Hz saw + octave-down square, 4-stroke firing pulse at 30 Hz, a little grit
+  writeWav("engine_loop", seamless((t) => {
+    const fire = 0.65 + 0.35 * Math.max(0, Math.sin(TAU * 30 * t));
+    const body = 0.55 * saw(60 * t) + 0.30 * (Math.sin(TAU * 30 * t) >= 0 ? 1 : -1) + 0.15 * Math.sin(TAU * 120 * t);
+    return (body * fire * 0.8 + (Math.random() * 2 - 1) * 0.06) * 0.42;
+  }), SR);
+  // Tyre squeal: 1 kHz tone with 6 Hz vibrato + hiss
+  writeWav("drift_loop", seamless((t) => {
+    const ph = 1000 * t + (40 / (TAU * 6)) * Math.sin(TAU * 6 * t); // cycles; ±40 Hz FM
+    const tone = 0.45 * Math.sin(TAU * ph) + 0.2 * Math.sin(TAU * 2 * ph);
+    return (tone + (Math.random() * 2 - 1) * 0.45) * 0.3;
+  }), SR);
 }
 
 generateFont();

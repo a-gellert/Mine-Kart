@@ -609,7 +609,97 @@ async function suiteMarkers(baseUrl, port) {
   return run;
 }
 
-const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers };
+// T2.4 audio: offline WAV checks (no clipping, seamless loops) + in-game engine/drift mixer
+function readWav(file) {
+  const b = fs.readFileSync(file);
+  let off = 12, data = null, bits = 16, ch = 1;
+  while (off < b.length - 8) {
+    const id = b.toString("ascii", off, off + 4), len = b.readUInt32LE(off + 4);
+    if (id === "fmt ") { ch = b.readUInt16LE(off + 10); bits = b.readUInt16LE(off + 22); }
+    if (id === "data") { data = b.subarray(off + 8, off + 8 + len); break; }
+    off += 8 + len + (len % 2);
+  }
+  if (!data || bits !== 16) return null;
+  const n = data.length / 2 / ch, s = new Float32Array(n);
+  for (let i = 0; i < n; i++) s[i] = data.readInt16LE(i * 2 * ch) / 32768;
+  return s;
+}
+
+async function suiteAudio(baseUrl, port) {
+  const run = new Run("audio");
+  // Offline asset checks
+  const sfxDir = path.join(ROOT, "assets", "sfx");
+  for (const f of fs.readdirSync(sfxDir).filter((x) => x.endsWith(".wav"))) {
+    const s = readWav(path.join(sfxDir, f));
+    if (!s) continue;
+    let peak = 0;
+    for (const v of s) peak = Math.max(peak, Math.abs(v));
+    run.check(peak < 0.995, `${f}: clipping (peak ${peak.toFixed(3)})`);
+    if (/_loop\.wav$/.test(f)) {
+      // seam: jump between last and first sample vs. typical sample-to-sample step
+      let avg = 0;
+      for (let i = 1; i < s.length; i++) avg += Math.abs(s[i] - s[i - 1]);
+      avg /= s.length - 1;
+      const seam = Math.abs(s[0] - s[s.length - 1]);
+      console.log(`  info ${f}: peak ${peak.toFixed(2)}, seam ${seam.toFixed(3)} vs avg step ${avg.toFixed(3)}`);
+      run.check(seam < avg * 4 + 0.02, `${f}: loop seam click (${seam.toFixed(3)} vs avg step ${avg.toFixed(3)})`);
+    }
+  }
+
+  const { cdp, close } = await launchChrome(port);
+  try {
+    await setViewport(cdp, 1280, 720);
+    await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1&bk_event=atoll" });
+    await run.step("race_start", () => waitBeacon(cdp, "race_start", 0, 60000));
+    await run.step("go", () => waitBeacon(cdp, "go", 0, 20000));
+    const idle = await run.step("engine idle", () => waitFor(async () => {
+      const s = await gameState(cdp);
+      return s && s.eng_on && s.eng_gain > 0.12 ? { pitch: +s.eng_pitch.toFixed(2), gain: +s.eng_gain.toFixed(2) } : null;
+    }, 3000, "engine loop running"));
+    if (idle) run.check(idle.pitch < 0.9, `idle pitch should be ~0.75 (got ${idle.pitch})`);
+    await key(cdp, "keyDown", "w", "KeyW", 87);
+    const fast = await run.step("engine pitch follows speed", () => waitFor(async () => {
+      const s = await gameState(cdp);
+      return s && s.speed > 25 && s.eng_pitch > 1.2 ? { speed: +s.speed.toFixed(1), pitch: +s.eng_pitch.toFixed(2) } : null;
+    }, 6000, "pitch > 1.2 at speed"));
+    if (fast) run.check(fast.pitch <= 1.65, `pitch above 1.65 (${fast.pitch})`);
+    await key(cdp, "keyDown", "Shift", "ShiftLeft", 16);
+    await key(cdp, "keyDown", "d", "KeyD", 68);
+    await sleep(160);
+    await key(cdp, "keyUp", "d", "KeyD", 68);
+    await key(cdp, "keyDown", "a", "KeyA", 65);
+    await run.step("drift squeal fades in", () => waitFor(async () => {
+      const s = await gameState(cdp);
+      return s && s.drifting && s.drift_gain > 0.2 ? { drift_gain: +s.drift_gain.toFixed(2) } : null;
+    }, 3000, "drift loop gain > 0.2"));
+    await key(cdp, "keyUp", "a", "KeyA", 65);
+    await key(cdp, "keyUp", "Shift", "ShiftLeft", 16);
+    await run.step("drift squeal stops after release", () => waitFor(async () => {
+      const s = await gameState(cdp); return s && !s.drifting && s.drift_gain < 0.03;
+    }, 2000, "drift loop silent"));
+    const since = await beaconCount(cdp);
+    await tap(cdp, "Escape", "Escape", 27);
+    await waitBeacon(cdp, "pause", since, 3000, (e) => e.paused === true);
+    // the race stops updating while paused, but the audio mixer keeps fading -> read it via state
+    await run.step("pause silences engine", () => waitFor(async () => {
+      const s = await gameState(cdp); return s && s.eng_gain < 0.02 ? { gain: +s.eng_gain.toFixed(3) } : null;
+    }, 1500, "engine gain ~0 while paused"));
+    await tap(cdp, "Escape", "Escape", 27);
+    await run.step("resume restores engine", () => waitFor(async () => {
+      const s = await gameState(cdp); return s && s.eng_gain > 0.15;
+    }, 2000, "engine gain back"));
+    await key(cdp, "keyUp", "w", "KeyW", 87);
+  } catch (e) {
+    run.failures.push("fatal: " + e.message);
+  } finally {
+    run.errors = cdp.errors;
+    run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+    await close();
+  }
+  return run;
+}
+
+const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers, audio: suiteAudio };
 
 async function main() {
   if (!fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {
