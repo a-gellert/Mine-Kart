@@ -92,12 +92,14 @@ for (const [name, comp] of Object.entries(KART_PARTS)) {
 `);
 }
 
+// Wheel hubs line up with the core axles in data/karts_presets.lua:
+// voxel cell z -> local z = (z - 7) * 0.34; rear axle z3 = -1.36, front axle z9 = +0.68.
 const KART_CHILDREN = [
   // id, part prototype, x, y, z
-  ["wheel_fl", "wheel", -1.05, 0.40,  1.35],
-  ["wheel_fr", "wheel",  1.05, 0.40,  1.35],
-  ["wheel_rl", "wheel", -1.05, 0.40, -1.35],
-  ["wheel_rr", "wheel",  1.05, 0.40, -1.35],
+  ["wheel_fl", "wheel", -1.05, 0.40,  0.68],
+  ["wheel_fr", "wheel",  1.05, 0.40,  0.68],
+  ["wheel_rl", "wheel", -1.05, 0.40, -1.36],
+  ["wheel_rr", "wheel",  1.05, 0.40, -1.36],
   ["shadow",   "shadow", 0.0, 0.0, 0.0],
   ["drill",    "drill",  0.0, 0.75, 2.3],
 ];

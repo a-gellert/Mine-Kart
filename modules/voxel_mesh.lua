@@ -32,7 +32,7 @@ function M.create_runtime_grid(blueprint, helmet_col)
     for k, kind in pairs(presets.CORE_MAP) do
         local uv = blocks_db.CORE_UV[kind] or { 2, 0 }
         local col, row = uv[1], uv[2]
-        if kind == "helmet" and helmet_col then col = helmet_col end
+        if helmet_col and presets.TEAM_KINDS[kind] then col, row = helmet_col, 0 end
         grid[k] = {
             is_core = true,
             kind = kind,

@@ -28,22 +28,49 @@ local function set_core_box(x0, x1, y0, y1, z0, z1, kind)
     end
 end
 
+-- NOTE: the core only uses cells no preset builds on (nose z10-13, side pods x3/x7 y1-2,
+-- rear deck y2-4 stay free for blocks). Wheel hubs (tools/gen_entities.js) sit on the axles:
+-- rear z3 -> local z -1.36, front z9 -> local z +0.68.
 -- Lower steel frame
 set_core_box(4, 6, 1, 1, 3, 10, "chassis")
--- Front & rear axles
-set_core_box(3, 7, 1, 1, 4, 4, "trim")
+-- Rear axle (under the engine) & front axle
+set_core_box(3, 7, 1, 1, 3, 3, "trim")
 set_core_box(3, 7, 1, 1, 9, 9, "trim")
--- Seat & steering column
+-- Seat, steering column & steering wheel rim
 set_core_box(4, 6, 2, 2, 5, 6, "seat")
 set_core_box(5, 5, 2, 3, 8, 8, "steer")
--- Rear engine block + twin exhaust pipes
+set_core_box(4, 4, 3, 3, 8, 8, "steer")
+set_core_box(6, 6, 3, 3, 8, 8, "steer")
+-- Rear engine block + twin exhaust pipes running to the tail
 set_core_box(4, 6, 2, 3, 3, 4, "engine")
-set_core_box(4, 4, 3, 3, 2, 2, "exhaust")
-set_core_box(6, 6, 3, 3, 2, 2, "exhaust")
+set_core_box(4, 4, 3, 3, 1, 2, "exhaust")
+set_core_box(6, 6, 3, 3, 1, 2, "exhaust")
+-- Rear spoiler: full-width wing resting on the exhaust tips (low enough that the chase
+-- camera still sees the driver's helmet above it)
+set_core_box(3, 7, 4, 4, 1, 1, "spoiler")
+-- Roll cage behind the driver
+set_core_box(4, 4, 3, 4, 5, 5, "cage")
+set_core_box(6, 6, 3, 4, 5, 5, "cage")
+set_core_box(4, 6, 5, 5, 5, 5, "cage")
+-- Front fenders over the front wheels, carried by headlight blocks on the axle ends
+set_core_box(3, 3, 2, 2, 9, 9, "lamp")
+set_core_box(7, 7, 2, 2, 9, 9, "lamp")
+set_core_box(3, 3, 3, 3, 9, 9, "fender")
+set_core_box(7, 7, 3, 3, 9, 9, "fender")
+set_core_box(2, 2, 3, 3, 8, 10, "fender")
+set_core_box(8, 8, 3, 3, 8, 10, "fender")
+-- Rear fenders over the rear wheels, hung off the engine block
+set_core_box(3, 3, 3, 3, 4, 4, "fender")
+set_core_box(7, 7, 3, 3, 4, 4, "fender")
+set_core_box(2, 2, 3, 3, 2, 4, "fender")
+set_core_box(8, 8, 3, 3, 2, 4, "fender")
 -- Voxel driver torso, helmet & visor
 set_core_box(4, 6, 3, 3, 6, 6, "suit")
 set_core_box(5, 5, 4, 5, 6, 7, "helmet")
 set_core_box(5, 5, 5, 5, 7, 7, "visor")
+
+-- Core parts painted in the driver's team colour (helmet_col) for bots
+M.TEAM_KINDS = { helmet = true, fender = true, spoiler = true }
 
 function M.is_core(x, y, z)
     return M.CORE_MAP[M.key(x, y, z)] ~= nil

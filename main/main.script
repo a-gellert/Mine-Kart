@@ -20,7 +20,7 @@ local function refresh_garage_kart()
     go.set_scale(vmath.vector3(1, 1, 1), slot.id)
     go.set(slot.mesh_url, "tint", vmath.vector4(1, 1, 1, 1))
     local p = progress.get()
-    voxel_mesh.rebuild_mesh(slot.mesh_url, p.blueprint, true, 5)
+    voxel_mesh.rebuild_mesh(slot.mesh_url, p.blueprint, true)
 end
 
 local function enter_race(self, event_override)

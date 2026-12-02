@@ -14,25 +14,25 @@ instances {
 instances {
   id: "wheel_fl"
   prototype: "/entities/kart/parts/wheel.go"
-  position { x: -1.050 y: 0.400 z: 1.350 }
+  position { x: -1.050 y: 0.400 z: 0.680 }
   rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
 }
 instances {
   id: "wheel_fr"
   prototype: "/entities/kart/parts/wheel.go"
-  position { x: 1.050 y: 0.400 z: 1.350 }
+  position { x: 1.050 y: 0.400 z: 0.680 }
   rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
 }
 instances {
   id: "wheel_rl"
   prototype: "/entities/kart/parts/wheel.go"
-  position { x: -1.050 y: 0.400 z: -1.350 }
+  position { x: -1.050 y: 0.400 z: -1.360 }
   rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
 }
 instances {
   id: "wheel_rr"
   prototype: "/entities/kart/parts/wheel.go"
-  position { x: 1.050 y: 0.400 z: -1.350 }
+  position { x: 1.050 y: 0.400 z: -1.360 }
   rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
 }
 instances {

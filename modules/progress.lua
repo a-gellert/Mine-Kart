@@ -59,6 +59,13 @@ local function sanitize(d)
     if type(d.unlocked_mats) ~= "table" then d.unlocked_mats = def.unlocked_mats end
     if type(d.owned_wheels) ~= "table" then d.owned_wheels = def.owned_wheels end
     if type(d.settings) ~= "table" then d.settings = def.settings end
+    -- Saved blocks on cells that became part of the (extended) core chassis go back to inventory
+    for k, mat_id in pairs(d.blueprint) do
+        if presets.CORE_MAP[k] or not blocks_db.get(mat_id) then
+            d.blueprint[k] = nil
+            if blocks_db.get(mat_id) then d.inventory[mat_id] = (d.inventory[mat_id] or 0) + 1 end
+        end
+    end
     return d
 end
 

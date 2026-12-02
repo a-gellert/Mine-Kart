@@ -97,6 +97,10 @@ M.CORE_UV = {
     exhaust = { 8, 0 },
     steer   = { 9, 0 },
     trim    = { 1, 0 },
+    spoiler = { 4, 0 },  -- team colour (player blue by default)
+    fender  = { 4, 0 },  -- team colour
+    cage    = { 1, 0 },  -- silver roll bars
+    lamp    = { 9, 14 }, -- emissive warm headlight
 }
 
 function M.get(id)
