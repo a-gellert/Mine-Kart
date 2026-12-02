@@ -89,8 +89,11 @@ function update(self, dt)
     if self.screen == "garage" then
         camera_rig.update_garage(safe_dt)
     elseif self.screen == "race" then
-        race_manager.update(safe_dt)
-        input_adapter.clear_edges()
+        -- QA fast-forward (?bk_speed=N): N fixed substeps per rendered frame
+        for _ = 1, harness.speed do
+            race_manager.update(safe_dt)
+            input_adapter.clear_edges()
+        end
     end
     harness.publish_state(dt, function()
         if self.screen == "race" then return race_manager.snapshot() end

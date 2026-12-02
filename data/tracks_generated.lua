@@ -50,7 +50,7 @@ M.TRACKS = {
       { x = 107.29, y = 0.51, z = -21.37, yaw = -2.7291, kind = "destructible_wood" },
     },
     bridges = {
-      { x = 22.27, y = 0.81, z = 96.18, yaw = 0.8658, kind = "bridge_wood", hp = 60 },
+      { x = 22.27, y = 0.81, z = 96.18, yaw = 0.8658, pitch = -0.0284, kind = "bridge_wood", hp = 60 },
     },
     decor = {
       { x = 13.58, y = -0.50, z = -29.16, s = 0.85 },
@@ -122,7 +122,7 @@ M.TRACKS = {
       { x = 82.95, y = 3.38, z = -54.16, yaw = 2.7181, kind = "destructible_stone" },
     },
     bridges = {
-      { x = 112.44, y = 10.45, z = 70.35, yaw = 2.5471, kind = "bridge_wood", hp = 60 },
+      { x = 112.44, y = 10.45, z = 70.35, yaw = 2.5471, pitch = 0.0406, kind = "bridge_wood", hp = 60 },
     },
     decor = {
       { x = 13.51, y = -0.50, z = -28.46, s = 0.85 },
@@ -194,7 +194,7 @@ M.TRACKS = {
       { x = 69.93, y = 1.68, z = -70.47, yaw = -2.3620, kind = "destructible_stone" },
     },
     bridges = {
-      { x = 126.21, y = 6.02, z = 31.68, yaw = -3.0587, kind = "bridge_ice", hp = 60 },
+      { x = 126.21, y = 6.02, z = 31.68, yaw = -3.0587, pitch = 0.0650, kind = "bridge_ice", hp = 60 },
     },
     decor = {
       { x = 13.78, y = -0.50, z = -28.42, s = 0.85 },
@@ -266,7 +266,7 @@ M.TRACKS = {
       { x = 59.41, y = 3.93, z = -70.24, yaw = -2.3251, kind = "destructible_stone" },
     },
     bridges = {
-      { x = 83.72, y = 5.96, z = 89.95, yaw = 1.9707, kind = "bridge_wood", hp = 60 },
+      { x = 83.72, y = 5.96, z = 89.95, yaw = 1.9707, pitch = -0.0360, kind = "bridge_wood", hp = 60 },
     },
     decor = {
       { x = 13.49, y = -0.50, z = -27.89, s = 0.85 },

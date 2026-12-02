@@ -26,6 +26,8 @@ local item_boxes = {}
 local destructibles = {}
 local bridges = {}
 local derby_tiles = {}
+local solid_props = {}    -- go id -> destructible / bridge / tile entry (QA ghost-hit check)
+local ghost_reported = {}
 local active_event = nil
 
 local state = {
@@ -43,7 +45,10 @@ local state = {
 }
 
 local events_scratch = {}
+local autopilot_in = {}
 local GRID_ROW_GAP = 7.0
+local STUCK_TIME = 3.0        -- s at near-zero speed (bots, autopilot, or player holding throttle)
+local NO_PROGRESS_TIME = 25.0 -- s without reaching the next checkpoint (bots / autopilot)
 
 local BOT_CONFIGS = {
     { role = "speedster", preset = "speedster", helmet = 10, wheel = "slicks",  tier = 1, offset = -2.8 },
@@ -64,15 +69,61 @@ local function cleanup_track()
     destructibles = {}
     bridges = {}
     derby_tiles = {}
+    solid_props = {}
+    ghost_reported = {}
     weapon_system.reset()
     pool_manager.clear_race_pools()
     pool_manager.hide_all_karts()
 end
 
-local function spawn_track_prop(factory_name, pos, yaw, scale)
-    local id = factory.create("/factories#" .. factory_name, pos, yaw and vmath.quat_rotation_y(yaw) or vmath.quat(), nil, scale)
+local function spawn_track_prop(factory_name, pos, yaw, scale, pitch)
+    local rot = yaw and vmath.quat_rotation_y(yaw) or vmath.quat()
+    if pitch and pitch ~= 0 then rot = rot * vmath.quat_rotation_x(pitch) end
+    local id = factory.create("/factories#" .. factory_name, pos, rot, nil, scale)
     track_objects[#track_objects + 1] = id
     return id
+end
+
+-- Solid track props (destructible walls, bridges, derby tiles) carry "mesh" + "col".
+-- Disabling the collision object explicitly guarantees raycasts stop hitting a broken prop
+-- from the next physics step, independent of how the game object itself is toggled.
+local function set_prop_solid(id, solid)
+    local m = solid and "enable" or "disable"
+    msg.post(msg.url(nil, id, "col"), m)
+    msg.post(msg.url(nil, id, "mesh"), m)
+end
+
+local function burst_at(x, y, z, count, col, row, spread)
+    for _ = 1, count do
+        pool_manager.spawn_shard(x + (math.random() - 0.5) * spread, y, z + (math.random() - 0.5) * spread, col, row, false)
+    end
+end
+
+-- QA: a raycast that still hits a prop after it was broken means its collider stayed active
+local function check_ghost_hit(id, k, what)
+    local e = id and solid_props[id]
+    if e and (e.broken or e.active == false) and not ghost_reported[id] then
+        ghost_reported[id] = true
+        harness.beacon("ghost_hit", { prop = what, kind = e.kind or "", player = k.is_player })
+    end
+end
+
+local function collapse_bridge(br)
+    if br.broken then return end
+    br.broken = true
+    set_prop_solid(br.id, false)
+    local ice = (br.kind == "bridge_ice")
+    burst_at(br.x, br.y + 0.4, br.z, 18, ice and 10 or 8, ice and 1 or 2, 9.0)
+    audio.play("crate_break", 0.9)
+    harness.beacon("prop_broken", { prop = "bridge", kind = br.kind })
+end
+
+local function drop_derby_tile(t)
+    if not t.active then return end
+    t.active = false
+    set_prop_solid(t.id, false)
+    burst_at(t.x, t.y + 0.2, t.z, 10, 5, 3, 7.0)
+    harness.beacon("prop_broken", { prop = "tile" })
 end
 
 local function spawn_kart(slot_idx, opts)
@@ -173,6 +224,9 @@ function M.start(event_override)
     state.banner_key = nil
     state.banner_timer = 0
     state.gameplay_started = false
+    state.debug_break = (harness.params.bk_break == "1")
+    state.player_min_y = nil
+    state.player_max_air = 0
 
     local is_derby = (active_event.mode == "derby")
     if is_derby then
@@ -181,7 +235,8 @@ function M.start(event_override)
         for i = 1, #derby.tiles do
             local td = derby.tiles[i]
             local id = spawn_track_prop("arena_tile", vmath.vector3(td.x, td.y, td.z))
-            derby_tiles[i] = { id = id, x = td.x, y = td.y, z = td.z, active = true }
+            derby_tiles[i] = { id = id, x = td.x, y = td.y, z = td.z, active = true, kind = "arena_tile" }
+            solid_props[id] = derby_tiles[i]
         end
         for i = 1, #derby.item_boxes do
             local b = derby.item_boxes[i]
@@ -224,11 +279,13 @@ function M.start(event_override)
             local d = geom.destructibles[i]
             local id = spawn_track_prop(d.kind, vmath.vector3(d.x, d.y, d.z), d.yaw)
             destructibles[id] = { id = id, x = d.x, y = d.y, z = d.z, kind = d.kind, broken = false }
+            solid_props[id] = destructibles[id]
         end
         for i = 1, #geom.bridges do
             local br = geom.bridges[i]
-            local id = spawn_track_prop(br.kind, vmath.vector3(br.x, br.y, br.z), br.yaw)
-            bridges[i] = { id = id, x = br.x, y = br.y, z = br.z, hp = br.hp, broken = false }
+            local id = spawn_track_prop(br.kind, vmath.vector3(br.x, br.y, br.z), br.yaw, nil, br.pitch)
+            bridges[i] = { id = id, x = br.x, y = br.y, z = br.z, yaw = br.yaw, hp = br.hp, kind = br.kind, broken = false }
+            solid_props[id] = bridges[i]
         end
         for i = 1, #geom.decor do
             local dc = geom.decor[i]
@@ -295,6 +352,7 @@ function M.start(event_override)
     end
 
     p.test_drive_engine = false
+    if harness.autopilot then player_kart.ai_offset = harness.lane or 0 end
     camera_rig.reset_race_camera(player_kart)
     input_adapter.reset()
     harness.beacon("race_start", {
@@ -317,6 +375,7 @@ function M.snapshot()
         countdown = state.countdown, paused = state.paused, finished = state.finished,
         time = state.race_time, speed = p.speed, lap = p.lap, cp = p.cp_idx, rank = p.rank,
         x = p.pos.x, y = p.pos.y, z = p.pos.z, weapon = p.weapon or "",
+        min_y = state.player_min_y or p.pos.y, air = state.player_max_air or 0,
         respawning = p.respawn_timer > 0, eliminated = p.eliminated,
         armor = armor,
     }
@@ -387,6 +446,7 @@ local function finish_race()
         mode = active_event.mode, track = active_event.track or "", rank = rank, coins = coins,
         time = state.race_time, lap = player_kart and player_kart.lap or 0,
         eliminated = player_kart and player_kart.eliminated or false,
+        min_y = state.player_min_y or 0, air = state.player_max_air or 0,
     })
     msg.post("/hud#hud_race", "race_finished", { rank = rank, coins = coins })
 end
@@ -394,8 +454,10 @@ end
 local function break_destructible(entry, kart)
     if not entry or entry.broken then return end
     entry.broken = true
-    if entry.temp_ref then entry.temp_ref.broken = true
-    else msg.post(entry.id, "disable") end
+    -- Collider off right away (temp walls are deleted by weapon_system on its next update)
+    set_prop_solid(entry.id, false)
+    if entry.temp_ref then entry.temp_ref.broken = true end
+    harness.beacon("prop_broken", { prop = "wall", kind = entry.kind, temp = entry.temp_ref ~= nil, by_player = (kart and kart.is_player) or false })
     audio.play("crate_break", 0.85)
     local mat = (entry.kind == "destructible_wood") and "wood" or "stone"
     for i = 1, 14 do
@@ -422,6 +484,7 @@ local function update_checkpoints_and_ranks(geom, total_laps)
             local dist = math.sqrt(dx * dx + dz * dz)
             if dist <= cp.r then
                 k.cp_idx = nxt
+                k.cp_timer = 0
                 k.last_cp_pos.x, k.last_cp_pos.y, k.last_cp_pos.z = cp.x, cp.y, cp.z
                 k.last_cp_yaw = math.atan2(cp.fx, cp.fz)
                 if nxt == 1 then
@@ -463,6 +526,13 @@ function M.update(dt)
         if state.banner_timer == 0 then state.banner_key = nil end
     end
 
+    -- QA (?bk_break=1): pre-break every shortcut wall and bridge to test the collapsed track
+    if state.debug_break then
+        state.debug_break = false
+        for _, d in pairs(destructibles) do break_destructible(d, nil) end
+        for _, br in ipairs(bridges) do collapse_bridge(br) end
+    end
+
     -- Countdown 3-2-1-GO
     if state.countdown > 0 then
         state.countdown = state.countdown - dt
@@ -495,13 +565,21 @@ function M.update(dt)
         item_boxes = item_boxes,
         on_temp_wall = function(id, tw)
             destructibles[id] = { id = id, x = tw.pos.x, y = tw.pos.y, z = tw.pos.z, kind = tw.kind, broken = false, temp_ref = tw }
+            solid_props[id] = destructibles[id]
         end,
         on_explosion = function(ex, ey, ez, rad)
             -- Break bridges, destructibles, or derby tiles near explosion!
             for _, br in ipairs(bridges) do
-                if not br.broken and math.abs(br.x - ex) < rad + 5 and math.abs(br.z - ez) < rad + 6 then
-                    br.hp = br.hp - 60
-                    if br.hp <= 0 then br.broken = true; msg.post(br.id, "disable") end
+                if not br.broken and math.abs(br.y - ey) < 5.0 then
+                    -- Bridge-local axes: the span is 30 m long (along) x 10 m wide (across)
+                    local dx, dz = ex - br.x, ez - br.z
+                    local sy, cy = math.sin(br.yaw or 0), math.cos(br.yaw or 0)
+                    local along = dx * sy + dz * cy
+                    local across = dx * cy - dz * sy
+                    if math.abs(along) < 15.0 + rad * 0.5 and math.abs(across) < 5.0 + rad * 0.5 then
+                        br.hp = br.hp - 60
+                        if br.hp <= 0 then collapse_bridge(br) end
+                    end
                 end
             end
             for _, d in pairs(destructibles) do
@@ -512,8 +590,7 @@ function M.update(dt)
             if is_derby then
                 for _, t in ipairs(derby_tiles) do
                     if t.active and math.abs(t.x - ex) < rad + 3.5 and math.abs(t.z - ez) < rad + 3.5 then
-                        t.active = false
-                        msg.post(t.id, "disable")
+                        drop_derby_tile(t)
                     end
                 end
             end
@@ -522,6 +599,12 @@ function M.update(dt)
 
     -- Step all karts
     local player_in = input_adapter.sample()
+    if harness.autopilot and player_kart then
+        -- QA autopilot: the AI drives the player kart (copy: AI output table is shared)
+        local ai = ai_controller.compute_input(player_kart, karts, player_kart, ctx)
+        for k, v in pairs(ai) do autopilot_in[k] = v end
+        player_in = autopilot_in
+    end
     if not state.gameplay_started and (player_in.steer ~= 0 or player_in.throttle ~= 0 or player_in.drift or player_in.fire) then
         state.gameplay_started = true
         poki.gameplay_start()
@@ -543,14 +626,18 @@ function M.update(dt)
 
         kart_raycast.step(k, kin, dt, events_scratch)
 
+        check_ghost_hit(events_scratch.floor_id, k, "floor")
+        check_ghost_hit(events_scratch.destructible_hit_id, k, "wall")
+
         -- Handle destructible wall collision
         if events_scratch.destructible_hit_id then
             local entry = destructibles[events_scratch.destructible_hit_id]
-            if entry then
+            if entry and not entry.broken then
                 if kart_combat.can_smash_destructible(k, entry.kind) then
                     break_destructible(entry, k)
                 else
                     -- Bounce back gently if too slow / no obsidian or turbo
+                    if k.is_player then harness.beacon("wall_bounce", { kind = entry.kind, speed = k.speed }) end
                     k.speed = -math.max(6.0, math.abs(k.speed) * 0.4)
                     k.vel.x = -k.vel.x * 0.4
                     k.vel.z = -k.vel.z * 0.4
@@ -559,6 +646,11 @@ function M.update(dt)
         end
 
         if k.is_player then
+            -- QA telemetry: lowest point reached (ravine detour) and longest airtime (jumps)
+            if k.respawn_timer <= 0 and k.grounded then
+                state.player_min_y = math.min(state.player_min_y or k.pos.y, k.pos.y)
+            end
+            state.player_max_air = math.max(state.player_max_air or 0, k.air_time)
             if events_scratch.landed then audio.play("land", 0.55) end
             if events_scratch.trick_boost or events_scratch.boost_pad then audio.play("boost", 0.7) end
         end
@@ -568,6 +660,29 @@ function M.update(dt)
                 pool_manager.spawn_shard(k.pos.x + cx, k.pos.y + cy, k.pos.z + cz, cell.col, cell.row, false)
             end)
             if k.is_player then audio.play("lava", 0.5) end
+        end
+
+        -- Stuck / no-progress recovery: bots and autopilot always, a human only while holding
+        -- throttle (pinned against a wall or a prop). Respawns on the last checkpoint.
+        if not is_derby and k.respawn_timer <= 0 and not k.finished then
+            local ai_driven = (not k.is_player) or harness.autopilot
+            local pushing = ai_driven or (kin.throttle or 0) > 0.5
+            if pushing and math.abs(k.speed) < 2.0 then
+                k.stuck_t = (k.stuck_t or 0) + dt
+            else
+                k.stuck_t = 0
+            end
+            k.cp_timer = (k.cp_timer or 0) + dt
+            if k.stuck_t > STUCK_TIME or (ai_driven and k.cp_timer > NO_PROGRESS_TIME) then
+                local reason = (k.stuck_t > STUCK_TIME) and "stuck" or "no_progress"
+                k.stuck_t, k.cp_timer = 0, 0
+                k.respawn_timer = config.RESPAWN_DELAY
+                if k.is_player then
+                    state.banner_key = "respawn"
+                    state.banner_timer = 0.8
+                    harness.beacon("respawn", { reason = reason, cp = k.cp_idx, x = k.pos.x, z = k.pos.z })
+                end
+            end
         end
 
         -- Abyss / below min_y check

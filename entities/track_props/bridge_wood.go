@@ -32,7 +32,7 @@ embedded_components {
   "  }\n"
   "  data: 5.0\n"
   "  data: 0.35\n"
-  "  data: 7.0\n"
+  "  data: 15.0\n"
   "}\n"
   ""
 }

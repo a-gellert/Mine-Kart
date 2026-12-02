@@ -300,6 +300,18 @@ class MeshBuilder {
     this.addTri(a, c, d, col, row);
   }
 
+  // Quad guaranteed to face `want` (front face = (b-a)x(c-a), back faces are culled):
+  // flips the winding when the given corner order points the other way.
+  addQuadN(a, b, c, d, col, row, want) {
+    const n = [
+      (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+      (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+      (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+    ];
+    if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0) this.addQuad(a, d, c, b, col, row);
+    else this.addQuad(a, b, c, d, col, row);
+  }
+
   addBox(cx, cy, cz, sx, sy, sz, col, row, topCol = col, topRow = row) {
     const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
     const p = [
@@ -404,6 +416,9 @@ function writeModel(name, builder) {
 // ============================================================================
 // 5. Common Props & Kart Parts (.gltf)
 // ============================================================================
+const BRIDGE_LEN = 30.0;     // keep in sync with entities/track_props/bridge_*.go collision half-extent z
+const RAVINE_DEPTH = 4.5;    // drivable dip under every bridge (detour once the span collapses)
+
 function generatePropModels() {
   // Chunky voxel kart wheel (0.42m radius, 0.34m wide)
   {
@@ -451,20 +466,29 @@ function generatePropModels() {
     }
     writeModel("destructible_stone", m);
   }
-  // Collapsible wooden bridge span (10m wide x 14m long)
+  // Collapsible wooden bridge span (10m wide x BRIDGE_LEN long): spans the whole ravine gap
+  // (22..29 m on the generated tracks) with ~1 m overlap onto the road at each end.
   {
     const m = new MeshBuilder();
-    m.addBox(0, -0.35, 0, 10.0, 0.70, 14.0, 8, 2, 0, 1);
-    m.addBox(-4.8, 0.35, 0, 0.45, 0.7, 14.0, 9, 2);
-    m.addBox(4.8, 0.35, 0, 0.45, 0.7, 14.0, 9, 2);
+    m.addBox(0, -0.35, 0, 10.0, 0.70, BRIDGE_LEN, 8, 2, 0, 1);
+    m.addBox(-4.8, 0.35, 0, 0.45, 0.7, BRIDGE_LEN, 9, 2);
+    m.addBox(4.8, 0.35, 0, 0.45, 0.7, BRIDGE_LEN, 9, 2);
+    for (let z = -BRIDGE_LEN / 2 + 2; z < BRIDGE_LEN / 2; z += 4) {
+      m.addBox(-4.8, -1.6, z, 0.5, 2.4, 0.5, 9, 2); // support posts
+      m.addBox(4.8, -1.6, z, 0.5, 2.4, 0.5, 9, 2);
+    }
     writeModel("bridge_wood", m);
   }
   // Collapsible ice bridge span
   {
     const m = new MeshBuilder();
-    m.addBox(0, -0.35, 0, 10.0, 0.70, 14.0, 10, 1, 6, 2);
-    m.addBox(-4.8, 0.30, 0, 0.45, 0.6, 14.0, 11, 1);
-    m.addBox(4.8, 0.30, 0, 0.45, 0.6, 14.0, 11, 1);
+    m.addBox(0, -0.35, 0, 10.0, 0.70, BRIDGE_LEN, 10, 1, 6, 2);
+    m.addBox(-4.8, 0.30, 0, 0.45, 0.6, BRIDGE_LEN, 11, 1);
+    m.addBox(4.8, 0.30, 0, 0.45, 0.6, BRIDGE_LEN, 11, 1);
+    for (let z = -BRIDGE_LEN / 2 + 2; z < BRIDGE_LEN / 2; z += 4) {
+      m.addBox(-4.8, -1.6, z, 0.5, 2.4, 0.5, 11, 1);
+      m.addBox(4.8, -1.6, z, 0.5, 2.4, 0.5, 11, 1);
+    }
     writeModel("bridge_ice", m);
   }
   // Voxel Derby Arena Tile (8.8m x 1.2m x 8.8m)
@@ -752,13 +776,17 @@ function buildAllTracks() {
     const halfW = spec.width * 0.5;
     const shW = 3.2;
 
+    // Every track quad goes through addQuadN with an explicit facing: the corner orders below
+    // produced downward normals for flat surfaces, which back-face culling hid (invisible road).
+    const UP = [0, 1, 0];
+
     // Ocean / floor plane for visual backdrop
-    visualMesh.addQuad(
+    visualMesh.addQuadN(
       [-260, spec.floorY, -260],
       [260, spec.floorY, -260],
       [260, spec.floorY, 260],
       [-260, spec.floorY, 260],
-      spec.floorUV[0], spec.floorUV[1]
+      spec.floorUV[0], spec.floorUV[1], UP
     );
 
     for (let i = 0; i < N; i++) {
@@ -772,22 +800,32 @@ function buildAllTracks() {
       const isLava = inRanges(i, spec.lavaStrips);
 
       if (isBridge || isJump) {
-        // Under-bridge lower recovery path so falling isn't instant death if desired
+        // Ravine under the bridge: a drivable dip that leaves and re-joins the road level at the
+        // gap edges, so a collapsed span becomes a slower detour instead of a respawn loop.
         if (isBridge) {
-          const yLow = -3.0;
-          roadMesh.addQuad(
-            [f0.p[0] - f0.right[0] * halfW, yLow, f0.p[2] - f0.right[2] * halfW],
-            [f0.p[0] + f0.right[0] * halfW, yLow, f0.p[2] + f0.right[2] * halfW],
-            [f1.p[0] + f1.right[0] * halfW, yLow, f1.p[2] + f1.right[2] * halfW],
-            [f1.p[0] - f1.right[0] * halfW, yLow, f1.p[2] - f1.right[2] * halfW],
-            spec.roadUV[0], spec.roadUV[1]
-          );
+          const b0 = spec.bridgeRange[0], nSeg = spec.bridgeRange[1] + 1 - b0;
+          const yA = frames[b0].p[1], yB = frames[(spec.bridgeRange[1] + 1) % N].p[1];
+          // (1 - cos 2πt)/2: zero slope where the dip meets the road, so no launch on the way out
+          const dipY = (t) => yA + (yB - yA) * t - RAVINE_DEPTH * 0.5 * (1 - Math.cos(2 * Math.PI * t));
+          const y0 = dipY((i - b0) / nSeg), y1 = dipY((i + 1 - b0) / nSeg);
+          const q0L = [f0.p[0] - f0.right[0] * halfW, y0, f0.p[2] - f0.right[2] * halfW];
+          const q0R = [f0.p[0] + f0.right[0] * halfW, y0, f0.p[2] + f0.right[2] * halfW];
+          const q1L = [f1.p[0] - f1.right[0] * halfW, y1, f1.p[2] - f1.right[2] * halfW];
+          const q1R = [f1.p[0] + f1.right[0] * halfW, y1, f1.p[2] + f1.right[2] * halfW];
+          sandMesh.addQuadN(q0L, q0R, q1R, q1L, spec.shoulderUV[0], spec.shoulderUV[1], UP);
+          // Ravine banks so the dip reads as terrain, not a floating strip
+          const bank = 2.2;
+          const outL = [-f0.right[0], 0, -f0.right[2]], outR = [f0.right[0], 0, f0.right[2]];
+          visualMesh.addQuadN([q0L[0], y0 - bank, q0L[2]], q0L, q1L, [q1L[0], y1 - bank, q1L[2]], spec.curbUV[0], spec.curbUV[1], outL);
+          visualMesh.addQuadN(q0R, [q0R[0], y0 - bank, q0R[2]], [q1R[0], y1 - bank, q1R[2]], q1R, spec.curbUV[0], spec.curbUV[1], outR);
         }
         continue;
       }
 
-      const lift0 = (i === spec.jumpGap[0] - 1) ? 1.8 : (i === spec.jumpGap[0] - 2 ? 0.6 : 0);
-      const lift1 = (i === spec.jumpGap[0] - 1) ? 2.4 : (i === spec.jumpGap[0] - 2 ? 1.8 : 0);
+      // Kicker ramp before the jump gap: steep last segment so karts launch with vertical speed
+      // (kart_raycast keeps the terrain's vertical rate when leaving the ground).
+      const lift0 = (i === spec.jumpGap[0] - 1) ? 1.0 : 0;
+      const lift1 = (i === spec.jumpGap[0] - 1) ? 2.6 : (i === spec.jumpGap[0] - 2 ? 1.0 : 0);
 
       const p0L = [f0.p[0] - f0.right[0] * halfW, f0.p[1] + lift0, f0.p[2] - f0.right[2] * halfW];
       const p0R = [f0.p[0] + f0.right[0] * halfW, f0.p[1] + lift0, f0.p[2] + f0.right[2] * halfW];
@@ -809,14 +847,15 @@ function buildAllTracks() {
       }
 
       // Solid slab thickness below road so raycast never slips between segments
-      target.addQuad(p0L, p0R, p1R, p1L, uv[0], uv[1]);
-      // Side skirts on slab
+      target.addQuadN(p0L, p0R, p1R, p1L, uv[0], uv[1], UP);
+      // Side skirts on slab (outward facing)
+      const outL = [-f0.right[0], 0, -f0.right[2]], outR = [f0.right[0], 0, f0.right[2]];
       const p0Lb = [p0L[0], p0L[1] - 1.2, p0L[2]];
       const p0Rb = [p0R[0], p0R[1] - 1.2, p0R[2]];
       const p1Lb = [p1L[0], p1L[1] - 1.2, p1L[2]];
       const p1Rb = [p1R[0], p1R[1] - 1.2, p1R[2]];
-      visualMesh.addQuad(p0Lb, p0L, p1L, p1Lb, spec.curbUV[0], spec.curbUV[1]);
-      visualMesh.addQuad(p0R, p0Rb, p1Rb, p1R, spec.curbUV[0], spec.curbUV[1]);
+      visualMesh.addQuadN(p0Lb, p0L, p1L, p1Lb, spec.curbUV[0], spec.curbUV[1], outL);
+      visualMesh.addQuadN(p0R, p0Rb, p1Rb, p1R, spec.curbUV[0], spec.curbUV[1], outR);
 
       // Center racing line dash
       if (i % 2 === 0 && target === roadMesh) {
@@ -824,7 +863,7 @@ function buildAllTracks() {
         const d0R = [f0.p[0] + f0.right[0] * 0.25, f0.p[1] + lift0 + 0.03, f0.p[2] + f0.right[2] * 0.25];
         const d1L = [f1.p[0] - f1.right[0] * 0.25, f1.p[1] + lift1 + 0.03, f1.p[2] - f1.right[2] * 0.25];
         const d1R = [f1.p[0] + f1.right[0] * 0.25, f1.p[1] + lift1 + 0.03, f1.p[2] + f1.right[2] * 0.25];
-        visualMesh.addQuad(d0L, d0R, d1R, d1L, 1, 2);
+        visualMesh.addQuadN(d0L, d0R, d1R, d1L, 1, 2, UP);
       }
 
       // Shoulders (sand / ice / lava)
@@ -834,8 +873,8 @@ function buildAllTracks() {
       const s1R = [f1.p[0] + f1.right[0] * (halfW + shW), f1.p[1] + lift1 - 0.08, f1.p[2] + f1.right[2] * (halfW + shW)];
 
       const shMesh = spec.shoulderGroup === "ice" ? iceMesh : (spec.shoulderGroup === "lava" ? lavaMesh : sandMesh);
-      shMesh.addQuad(s0L, p0L, p1L, s1L, spec.shoulderUV[0], spec.shoulderUV[1]);
-      shMesh.addQuad(p0R, s0R, s1R, p1R, spec.shoulderUV[0], spec.shoulderUV[1]);
+      shMesh.addQuadN(s0L, p0L, p1L, s1L, spec.shoulderUV[0], spec.shoulderUV[1], UP);
+      shMesh.addQuadN(p0R, s0R, s1R, p1R, spec.shoulderUV[0], spec.shoulderUV[1], UP);
 
       // Outer guard walls (leave open cliff gaps around bridge & risky turn 90..102 for knock-offs)
       const keepWall = !(i >= spec.bridgeRange[0] - 2 && i <= spec.bridgeRange[1] + 2) && !(i >= 90 && i <= 98);
@@ -877,6 +916,8 @@ function buildAllTracks() {
     const bPos = [(bStart.p[0] + bEnd.p[0]) * 0.5, (bStart.p[1] + bEnd.p[1]) * 0.5, (bStart.p[2] + bEnd.p[2]) * 0.5];
     const bFwd = norm3([bEnd.p[0] - bStart.p[0], bEnd.p[1] - bStart.p[1], bEnd.p[2] - bStart.p[2]]);
     const bYaw = Math.atan2(bFwd[0], bFwd[2]);
+    // Deck pitch so both ends meet the road (positive = nose down in Defold's rotation_x)
+    const bPitch = -Math.asin(Math.max(-0.5, Math.min(0.5, bFwd[1])));
 
     const scFrame = frames[spec.shortcutAt];
     const scYaw = Math.atan2(scFrame.fwd[0], scFrame.fwd[2]);
@@ -922,7 +963,7 @@ function buildAllTracks() {
     generatedLua.push(`      { x = ${(fr2.p[0] + fr2.right[0] * 2.5).toFixed(2)}, y = ${fr2.p[1].toFixed(2)}, z = ${(fr2.p[2] + fr2.right[2] * 2.5).toFixed(2)}, yaw = ${yaw2.toFixed(4)}, kind = "${spec.shortcutModel}" },`);
     generatedLua.push(`    },`);
     generatedLua.push(`    bridges = {`);
-    generatedLua.push(`      { x = ${bPos[0].toFixed(2)}, y = ${bPos[1].toFixed(2)}, z = ${bPos[2].toFixed(2)}, yaw = ${bYaw.toFixed(4)}, kind = "${spec.bridgeModel}", hp = 60 },`);
+    generatedLua.push(`      { x = ${bPos[0].toFixed(2)}, y = ${bPos[1].toFixed(2)}, z = ${bPos[2].toFixed(2)}, yaw = ${bYaw.toFixed(4)}, pitch = ${bPitch.toFixed(4)}, kind = "${spec.bridgeModel}", hp = 60 },`);
     generatedLua.push(`    },`);
     generatedLua.push(`    decor = {`);
     for (let d = 0; d < N; d += 7) {

@@ -97,7 +97,9 @@ function M.compute_input(kart, all_karts, player_kart, ctx)
 
     -- Soft Rubber-Banding relative to player
     local throttle = 0.94
-    if ctx.is_intro then
+    if kart.is_player then
+        throttle = 1.0 -- QA autopilot / Pickaxe-Drill autopilot drive the player flat out
+    elseif ctx.is_intro then
         throttle = 0.72 -- gentle pace for first 60s onboarding race!
     elseif kart.ai_role == "boss" then
         throttle = 0.98

@@ -60,6 +60,7 @@ function M.new_kart_state(opts)
 
         grounded = true,
         ground_y = opts.y or 0,
+        ground_vy = 0,
         ground_normal = vmath.vector3(0, 1, 0),
         surface = "road",
         just_landed = false,
@@ -131,6 +132,7 @@ function M.step(k, input, dt, events)
     events.lava_burn = false
     events.destructible_hit_id = nil
     events.wall_hit = false
+    events.floor_id = nil
 
     if k.invuln_timer > 0 then k.invuln_timer = math.max(0, k.invuln_timer - dt) end
     if k.hit_flash > 0 then k.hit_flash = math.max(0, k.hit_flash - dt) end
@@ -150,6 +152,7 @@ function M.step(k, input, dt, events)
             k.yaw = k.last_cp_yaw
             k.vel.x, k.vel.y, k.vel.z = 0, 0, 0
             k.speed = 0
+            k.ground_vy = 0
             k.invuln_timer = config.INVULN_AFTER_RESPAWN
             k.drifting = false
             k.drift_tier = 0
@@ -167,6 +170,14 @@ function M.step(k, input, dt, events)
         local dist_to_floor = k.pos.y - floor_hit.position.y
         if dist_to_floor <= 0.75 then
             k.grounded = true
+            events.floor_id = floor_hit.id
+            -- Vertical rate of the terrain under the kart: kept as launch speed when the
+            -- ground falls away (ramps / kicker before jump gaps), otherwise karts left ramps flat.
+            if was_grounded and dt > 0 then
+                k.ground_vy = clamp((floor_hit.position.y - k.ground_y) / dt, -15.0, 15.0)
+            else
+                k.ground_vy = 0
+            end
             k.ground_y = floor_hit.position.y
             k.pos.y = floor_hit.position.y
             k.ground_normal.x = floor_hit.normal.x
@@ -195,6 +206,10 @@ function M.step(k, input, dt, events)
     end
 
     if not k.grounded then
+        if was_grounded and (k.ground_vy or 0) > 0 then
+            k.vel.y = math.max(k.vel.y, k.ground_vy)
+            k.ground_vy = 0
+        end
         k.air_time = k.air_time + dt
         k.vel.y = k.vel.y - config.GRAVITY * dt
         k.pos.y = k.pos.y + k.vel.y * dt

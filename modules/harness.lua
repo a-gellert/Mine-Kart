@@ -12,6 +12,8 @@ M.autopilot = false  -- ?bk_autopilot=1: AI drives the player kart
 M.speed = 1          -- ?bk_speed=N: simulation substeps per frame (1..8)
 M.event = nil        -- ?bk_event=atoll|canyon|peaks|caldera|derby|boss: first race override
 M.laps = nil         -- ?bk_laps=N: lap count override for test events
+M.lane = nil         -- ?bk_lane=X: autopilot lateral offset (3 = shortcut-wall lane)
+                     -- ?bk_break=1: pre-break all shortcut walls and bridges (race_manager)
 
 local has_js = (html5 ~= nil) and (html5.run ~= nil)
 local state_timer = 0
@@ -59,6 +61,7 @@ function M.init()
     M.autopilot = M.params.bk_autopilot == "1"
     M.speed = math.max(1, math.min(8, math.floor(tonumber(M.params.bk_speed or "1") or 1)))
     M.laps = tonumber(M.params.bk_laps or "")
+    M.lane = tonumber(M.params.bk_lane or "") -- autopilot lateral lane offset (m)
     local ev = M.params.bk_event and EVENTS[M.params.bk_event]
     if ev then
         M.event = {}
@@ -78,6 +81,7 @@ end
 
 function M.beacon(kind, fields)
     local f = fields or {}
+    if f.kind ~= nil then f.sub = f.kind end -- payload "kind" (e.g. prop type) moves to "sub"
     f.kind = kind
     local line = encode(f)
     print("[BK] " .. line)

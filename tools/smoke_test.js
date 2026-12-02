@@ -2,11 +2,14 @@
 //
 //   node tools/smoke_test.js                    quick UI flow: race start -> drive/fire -> pause -> garage
 //                                               -> Tank preset -> race again -> mobile touch (6 screenshots)
+//   node tools/smoke_test.js --suite props      broken shortcut walls / collapsed bridge: colliders off,
+//                                               ravine detour drivable (control run with intact walls)
 //   node tools/smoke_test.js --suite full       every track & mode driven to the finish by the autopilot,
 //                                               results popup -> back to garage (see modules/harness.lua)
 //
 // Options: --bundle <dir> (default dist/html5/Block Kart 3D)  --out <dir> (default build/smoke)
 //          --only atoll,derby  --speed 6  --timeout 240
+// Build first: node tools/build_web.js
 //
 // Synchronisation is event driven: the game publishes beacons into window.__bk (race_start, go, lap,
 // pause, garage, preset, finish, results ...). The driver never relies on fixed sleeps to know the
@@ -139,6 +142,8 @@ async function launchChrome(port) {
 // Game-aware helpers
 // ---------------------------------------------------------------------------------------------
 const VW = 1920, VH = 1080; // GUI virtual resolution (game.project display)
+// Render clear colours of every biome + derby (tracks_generated.lua / tracks_db.lua)
+const SKY_COLORS = [[56, 189, 245], [235, 158, 102], [148, 209, 250], [77, 41, 46], [77, 184, 245]];
 
 async function setViewport(cdp, w, h, mobile = false, dpr = 1) {
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dpr, mobile });
@@ -200,6 +205,45 @@ async function waitCanvasVisible(cdp, timeoutMs = 30000) {
   ), timeoutMs, "canvas on top (splash gone)");
 }
 
+// Minimal PNG decoder (8-bit RGB/RGBA, non-interlaced: what Chrome's captureScreenshot emits)
+function decodePng(buf) {
+  const zlib = require("zlib");
+  let w = 0, h = 0, ctype = 6; const idat = [];
+  for (let off = 8; off < buf.length;) {
+    const len = buf.readUInt32BE(off), type = buf.toString("ascii", off + 4, off + 8);
+    const data = buf.subarray(off + 8, off + 8 + len);
+    if (type === "IHDR") { w = data.readUInt32BE(0); h = data.readUInt32BE(4); ctype = data[9]; }
+    else if (type === "IDAT") idat.push(data);
+    off += 12 + len;
+  }
+  const bpp = ctype === 6 ? 4 : 3, stride = w * bpp;
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const px = Buffer.alloc(h * stride);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? px[dst + x - bpp] : 0, b = y ? px[dst - stride + x] : 0, c = (x >= bpp && y) ? px[dst - stride + x - bpp] : 0;
+      let v = raw[src + x];
+      if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v += (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c); }
+      px[dst + x] = v & 255;
+    }
+  }
+  return { w, h, bpp, px };
+}
+// Fraction of pixels in [y0..y1) (0..1 of height) within `tol` of rgb
+function colorFraction(img, rgb, y0, y1, tol = 18) {
+  let hit = 0, n = 0;
+  for (let y = Math.floor(img.h * y0); y < Math.floor(img.h * y1); y += 2) {
+    for (let x = 0; x < img.w; x += 2) {
+      const i = (y * img.w + x) * img.bpp;
+      n++;
+      if (Math.abs(img.px[i] - rgb[0]) <= tol && Math.abs(img.px[i + 1] - rgb[1]) <= tol && Math.abs(img.px[i + 2] - rgb[2]) <= tol) hit++;
+    }
+  }
+  return n ? hit / n : 0;
+}
+
 class Run {
   constructor(name) {
     this.name = name;
@@ -225,7 +269,8 @@ class Run {
     if (!cond) { this.failures.push(msg); console.log(`  FAIL ${msg}`); }
     return cond;
   }
-  async shot(cdp, file) {
+  // opts.ground: race frame -> the lower half must be mostly track, not sky/clear colour
+  async shot(cdp, file, opts = {}) {
     const res = await cdp.send("Page.captureScreenshot", { format: "png" });
     const buf = Buffer.from(res.data, "base64");
     fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -234,7 +279,14 @@ class Run {
     this.shots.push(out);
     // A uniformly dark/blank frame compresses to a few KB; a rendered 3D scene is far larger.
     this.check(buf.length > 25000, `screenshot ${file} looks blank (${buf.length} bytes)`);
-    console.log(`  shot ${out} (${Math.round(buf.length / 1024)} KB)`);
+    let extra = "";
+    if (opts.ground) {
+      const img = decodePng(buf);
+      const sky = Math.max(...opts.ground.map((c) => colorFraction(img, c, 0.55, 0.95)));
+      extra = `, sky in lower half ${(sky * 100).toFixed(0)}%`;
+      this.check(sky < 0.35, `screenshot ${file}: lower half is ${(sky * 100).toFixed(0)}% clear colour (track not rendered?)`);
+    }
+    console.log(`  shot ${out} (${Math.round(buf.length / 1024)} KB${extra})`);
   }
 }
 
@@ -252,7 +304,7 @@ async function suiteQuick(baseUrl, port) {
     if (!start) throw new Error("game did not boot");
     run.check(start.mode === "cup" && start.intro === true, `first race must be the intro cup (got ${start.mode}/${start.intro})`);
     await run.step("canvas visible (splash gone)", () => waitCanvasVisible(cdp));
-    await run.shot(cdp, "smoke_01_race_start.png");
+    await run.shot(cdp, "smoke_01_race_start.png", { ground: SKY_COLORS });
 
     let since = await beaconCount(cdp);
     await run.step("countdown -> go", () => waitBeacon(cdp, "go", 0, 20000));
@@ -271,7 +323,7 @@ async function suiteQuick(baseUrl, port) {
       await sample();
       return { maxSpeed: +maxSpeed.toFixed(1) };
     }).then((info) => info && run.check(info.maxSpeed > 8, `kart should accelerate on W (max speed ${info.maxSpeed})`));
-    await run.shot(cdp, "smoke_02_driving_combat.png");
+    await run.shot(cdp, "smoke_02_driving_combat.png", { ground: SKY_COLORS });
     await key(cdp, "keyUp", "w", "KeyW", 87);
 
     since = await beaconCount(cdp);
@@ -302,7 +354,7 @@ async function suiteQuick(baseUrl, port) {
     const tp = v2s(cdp, 355, 155); // touch "right" button
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: tp.x, y: tp.y, id: 1 }] });
     await sleep(600);
-    await run.shot(cdp, "smoke_06_mobile_touch.png");
+    await run.shot(cdp, "smoke_06_mobile_touch.png", { ground: SKY_COLORS });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     const st = await gameState(cdp);
     run.check(st && st.screen === "race", "game should be racing after touch input");
@@ -318,7 +370,155 @@ async function suiteQuick(baseUrl, port) {
 }
 
 // ---------------------------------------------------------------------------------------------
-const SUITES = { quick: suiteQuick };
+// Autopilot race driver shared by "props" and "full"
+// ---------------------------------------------------------------------------------------------
+async function driveEvent(cdp, run, baseUrl, ev, opts = {}) {
+  const q = new URLSearchParams({ bk_test: "1", bk_event: ev.id, bk_autopilot: "1", bk_speed: String(opts.speed || SPEED) });
+  if (opts.laps) q.set("bk_laps", String(opts.laps));
+  if (opts.breakAll) q.set("bk_break", "1");
+  if (opts.lane != null) q.set("bk_lane", String(opts.lane));
+  await cdp.send("Page.navigate", { url: `${baseUrl}?${q}` });
+  const start = await run.step(`${ev.id}: race_start`, () => waitBeacon(cdp, "race_start", 0, 60000));
+  if (!start) return null;
+  run.check(start.mode === ev.mode, `${ev.id}: mode ${start.mode} != ${ev.mode}`);
+  if (ev.track) run.check(start.track === ev.track, `${ev.id}: track ${start.track} != ${ev.track}`);
+  await waitCanvasVisible(cdp).catch(() => {});
+
+  const t0 = Date.now();
+  const watch = { minY: Infinity, maxSpeed: 0, shotsTaken: new Set() };
+  const fin = await run.step(`${ev.id}: drive to finish`, () => waitFor(async () => {
+    const st = await gameState(cdp);
+    if (st && st.screen === "race") {
+      watch.minY = Math.min(watch.minY, st.y);
+      watch.maxSpeed = Math.max(watch.maxSpeed, st.speed || 0);
+      if (opts.onState) await opts.onState(st, watch);
+    }
+    const evs = await cdp.eval("window.__bk ? window.__bk.events : []");
+    return (evs || []).find((e) => e.kind === "finish");
+  }, RACE_TIMEOUT_S * 1000, `${ev.id} finish`));
+  const evs = (await cdp.eval("window.__bk ? window.__bk.events : []")) || [];
+  const laps = evs.filter((e) => e.kind === "lap");
+  const respawns = evs.filter((e) => e.kind === "respawn");
+  const broken = evs.filter((e) => e.kind === "prop_broken");
+  const summary = {
+    event: ev.id, finished: !!fin, rank: fin ? fin.rank : null, gameTime: fin ? +fin.time.toFixed(1) : null,
+    realSec: Math.round((Date.now() - t0) / 1000), laps: laps.map((l) => l.lap), respawns: respawns.map((r) => r.reason),
+    broken: broken.map((b) => b.prop), playerSmash: broken.filter((b) => b.by_player).length,
+    bounces: evs.filter((e) => e.kind === "wall_bounce").length,
+    ghostHits: evs.filter((e) => e.kind === "ghost_hit").map((e) => `${e.prop}:${e.sub}`),
+    maxSpeed: +watch.maxSpeed.toFixed(1),
+    minY: fin ? +(fin.min_y || 0).toFixed(2) : +watch.minY.toFixed(2), maxAir: fin ? +(fin.air || 0).toFixed(2) : null,
+  };
+  console.log(`  info ${JSON.stringify(summary)}`);
+  run.summaries = run.summaries || [];
+  run.summaries.push(summary);
+  if (!fin) return summary;
+
+  if (ev.mode === "cup") {
+    const want = start.laps + 1;
+    run.check(fin.lap === want, `${ev.id}: finished on lap counter ${fin.lap}, expected ${want}`);
+    run.check(laps.length === start.laps, `${ev.id}: ${laps.length} lap beacons, expected ${start.laps}`);
+  }
+  const res = await run.step(`${ev.id}: results popup`, () => waitBeacon(cdp, "results", 0, 8000));
+  if (res) run.check(res.rank === fin.rank, `${ev.id}: results rank ${res.rank} != finish rank ${fin.rank}`);
+  await sleep(500);
+  await run.shot(cdp, `full_${ev.id}_results.png`);
+  const since = await beaconCount(cdp);
+  await clickVirtual(cdp, 960 - 140, 540 - 200); // results -> GARAGE
+  await run.step(`${ev.id}: back to garage`, () => waitBeacon(cdp, "garage", since, 8000));
+  return summary;
+}
+
+const FULL_EVENTS = [
+  { id: "intro", mode: "cup", track: "atoll" },
+  { id: "atoll", mode: "cup", track: "atoll" },
+  { id: "canyon", mode: "cup", track: "canyon" },
+  { id: "peaks", mode: "cup", track: "peaks" },
+  { id: "caldera", mode: "cup", track: "caldera" },
+  { id: "derby", mode: "derby" },
+  { id: "boss", mode: "boss" },
+];
+
+async function suiteFull(baseUrl, port) {
+  const runs = [];
+  const events = FULL_EVENTS.filter((e) => !ONLY.length || ONLY.includes(e.id));
+  for (const ev of events) {
+    const run = new Run(`full:${ev.id}`);
+    const { cdp, close } = await launchChrome(port);
+    try {
+      await setViewport(cdp, 1280, 720);
+      await driveEvent(cdp, run, baseUrl, ev, {
+        onState: async (st, w) => {
+          // one mid-race frame per event, grounded, to check the biome actually renders
+          if (st.time > 8 && st.y > -1 && !st.respawning && !w.shotsTaken.has("race")) {
+            w.shotsTaken.add("race");
+            await run.shot(cdp, `full_${ev.id}_race.png`, { ground: SKY_COLORS });
+          }
+        },
+      });
+    } catch (e) {
+      run.failures.push("fatal: " + e.message);
+    } finally {
+      run.errors = cdp.errors;
+      run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+      await close();
+    }
+    runs.push(run);
+  }
+  return runs;
+}
+
+// T1.3 collision deactivation. The autopilot drives the shortcut-wall lane (bk_lane=3):
+//  1) control run, walls intact: the player must actually meet the wall (smash or bounce),
+//     which proves the lane really goes through the wall spot;
+//  2) everything pre-broken (bk_break=1): no bounce, no raycast hit on any broken prop
+//     ("ghost_hit"), the ravine detour under the collapsed bridge is driven, lap finished.
+async function suiteProps(baseUrl, port) {
+  const runs = [];
+  const variants = [
+    { name: "props:intact-lane", breakAll: false },
+    { name: "props:all-broken", breakAll: true },
+  ];
+  for (const v of variants) {
+    const run = new Run(v.name);
+    const { cdp, close } = await launchChrome(port);
+    try {
+      await setViewport(cdp, 1280, 720);
+      const s = await driveEvent(cdp, run, baseUrl, { id: "atoll", mode: "cup", track: "atoll" }, {
+        laps: 1, breakAll: v.breakAll, lane: 3, speed: 1,
+        onState: async (st, w) => {
+          if (v.breakAll && st.y < -1.0 && !w.shotsTaken.has("ravine")) {
+            w.shotsTaken.add("ravine");
+            await run.shot(cdp, "props_ravine_detour.png", { ground: SKY_COLORS });
+          }
+        },
+      });
+      if (s) {
+        run.check(s.ghostHits.length === 0, `raycast hit broken props: ${s.ghostHits.join(", ")}`);
+        run.check(!s.respawns.includes("no_progress") && !s.respawns.includes("stuck"),
+          `kart got stuck: ${s.respawns.join(",")}`);
+        if (v.breakAll) {
+          run.check(s.broken.filter((b) => b === "wall").length >= 2, `expected >=2 broken walls, got ${s.broken.join(",")}`);
+          run.check(s.broken.includes("bridge"), "bridge should be collapsed");
+          run.check(s.bounces === 0, `player bounced ${s.bounces}x off broken walls`);
+          run.check(s.minY < -1.6, `kart never entered the ravine under the collapsed bridge (min y ${s.minY})`);
+        } else {
+          run.check(s.playerSmash + s.bounces > 0, "control run: the wall lane never met the shortcut wall");
+        }
+      }
+    } catch (e) {
+      run.failures.push("fatal: " + e.message);
+    } finally {
+      run.errors = cdp.errors;
+      run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+      await close();
+    }
+    runs.push(run);
+  }
+  return runs;
+}
+
+const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull };
 
 async function main() {
   if (!fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {
@@ -343,7 +543,7 @@ async function main() {
   for (const r of runs) {
     const errs = r.errors || [];
     if (errs.length) r.failures.push(`${errs.length} console error(s)`);
-    report.runs.push({ name: r.name, ok: r.failures.length === 0, failures: r.failures, steps: r.steps, shots: r.shots, errors: errs, beacons: r.beacons });
+    report.runs.push({ name: r.name, ok: r.failures.length === 0, failures: r.failures, summaries: r.summaries || [], steps: r.steps, shots: r.shots, errors: errs, beacons: r.beacons });
     console.log(`\n[${r.name}] ${r.failures.length === 0 ? "PASS" : "FAIL"}`);
     for (const f of r.failures) console.log("   - " + f);
     for (const e of errs) console.log("   ERR: " + e);
