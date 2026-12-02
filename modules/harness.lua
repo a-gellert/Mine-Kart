@@ -14,6 +14,7 @@ M.event = nil        -- ?bk_event=atoll|canyon|peaks|caldera|derby|boss: first r
 M.laps = nil         -- ?bk_laps=N: lap count override for test events
 M.lane = nil         -- ?bk_lane=X: autopilot lateral offset (3 = shortcut-wall lane)
                      -- ?bk_break=1: pre-break all shortcut walls and bridges (race_manager)
+                     -- ?bk_give=<weapon id>: player holds that gadget at GO (race_manager)
 
 local has_js = (html5 ~= nil) and (html5.run ~= nil)
 local state_timer = 0

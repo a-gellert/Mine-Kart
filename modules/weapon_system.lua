@@ -5,6 +5,7 @@ local kart_combat = require("modules.kart_combat")
 local voxel_mesh = require("modules.voxel_mesh")
 local camera_rig = require("modules.camera_rig")
 local audio = require("modules.audio")
+local harness = require("modules.harness")
 
 local M = {}
 
@@ -194,8 +195,9 @@ function M.fire(kart, fire_back, karts, ctx)
     return true
 end
 
-local function explode_at(x, y, z, rad, dmg, owner, karts, ctx)
+local function explode_at(x, y, z, rad, dmg, owner, karts, ctx, weapon)
     audio.play("explosion", 0.8)
+    harness.beacon("explosion", { weapon = weapon or "", by_player = (owner and owner.is_player) or false })
     pool_manager.spawn_decal("crater", vmath.vector3(x, y, z), 14.0, 2.6, owner)
     for _ = 1, 8 do
         pool_manager.spawn_shard(x, y + 0.5, z, 2, 14, false)
@@ -299,7 +301,7 @@ function M.update(dt, karts, ctx)
                         local dx = k.pos.x - p.pos.x
                         local dz = k.pos.z - p.pos.z
                         if (dx * dx + dz * dz) < 5.5 and math.abs(k.pos.y - p.pos.y) < 3.0 then
-                            explode_at(p.pos.x, k.pos.y, p.pos.z, 5.2, 65 * p.power, p.owner, karts, ctx)
+                            explode_at(p.pos.x, k.pos.y, p.pos.z, 5.2, 65 * p.power, p.owner, karts, ctx, "torpedo")
                             hit = true
                             break
                         end
@@ -315,7 +317,7 @@ function M.update(dt, karts, ctx)
                 go.set_position(p.pos, p.id)
                 go.set_rotation(vmath.quat_rotation_y(p.ttl * 5.0), p.id)
                 if p.pos.y <= (p.impact_y or 0) + 0.4 then
-                    explode_at(p.pos.x, p.impact_y or 0, p.pos.z, 7.2, 90 * p.power, p.owner, karts, ctx)
+                    explode_at(p.pos.x, p.impact_y or 0, p.pos.z, 7.2, 90 * p.power, p.owner, karts, ctx, "meteor")
                     p.active = false
                     msg.post(p.id, "disable")
                 end

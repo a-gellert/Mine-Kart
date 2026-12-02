@@ -12,6 +12,7 @@ local sparks = {}
 local SPARK_COUNT = 120
 local next_spark = 1
 local spark_scale = vmath.vector3(1, 1, 1)
+local rings = {}
 local projectiles = {}
 local decals = {}
 local kart_slots = {}
@@ -120,6 +121,13 @@ function M.init()
         }
     end
 
+    -- 2c. Meteor impact warning rings
+    for i = 1, 4 do
+        local id = factory.create("/factories#warn_ring", HIDDEN_POS)
+        msg.post(id, "disable")
+        rings[i] = { id = id, url = msg.url(nil, id, "mesh"), on = false }
+    end
+
     -- 3. 24 projectiles / gadget visuals
     for i = 1, 24 do
         local id = factory.create("/factories#projectile", HIDDEN_POS)
@@ -190,7 +198,13 @@ function M.clear_race_pools()
         sparks[i].active = false
         msg.post(sparks[i].id, "disable")
     end
+    for i = 1, #rings do
+        rings[i].on = false
+        msg.post(rings[i].id, "disable")
+    end
 end
+
+function M.get_rings() return rings end
 
 -- Emissive spark: colour (r,g,b) fades out over ttl, shrinks, falls with light gravity
 function M.spawn_spark(x, y, z, vx, vy, vz, r, g, b, ttl, size)

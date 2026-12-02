@@ -15,6 +15,7 @@ local progress = require("modules.progress")
 local audio = require("modules.audio")
 local poki = require("modules.poki")
 local harness = require("modules.harness")
+local weapons_db = require("data.weapons_db")
 
 local M = {}
 
@@ -29,6 +30,7 @@ local derby_tiles = {}
 local solid_props = {}    -- go id -> destructible / bridge / tile entry (QA ghost-hit check)
 local ghost_reported = {}
 local frame_no = 0        -- rendered frames (see M.on_frame)
+local arrows = {}         -- shortcut marker arrows { id, x, y, z, entry, phase }
 local active_event = nil
 
 local state = {
@@ -72,6 +74,7 @@ local function cleanup_track()
     derby_tiles = {}
     solid_props = {}
     ghost_reported = {}
+    arrows = {}
     weapon_system.reset()
     pool_manager.clear_race_pools()
     pool_manager.hide_all_karts()
@@ -315,6 +318,54 @@ local function update_kart_fx(k, dt)
     end
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- Track markers (T2.3): shortcut arrows bob & spin; meteor warning rings track their target,
+-- shrink and pulse faster as the impact approaches.
+-- ---------------------------------------------------------------------------------------------
+local marker_pos = vmath.vector3()
+local ring_tint = vmath.vector4(1, 1, 1, 1)
+local ring_scale = vmath.vector3(1, 1, 1)
+local METEOR_WARN = weapons_db.WEAPONS.meteor.warn_time
+
+local function update_markers(dt)
+    local t = state.race_time + (3.0 - state.countdown)
+    for i = 1, #arrows do
+        local a = arrows[i]
+        if not a.entry.broken then
+            marker_pos.x, marker_pos.y, marker_pos.z = a.x, a.y + math.sin(t * 3.2 + a.phase) * 0.35, a.z
+            go.set_position(marker_pos, a.id)
+            go.set_rotation(vmath.quat_rotation_y(t * 1.8 + a.phase), a.id)
+        end
+    end
+
+    local warnings = weapon_system.get_meteor_warnings()
+    local rings = pool_manager.get_rings()
+    for i = 1, #rings do
+        local r = rings[i]
+        local w = warnings[i]
+        if w then
+            if not r.on then
+                r.on = true
+                msg.post(r.id, "enable")
+                harness.beacon("meteor_warning", { target_player = w.target and w.target.is_player or false })
+            end
+            local left = math.max(0, w.timer) / METEOR_WARN -- 1 -> 0
+            marker_pos.x, marker_pos.y, marker_pos.z = w.x, w.y + 0.06, w.z
+            go.set_position(marker_pos, r.id)
+            local s = 0.82 + 0.3 * left
+            ring_scale.x, ring_scale.y, ring_scale.z = s, 1, s
+            go.set_scale(ring_scale, r.id)
+            local freq = 9 + (1 - left) * 26
+            local a = 0.55 + 0.4 * math.sin(t * freq)
+            ring_tint.x, ring_tint.y, ring_tint.z, ring_tint.w = 1.5, 1.2, 1.2, a
+            go.set(r.url, "tint", ring_tint)
+        elseif r.on then
+            r.on = false
+            msg.post(r.id, "disable")
+        end
+    end
+end
+
 local function sync_kart_visual(k, dt)
     if k.eliminated then
         if not k.hidden then
@@ -439,6 +490,12 @@ function M.start(event_override)
             local id = spawn_track_prop(d.kind, vmath.vector3(d.x, d.y, d.z), d.yaw)
             destructibles[id] = { id = id, x = d.x, y = d.y, z = d.z, kind = d.kind, broken = false }
             solid_props[id] = destructibles[id]
+            -- Floating arrow: gold = smash at speed (wood), violet = needs obsidian ram / strong turbo
+            local arrow = spawn_track_prop("marker_arrow", vmath.vector3(d.x, d.y + 3.6, d.z), nil, 1.8)
+            go.set(msg.url(nil, arrow, "mesh"), "tint", d.kind == "destructible_wood"
+                and vmath.vector4(1.5, 1.2, 0.3, 0.95) or vmath.vector4(1.1, 0.5, 1.6, 0.95))
+            destructibles[id].arrow = arrow
+            arrows[#arrows + 1] = { id = arrow, x = d.x, y = d.y + 3.6, z = d.z, entry = destructibles[id], phase = i * 1.7 }
         end
         for i = 1, #geom.bridges do
             local br = geom.bridges[i]
@@ -617,6 +674,7 @@ local function break_destructible(entry, kart)
     entry.broken = true
     -- Collider off right away (temp walls are deleted by weapon_system on its next update)
     set_prop_solid(entry.id, false)
+    if entry.arrow then msg.post(entry.arrow, "disable") end
     if entry.temp_ref then entry.temp_ref.broken = true end
     harness.beacon("prop_broken", { prop = "wall", kind = entry.kind, temp = entry.temp_ref ~= nil, by_player = (kart and kart.is_player) or false })
     audio.play("crate_break", 0.85)
@@ -708,7 +766,12 @@ function M.update(dt)
             state.banner_key = "go"
             state.banner_timer = 1.0
             harness.beacon("go", { mode = active_event.mode })
+            -- QA (?bk_give=meteor ...): hand the player a gadget at GO
+            if harness.params.bk_give and weapons_db.WEAPONS[harness.params.bk_give] and player_kart then
+                player_kart.weapon = harness.params.bk_give
+            end
         end
+        update_markers(dt)
         for i = 1, #karts do sync_kart_visual(karts[i], dt) end
         camera_rig.update_race(player_kart, dt)
         return
@@ -909,6 +972,7 @@ function M.update(dt)
 
     -- Weapons & shards update
     weapon_system.update(dt, karts, ctx)
+    update_markers(dt)
     pool_manager.update_sparks(dt)
     pool_manager.update_shards(dt, player_kart, function(mat_id)
         state.looted_blocks[mat_id] = (state.looted_blocks[mat_id] or 0) + 1

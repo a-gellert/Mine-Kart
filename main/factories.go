@@ -49,6 +49,16 @@ embedded_components {
   data: "prototype: \"/entities/pooled/shard.go\"\n"
 }
 embedded_components {
+  id: "marker_arrow"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/marker_arrow.go\"\n"
+}
+embedded_components {
+  id: "warn_ring"
+  type: "factory"
+  data: "prototype: \"/entities/pooled/warn_ring.go\"\n"
+}
+embedded_components {
   id: "spark"
   type: "factory"
   data: "prototype: \"/entities/pooled/spark.go\"\n"

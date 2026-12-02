@@ -624,6 +624,27 @@ function generatePropModels() {
     }
     writeModel("fx_fire_shield", m);
   }
+  // Shortcut marker: chunky down-pointing voxel arrow floating over breakable walls
+  {
+    const m = new MeshBuilder();
+    m.addBox(0, 1.55, 0, 0.55, 1.1, 0.55, 11, 14); // shaft
+    m.addBox(0, 0.86, 0, 1.75, 0.32, 0.55, 11, 14); // head rows, widest at the top
+    m.addBox(0, 0.54, 0, 1.15, 0.32, 0.55, 11, 14);
+    m.addBox(0, 0.22, 0, 0.55, 0.32, 0.55, 11, 14);
+    writeModel("fx_arrow", m);
+  }
+  // Meteor impact warning: dotted red ring (blast radius 7 m) over a dark translucent disc
+  {
+    const m = new MeshBuilder();
+    m.addDisc(0, 0.02, 0, 7.0, 24, 13, 1, false);
+    const n = 30;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      m.addBox(Math.cos(a) * 7.0, 0.12, Math.sin(a) * 7.0, 0.62, 0.2, 0.62, 10, 14);
+    }
+    m.addBox(0, 0.12, 0, 0.9, 0.2, 0.9, 10, 14); // bullseye
+    writeModel("fx_warn_ring", m);
+  }
 }
 
 // ============================================================================

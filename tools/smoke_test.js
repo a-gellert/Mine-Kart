@@ -575,7 +575,41 @@ async function suiteFx(baseUrl, port) {
   return run;
 }
 
-const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx };
+// T2.3 markers: arrows over shortcut walls at the start; meteor warning ring on the leader
+async function suiteMarkers(baseUrl, port) {
+  const run = new Run("markers");
+  const { cdp, close } = await launchChrome(port);
+  try {
+    await setViewport(cdp, 1280, 720);
+    await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1&bk_give=meteor" });
+    await run.step("race_start", () => waitBeacon(cdp, "race_start", 0, 60000));
+    await waitCanvasVisible(cdp).catch(() => {});
+    await run.step("go", () => waitBeacon(cdp, "go", 0, 20000));
+    await run.shot(cdp, "markers_shortcut_arrow.png", { ground: SKY_COLORS });
+    const since = await beaconCount(cdp);
+    await key(cdp, "keyDown", "w", "KeyW", 87);
+    await tap(cdp, "e", "KeyE", 69);
+    const w = await run.step("meteor warning ring", () => waitBeacon(cdp, "meteor_warning", since, 3000));
+    if (w) {
+      await sleep(500);
+      await run.shot(cdp, "markers_meteor_ring.png", { ground: SKY_COLORS });
+    }
+    await run.step("meteor impact (explosion)", () => waitFor(async () => {
+      const evs = await cdp.eval("window.__bk.events");
+      return evs.some((e) => e.kind === "explosion" && e.weapon === "meteor");
+    }, 4000, "meteor explosion beacon"));
+    await key(cdp, "keyUp", "w", "KeyW", 87);
+  } catch (e) {
+    run.failures.push("fatal: " + e.message);
+  } finally {
+    run.errors = cdp.errors;
+    run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+    await close();
+  }
+  return run;
+}
+
+const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers };
 
 async function main() {
   if (!fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {
