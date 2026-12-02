@@ -246,7 +246,11 @@ function M.update(dt, karts, ctx)
         local w = temp_walls[i]
         w.ttl = w.ttl - dt
         if w.ttl <= 0 or w.broken then
-            if w.id then go.delete(w.id) end
+            if w.id then
+                go.delete(w.id)
+                -- let the race forget the wall, or a later blast would message a deleted object
+                if ctx.on_temp_wall_removed then ctx.on_temp_wall_removed(w.id) end
+            end
             table.remove(temp_walls, i)
         end
     end

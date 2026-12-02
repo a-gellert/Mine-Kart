@@ -64,5 +64,7 @@ local M = {
     reward_blocks = "BLOK",
     rotate_title = "CIHAZI CEVIRIN",
     rotate_hint = "Yatay modda oynayin",
+    derby_sudden = "ANİ ÖLÜM!",
+    erase = "SİL",
 }
 return M

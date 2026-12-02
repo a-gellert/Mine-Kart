@@ -89,6 +89,7 @@ function update(self, dt)
     if self.screen == "garage" then
         camera_rig.update_garage(safe_dt)
     elseif self.screen == "race" then
+        race_manager.on_frame()
         -- QA fast-forward (?bk_speed=N): N fixed substeps per rendered frame
         for _ = 1, harness.speed do
             race_manager.update(safe_dt)

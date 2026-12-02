@@ -64,5 +64,7 @@ local M = {
     reward_blocks = "БЛОКИ",
     rotate_title = "ПОВЕРНИТЕ ЭКРАН",
     rotate_hint = "Играйте в горизонтальном режиме",
+    derby_sudden = "ВНЕЗАПНАЯ СМЕРТЬ!",
+    erase = "ЛАСТИК",
 }
 return M

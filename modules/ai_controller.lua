@@ -9,6 +9,35 @@ local function wrap_angle(a)
     return a
 end
 
+-- Voxel Derby: a point is safe if it is over a live, non-collapsing tile (with margin)
+local TILE_HALF = 4.5
+local function derby_safe_at(tiles, x, z, margin)
+    if not tiles then return true end
+    local lim = TILE_HALF - (margin or 0)
+    for i = 1, #tiles do
+        local t = tiles[i]
+        if t.active and not t.warn and math.abs(x - t.x) <= lim and math.abs(z - t.z) <= lim then
+            return true
+        end
+    end
+    return false
+end
+
+-- Closest safe tile center, biased toward the arena middle
+local function derby_refuge(tiles, x, z)
+    local best, bd = nil, math.huge
+    for i = 1, #tiles do
+        local t = tiles[i]
+        if t.active and not t.warn then
+            local dx, dz = t.x - x, t.z - z
+            local d = dx * dx + dz * dz + (t.x * t.x + t.z * t.z) * 0.35
+            if d < bd then bd = d; best = t end
+        end
+    end
+    if best then return best.x, best.z end
+    return 0, 0
+end
+
 function M.compute_input(kart, all_karts, player_kart, ctx)
     out_input.steer = 0
     out_input.throttle = 1
@@ -24,25 +53,34 @@ function M.compute_input(kart, all_karts, player_kart, ctx)
 
     -- Target waypoint
     local tx, tz = 0, 0
+    local derby_throttle = nil
     if ctx.is_derby then
-        -- In Voxel Derby, orbit inside safe radius & hunt nearest rival
-        local rad2 = kart.pos.x * kart.pos.x + kart.pos.z * kart.pos.z
-        if rad2 > 220 then
-            tx, tz = 0, 0
+        -- Voxel Derby: never drive off the live floor. Look ahead by ~0.55 s of travel; if that
+        -- point is not over a safe tile, brake and turn toward the nearest refuge tile.
+        -- Otherwise hunt the nearest rival that stands on safe ground (aim slightly inward).
+        local tiles = ctx.derby_tiles
+        local fx, fz = math.sin(kart.yaw), math.cos(kart.yaw)
+        local look = math.abs(kart.speed) * 0.55 + 2.0
+        local ax, az = kart.pos.x + fx * look, kart.pos.z + fz * look
+        if not derby_safe_at(tiles, ax, az, 0.6) then
+            tx, tz = derby_refuge(tiles, kart.pos.x, kart.pos.z)
+            derby_throttle = (kart.speed > 10.0) and -1.0 or 0.55
         else
             local best, bd2 = nil, 9999
             for i = 1, #all_karts do
                 local o = all_karts[i]
-                if o ~= kart and not o.eliminated then
+                if o ~= kart and not o.eliminated and derby_safe_at(tiles, o.pos.x, o.pos.z, 1.0) then
                     local dx, dz = o.pos.x - kart.pos.x, o.pos.z - kart.pos.z
                     local d2 = dx * dx + dz * dz
                     if d2 < bd2 then bd2 = d2; best = o end
                 end
             end
             if best then
-                tx, tz = best.pos.x, best.pos.z
+                tx, tz = best.pos.x * 0.8, best.pos.z * 0.8
+                derby_throttle = (bd2 < 60) and 1.0 or 0.8
             else
-                tx, tz = math.sin(socket.gettime() + kart.slot) * 8, math.cos(socket.gettime() + kart.slot) * 8
+                tx, tz = derby_refuge(tiles, kart.pos.x, kart.pos.z)
+                derby_throttle = 0.6
             end
         end
     else
@@ -111,6 +149,7 @@ function M.compute_input(kart, all_karts, player_kart, ctx)
             throttle = 1.06 -- +6% catchup
         end
     end
+    if derby_throttle then throttle = derby_throttle end
     out_input.throttle = math.min(1.0, throttle)
 
     -- Fire held gadget after a short natural delay

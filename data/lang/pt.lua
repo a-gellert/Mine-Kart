@@ -64,5 +64,7 @@ local M = {
     reward_blocks = "BLOCOS",
     rotate_title = "GIRE O APARELHO",
     rotate_hint = "Jogue no modo paisagem",
+    derby_sudden = "MORTE SÚBITA!",
+    erase = "APAGAR",
 }
 return M

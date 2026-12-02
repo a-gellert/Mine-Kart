@@ -414,6 +414,13 @@ async function driveEvent(cdp, run, baseUrl, ev, opts = {}) {
   run.summaries.push(summary);
   if (!fin) return summary;
 
+  if (ev.mode === "derby") {
+    summary.eliminated = evs.filter((e) => e.kind === "eliminated").length;
+    summary.tilesDropped = broken.filter((b) => b.prop === "tile").length;
+    // The derby autopilot must survive the opening scramble (it used to drive off the edge at ~3 s)
+    run.check(fin.time > 12 || summary.eliminated >= 5, `derby: player out after ${fin.time.toFixed(1)} s`);
+    console.log(`  info derby eliminations=${summary.eliminated} tiles=${summary.tilesDropped}`);
+  }
   if (ev.mode === "cup") {
     const want = start.laps + 1;
     run.check(fin.lap === want, `${ev.id}: finished on lap counter ${fin.lap}, expected ${want}`);

@@ -28,6 +28,7 @@ local bridges = {}
 local derby_tiles = {}
 local solid_props = {}    -- go id -> destructible / bridge / tile entry (QA ghost-hit check)
 local ghost_reported = {}
+local frame_no = 0        -- rendered frames (see M.on_frame)
 local active_event = nil
 
 local state = {
@@ -88,6 +89,8 @@ end
 -- Disabling the collision object explicitly guarantees raycasts stop hitting a broken prop
 -- from the next physics step, independent of how the game object itself is toggled.
 local function set_prop_solid(id, solid)
+    local e = solid_props[id]
+    if e and not solid then e.broken_frame = frame_no end
     local m = solid and "enable" or "disable"
     msg.post(msg.url(nil, id, "col"), m)
     msg.post(msg.url(nil, id, "mesh"), m)
@@ -100,9 +103,16 @@ local function burst_at(x, y, z, count, col, row, spread)
 end
 
 -- QA: a raycast that still hits a prop after it was broken means its collider stayed active
+-- Called once per rendered frame (before fast-forward substeps): disable messages are only
+-- processed at the end of a frame, so a hit in the same frame as the break is legitimate.
+function M.on_frame()
+    frame_no = frame_no + 1
+end
+
 local function check_ghost_hit(id, k, what)
     local e = id and solid_props[id]
-    if e and (e.broken or e.active == false) and not ghost_reported[id] then
+    if e and (e.broken or e.active == false) and not ghost_reported[id]
+        and frame_no > (e.broken_frame or 0) + 1 then
         ghost_reported[id] = true
         harness.beacon("ghost_hit", { prop = what, kind = e.kind or "", player = k.is_player })
     end
@@ -121,9 +131,55 @@ end
 local function drop_derby_tile(t)
     if not t.active then return end
     t.active = false
+    t.warn = nil
     set_prop_solid(t.id, false)
     burst_at(t.x, t.y + 0.2, t.z, 10, 5, 3, 7.0)
     harness.beacon("prop_broken", { prop = "tile" })
+end
+
+-- Voxel Derby arena shrink: from DERBY_SHRINK_START the outermost live tile blinks red for
+-- DERBY_WARN seconds and collapses; the interval shrinks so every derby ends in ~2 minutes.
+local DERBY_SHRINK_START = 20.0
+local DERBY_WARN = 1.5
+local TINT_WHITE = vmath.vector4(1, 1, 1, 1)
+local TINT_WARN = vmath.vector4(2.2, 0.55, 0.45, 1)
+
+local function update_derby_shrink(dt)
+    state.derby_time = (state.derby_time or 0) + dt
+    if state.derby_time < DERBY_SHRINK_START then return end
+    -- blink & collapse warned tiles
+    local live = 0
+    for _, t in ipairs(derby_tiles) do
+        if t.active then
+            live = live + 1
+            if t.warn then
+                t.warn = t.warn - dt
+                local on = (math.floor(t.warn * 8) % 2) == 0
+                go.set(msg.url(nil, t.id, "mesh"), "tint", on and TINT_WARN or TINT_WHITE)
+                if t.warn <= 0 then
+                    drop_derby_tile(t)
+                    live = live - 1
+                    audio.play("crate_break", 0.6)
+                end
+            end
+        end
+    end
+    state.shrink_timer = (state.shrink_timer or 0) - dt
+    if state.shrink_timer > 0 or live <= 0 then return end
+    local elapsed = state.derby_time - DERBY_SHRINK_START
+    state.shrink_timer = math.max(2.5, 5.0 - elapsed * 0.04)
+    -- pick the outermost live tile that is not already warned (the last one goes too: sudden death)
+    local best, best_d = nil, -1
+    for _, t in ipairs(derby_tiles) do
+        if t.active and not t.warn then
+            local d = t.x * t.x + t.z * t.z + math.random() * 0.5
+            if d > best_d then best, best_d = t, d end
+        end
+    end
+    if best then
+        best.warn = DERBY_WARN
+        if live <= 2 then state.banner_key = "derby_sudden"; state.banner_timer = 1.2 end
+    end
 end
 
 local function spawn_kart(slot_idx, opts)
@@ -227,6 +283,9 @@ function M.start(event_override)
     state.debug_break = (harness.params.bk_break == "1")
     state.player_min_y = nil
     state.player_max_air = 0
+    state.derby_time = 0
+    state.shrink_timer = 0
+    state.elim_count = 0
 
     local is_derby = (active_event.mode == "derby")
     if is_derby then
@@ -563,9 +622,14 @@ function M.update(dt)
         is_intro = active_event.is_intro,
         checkpoints = geom.checkpoints,
         item_boxes = item_boxes,
+        derby_tiles = is_derby and derby_tiles or nil,
         on_temp_wall = function(id, tw)
             destructibles[id] = { id = id, x = tw.pos.x, y = tw.pos.y, z = tw.pos.z, kind = tw.kind, broken = false, temp_ref = tw }
             solid_props[id] = destructibles[id]
+        end,
+        on_temp_wall_removed = function(id)
+            destructibles[id] = nil
+            solid_props[id] = nil
         end,
         on_explosion = function(ex, ey, ez, rad)
             -- Break bridges, destructibles, or derby tiles near explosion!
@@ -686,9 +750,13 @@ function M.update(dt)
         end
 
         -- Abyss / below min_y check
-        if k.pos.y < geom.min_y and k.respawn_timer <= 0 then
+        if k.pos.y < geom.min_y and k.respawn_timer <= 0 and not k.eliminated then
             if is_derby then
                 k.eliminated = true
+                state.elim_count = (state.elim_count or 0) + 1
+                k.elim_order = state.elim_count
+                k.rank = #karts - k.elim_order + 1 -- first out finishes last
+                harness.beacon("eliminated", { player = k.is_player, order = k.elim_order, rank = k.rank })
                 if k.is_player then finish_race() end
             else
                 k.respawn_timer = config.RESPAWN_DELAY
@@ -745,14 +813,15 @@ function M.update(dt)
 
     -- Mode-specific win conditions
     if is_derby then
-        local alive = 0
-        for i = 1, #karts do if not karts[i].eliminated then alive = alive + 1 end end
-        local idx = 1
-        for i = 1, #karts do
-            if not karts[i].eliminated then karts[i].rank = 1
-            else karts[i].rank = alive + idx; idx = idx + 1 end
+        if not state.finished then
+            update_derby_shrink(dt)
+            local alive = 0
+            for i = 1, #karts do if not karts[i].eliminated then alive = alive + 1 end end
+            for i = 1, #karts do
+                if not karts[i].eliminated then karts[i].rank = 1 end -- survivors share 1st until the end
+            end
+            if alive <= 1 then finish_race() end
         end
-        if alive <= 1 then finish_race() end
     else
         update_checkpoints_and_ranks(geom, active_event.laps or 3)
         if active_event.mode == "boss" and boss_kart and boss_kart.boss_hits >= 3 then

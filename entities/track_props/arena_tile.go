@@ -30,9 +30,9 @@ embedded_components {
   "    index: 0\n"
   "    count: 3\n"
   "  }\n"
-  "  data: 4.38\n"
+  "  data: 4.5\n"
   "  data: 0.6\n"
-  "  data: 4.38\n"
+  "  data: 4.5\n"
   "}\n"
   ""
 }
