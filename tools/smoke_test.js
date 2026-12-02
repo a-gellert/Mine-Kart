@@ -280,11 +280,21 @@ class Run {
     const out = path.join(OUT_DIR, file);
     fs.writeFileSync(out, buf);
     this.shots.push(out);
-    // A uniformly dark/blank frame compresses to a few KB; a rendered 3D scene is far larger.
-    this.check(buf.length > 25000, `screenshot ${file} looks blank (${buf.length} bytes)`);
+    // Blank-frame check on pixels (PNG size depends on scene complexity, e.g. a solo race):
+    // a black / splash-only / single-colour frame has almost no luminance spread.
+    const img = decodePng(buf);
+    let n = 0, sum = 0, sum2 = 0;
+    for (let y = 0; y < img.h; y += 6) {
+      for (let x = 0; x < img.w; x += 6) {
+        const i = (y * img.w + x) * img.bpp;
+        const l = 0.299 * img.px[i] + 0.587 * img.px[i + 1] + 0.114 * img.px[i + 2];
+        n++; sum += l; sum2 += l * l;
+      }
+    }
+    const lumStd = Math.sqrt(Math.max(0, sum2 / n - (sum / n) ** 2));
+    this.check(lumStd > 12, `screenshot ${file} looks blank (luminance std ${lumStd.toFixed(1)})`);
     let extra = "";
     if (opts.ground) {
-      const img = decodePng(buf);
       const sky = Math.max(...opts.ground.map((c) => colorFraction(img, c, 0.55, 0.95)));
       extra = `, sky in lower half ${(sky * 100).toFixed(0)}%`;
       this.check(sky < 0.35, `screenshot ${file}: lower half is ${(sky * 100).toFixed(0)}% clear colour (track not rendered?)`);
@@ -571,7 +581,9 @@ async function suiteFx(baseUrl, port) {
   const { cdp, close } = await launchChrome(port);
   try {
     await setViewport(cdp, 1280, 720);
-    await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1&bk_event=atoll" });
+    // solo, no roadside TNT barrels / loot: a bot ram, piston or barrel blast mid-arc
+    // legitimately lifts the kart and ends the drift, which made this check flaky
+    await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1&bk_event=atoll&bk_nohazards=1&bk_solo=1" });
     await run.step("race_start", () => waitBeacon(cdp, "race_start", 0, 60000));
     await waitCanvasVisible(cdp).catch(() => {});
     await run.step("go", () => waitBeacon(cdp, "go", 0, 20000));

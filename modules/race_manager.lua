@@ -620,8 +620,10 @@ function M.start(event_override)
             destructibles[id].arrow = arrow
             arrows[#arrows + 1] = { id = arrow, x = d.x, y = d.y + 3.6, z = d.z, entry = destructibles[id], phase = i * 1.7 }
         end
-        for i = 1, #(geom.loot or {}) do
-            local l = geom.loot[i]
+        -- QA (?bk_nohazards=1): no roadside loot / TNT barrels for deterministic FX tests
+        local loot_list = (harness.params.bk_nohazards == "1") and {} or (geom.loot or {})
+        for i = 1, #loot_list do
+            local l = loot_list[i]
             local id = spawn_track_prop(l.kind, vmath.vector3(l.x, l.y, l.z), i * 0.7)
             loot_props[#loot_props + 1] = { id = id, x = l.x, y = l.y, z = l.z, kind = l.kind, active = true, timer = 0 }
         end
@@ -684,7 +686,9 @@ function M.start(event_override)
             })
             karts[1] = player_kart
             local next_slot = active_event.is_intro and 2 or 0
-            for i = 2, 8 do
+            -- QA (?bk_solo=1): player only, for deterministic handling / FX tests
+            local last_bot = (harness.params.bk_solo == "1") and 1 or 8
+            for i = 2, last_bot do
                 local bc = BOT_CONFIGS[i - 1]
                 local bx, bz, by, byaw = 0, 0, sy0, sy
                 if active_event.is_intro and i == 2 then

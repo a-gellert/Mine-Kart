@@ -41,6 +41,6 @@ node tools/smoke_test.js --suite onboarding # first 60 s: instant race -> garage
 node tools/smoke_test.js --suite layout     # 16:9 / 21:9 / 4:3 / phone + safe area
 node tools/smoke_test.js --bundle "dist/html5_poki/Block Kart 3D" --block-sdk 1   # release, SDK blocked
 ```
-Screenshots and `report_<suite>.json` go to `build/smoke`. QA URL flags: `bk_test`, `bk_event`, `bk_autopilot`, `bk_speed`, `bk_laps`, `bk_lane`, `bk_break`, `bk_give`, `bk_incoming`, `bk_boss_hits`, `bk_nopin`.
+Screenshots and `report_<suite>.json` go to `build/smoke`. QA URL flags: `bk_test`, `bk_event`, `bk_autopilot`, `bk_speed`, `bk_laps`, `bk_lane`, `bk_break`, `bk_give`, `bk_incoming`, `bk_boss_hits`, `bk_nopin`, `bk_solo`, `bk_nohazards`.
 
 See `docs/GAME_DESIGN.md` for full architecture, voxel specs, and balance formulas; `docs/MVP_PLAN.md` for the task log.
