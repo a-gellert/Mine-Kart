@@ -126,7 +126,10 @@ async function launchChrome(port) {
   await cdp.send("Runtime.enable");
   // Offline Poki SDK calls otherwise hang 3-5 s each before the engine boots.
   await cdp.send("Network.enable");
-  await cdp.send("Network.setBlockedURLs", { urls: ["*geo.poki.io*", "*ads.poki.com*", "*poki-gdn*"] });
+  const blocked = ["*geo.poki.io*", "*ads.poki.com*", "*poki-gdn*"];
+  // --block-sdk 1: simulate an ad blocker / offline portal SDK (the game must still boot)
+  if (arg("block-sdk", "")) blocked.push("*poki-sdk*", "*game-cdn.poki.com*", "*bridge.playgama.com*");
+  await cdp.send("Network.setBlockedURLs", { urls: blocked });
   return {
     cdp,
     async close() {

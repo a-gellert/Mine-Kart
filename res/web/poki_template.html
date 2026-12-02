@@ -64,7 +64,7 @@
                 user-select: none;
             }
         </style>
-        <script defer src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js" onload="poki_sdk_loaded()"></script>
+        <script defer src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js" onload="poki_sdk_loaded()" onerror="poki_sdk_failed()"></script>
         <script>
             if (typeof globalThis === 'undefined') {
                 window.globalThis = window;
@@ -116,11 +116,44 @@
             }
             window.poki_game_loading_finished = poki_finish_loading;
 
+            // The SDK can be missing (ad blocker, offline, slow CDN). The native extension calls it
+            // directly (e.g. PokiSDK.getDeviceInfo().category at boot), so without a stand-in the
+            // game crashed before the first frame. The stub keeps the game playable without ads.
+            function ensure_poki_stub() {
+                if (window.PokiSDK) return;
+                var ok = function() { return Promise.resolve(); };
+                var no = function() { return Promise.reject(new Error("PokiSDK unavailable")); };
+                var nop = function() {};
+                window.PokiSDK = {
+                    init: ok, setDebug: nop, captureError: nop, measure: nop, movePill: nop,
+                    gameLoadingStart: nop, gameLoadingProgress: nop, gameLoadingFinished: nop,
+                    gameplayStart: nop, gameplayStop: nop,
+                    commercialBreak: function(onStart) { return Promise.resolve(); },
+                    rewardedBreak: function(onStart) { return Promise.resolve(false); },
+                    getDeviceInfo: function() {
+                        return { category: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "mobile" : "desktop" };
+                    },
+                    getURLParam: function(key) { return new URLSearchParams(location.search).get("gd" + key) || null; },
+                    shareableURL: function() { return Promise.resolve(location.href); },
+                    openExternalLink: function(url) { window.open(url, "_blank"); },
+                    getUser: no, getToken: no, login: no,
+                    __stub: true
+                };
+                console.warn("PokiSDK unavailable - running with a no-op stand-in");
+            }
+
             var runFunc = function() {
                 if (isPokiSDKInited && isWasmLoaded) {
+                    ensure_poki_stub();
                     Module.runApp("canvas");
                 }
             };
+
+            function poki_sdk_failed() {
+                ensure_poki_stub();
+                isPokiSDKInited = true;
+                runFunc();
+            }
 
             Module['onRuntimeInitialized'] = function() {
                 isWasmLoaded = true;

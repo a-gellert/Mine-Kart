@@ -69,9 +69,8 @@ def run_bob():
     lib_dir = os.path.join(PROJECT_DIR, ".internal", "lib")
     if os.path.exists(lib_dir):
         shutil.rmtree(lib_dir, ignore_errors=True)
-    build_cache = os.path.join(PROJECT_DIR, "build")
-    if os.path.exists(build_cache):
-        shutil.rmtree(build_cache, ignore_errors=True)
+    # build/ is not wiped here: Bob's distclean resets its own output, and build/smoke* holds
+    # the smoke-test screenshots/reports.
     if os.path.exists(OUTPUT_DIR):
         shutil.rmtree(OUTPUT_DIR, ignore_errors=True)
     os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -153,6 +152,8 @@ def verify_zip():
             print(f"       ... and {len(namelist) - 10} more files.")
 
 if __name__ == "__main__":
+    with open(GAME_PROJECT, "r", encoding="utf-8") as f:
+        orig_project = f.read()
     try:
         update_game_project()
         run_bob()
@@ -164,3 +165,8 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"\nFATAL: Build failed with exception: {e}")
         sys.exit(1)
+    finally:
+        # Always restore the dev game.project (also on sys.exit inside run_bob)
+        with open(GAME_PROJECT, "w", encoding="utf-8") as f:
+            f.write(orig_project)
+        print("game.project restored")

@@ -105,6 +105,8 @@
   - *Что сделать:* доработать генерацию/модели в [gen_assets.js](../tools/gen_assets.js) (или Blender-пайплайне): объёмные скалы, арки-трамплины, туннели шахты, лавовые водопады, тотемы и разрушаемые бочки с синхронным обновлением [tracks_generated.lua](../data/tracks_generated.lua).
   - *После выполнения:* перегенерировать ассеты, проверить все 4 трассы, сделать коммит и `git push origin main`.
 
-- [ ] **T5.2. Релизные сборки Poki и Playgama Bridge**
+- [x] **T5.2. Релизные сборки Poki и Playgama Bridge**
+  - *Сделано:* Python в окружении нет → `tools/build_release.js --target poki|bridge` (Node): переключает `game.project` на шаблон/SDK цели и **всегда** восстанавливает его, release-сборка Bob (wasm-web + wasm_pthread-web), проверки `index.html`, собственный ZIP (index.html в корне, прямые слэши — `Compress-Archive` PS 5.1 пишет `\`), контроль < 8 МБ. Итог 02.12: `poki.zip` 3.10 МБ, `web_bridge_release.zip` 3.22 МБ; `check_i18n` 72 ключа; быстрый смоук обоих release-бандлов PASS, в т.ч. с заблокированным SDK (`--block-sdk 1`).
+  - *Найдено и исправлено:* Poki-бандл падал на старте (`PokiSDK is not defined`), если SDK не загрузился за 2 с или заблокирован adblock — в шаблон добавлена заглушка SDK (игра идёт без рекламы); Python-скрипты не восстанавливали `game.project` (и `sys.exit` обходил очистку), стирали `build/` со смоук-отчётами и тянули Poki SDK с ветки `main` — исправлено (Python-версии не запускались: интерпретатора нет).
   - *Что сделать:* проверить раздельную сборку архивов `poki.zip` ([build_poki.py](../tools/build_poki.py)) и `web_bridge_release.zip` ([build_bridge.py](../tools/build_bridge.py)), прогнать `node tools/check_i18n.js` и финальный headless-смоук обоих билдов с контролем размера `< 8 МБ`.
   - *После выполнения:* убедиться в готовности архивов, сделать коммит и `git push origin main`.

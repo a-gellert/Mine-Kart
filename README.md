@@ -16,7 +16,31 @@ Arcade 3D voxel kart racer with vehicular combat, destructible tracks, and live 
 
 ## Asset & Build Pipeline
 ```bash
-node tools/gen_assets.js
-node tools/gen_entities.js
+node tools/gen_assets.js        # models, tracks (tracks_generated.lua), palette, UI, SFX
+node tools/gen_entities.js      # kart collections, track / decor game objects
+node tools/gen_fx_entities.js   # FX & pickup game objects
+node tools/check_i18n.js        # EN / RU / PT / TR key parity
+node tools/build_web.js         # debug HTML5 bundle -> dist/html5 (Defold Bob)
+node tools/build_release.js --target poki     # release -> poki.zip (< 8 MB check)
+node tools/build_release.js --target bridge   # release -> web_bridge_release.zip
 ```
-See `docs/GAME_DESIGN.md` for full architecture, voxel specs, and balance formulas.
+`build_release.js` switches `game.project` to the portal template/SDK for the build and always restores it (`tools/build_poki.py` / `build_bridge.py` do the same when Python is available).
+
+## Headless smoke tests (Chrome + CDP)
+The game publishes QA beacons to `window.__bk` (`modules/harness.lua`), so tests wait for game events instead of sleeping; they also work on release bundles.
+```bash
+node tools/smoke_test.js                    # quick: start -> drive/fire -> pause -> garage ghost/place -> preset -> mobile
+node tools/smoke_test.js --suite full       # autopilot through every track & mode -> results -> garage
+node tools/smoke_test.js --suite props      # broken walls / collapsed bridge: colliders off, ravine detour
+node tools/smoke_test.js --suite fx         # drift tiers, turbo flame, fire shield
+node tools/smoke_test.js --suite markers    # shortcut arrows, meteor warning ring
+node tools/smoke_test.js --suite audio      # WAV clipping / loop seams, engine pitch, pause mute
+node tools/smoke_test.js --suite gadgets    # incoming torpedo banner, blast flash, roadside loot
+node tools/smoke_test.js --suite boss       # boss phases, ram dash, trophy -> RAM preset
+node tools/smoke_test.js --suite onboarding # first 60 s: instant race -> garage pulses -> race 2
+node tools/smoke_test.js --suite layout     # 16:9 / 21:9 / 4:3 / phone + safe area
+node tools/smoke_test.js --bundle "dist/html5_poki/Block Kart 3D" --block-sdk 1   # release, SDK blocked
+```
+Screenshots and `report_<suite>.json` go to `build/smoke`. QA URL flags: `bk_test`, `bk_event`, `bk_autopilot`, `bk_speed`, `bk_laps`, `bk_lane`, `bk_break`, `bk_give`, `bk_incoming`, `bk_boss_hits`, `bk_nopin`.
+
+See `docs/GAME_DESIGN.md` for full architecture, voxel specs, and balance formulas; `docs/MVP_PLAN.md` for the task log.

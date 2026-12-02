@@ -17,7 +17,8 @@ BOB_JAR = "C:/Program Files (x86)/Defold/packages/defold-d295ed4edff2e4907271983
 PROJECT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 GAME_PROJECT = os.path.join(PROJECT_DIR, "game.project")
 POKI_TEMPLATE = "/res/web/poki_template.html"
-POKI_DEP = "https://github.com/defold/extension-poki-sdk/archive/refs/heads/main.zip"
+# Pinned like game.project (an unpinned "main" branch made release builds non-reproducible)
+POKI_DEP = "https://github.com/defold/extension-poki-sdk/archive/3e0c3296e6c4a27b99387d9c54d06626daa94b89.zip"
 OUTPUT_DIR = os.path.join(PROJECT_DIR, "dist", "html5_poki")
 OUTPUT_ZIP = os.path.join(PROJECT_DIR, "poki.zip")
 
@@ -72,9 +73,8 @@ def run_bob():
     lib_dir = os.path.join(PROJECT_DIR, ".internal", "lib")
     if os.path.exists(lib_dir):
         shutil.rmtree(lib_dir, ignore_errors=True)
-    build_cache = os.path.join(PROJECT_DIR, "build")
-    if os.path.exists(build_cache):
-        shutil.rmtree(build_cache, ignore_errors=True)
+    # build/ is not wiped here: Bob's distclean resets its own output, and build/smoke* holds
+    # the smoke-test screenshots/reports.
     if os.path.exists(OUTPUT_DIR):
         shutil.rmtree(OUTPUT_DIR, ignore_errors=True)
     os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -181,5 +181,8 @@ if __name__ == "__main__":
         print(f"\nFATAL: Build failed with exception: {e}")
         sys.exit(1)
     finally:
-        # Note: we can keep game.project or restore. Let's see what is needed.
-        pass
+        # Always restore the dev game.project (both SDK dependencies, engine template);
+        # runs on sys.exit() too, which `except Exception` does not catch.
+        with open(GAME_PROJECT, "w", encoding="utf-8") as f:
+            f.write(orig_project)
+        print("game.project restored")
