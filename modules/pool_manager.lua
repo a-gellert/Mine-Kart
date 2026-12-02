@@ -13,6 +13,7 @@ local SPARK_COUNT = 120
 local next_spark = 1
 local spark_scale = vmath.vector3(1, 1, 1)
 local rings = {}
+local ghosts = {}
 local blasts = {}
 local next_blast = 1
 local blast_scale = vmath.vector3(1, 1, 1)
@@ -132,6 +133,13 @@ function M.init()
             col = vmath.vector4(1, 1, 1, 1) }
     end
 
+    -- 2b''. Garage placement ghosts (main + Mirror-X pair)
+    for i = 1, 2 do
+        local id = factory.create("/factories#ghost", HIDDEN_POS)
+        msg.post(id, "disable")
+        ghosts[i] = { id = id, url = msg.url(nil, id, "mesh"), on = false }
+    end
+
     -- 2c. Meteor impact warning rings
     for i = 1, 4 do
         local id = factory.create("/factories#warn_ring", HIDDEN_POS)
@@ -220,6 +228,20 @@ function M.clear_race_pools()
 end
 
 function M.get_rings() return rings end
+
+-- Garage ghost voxel i (1 = target cell, 2 = Mirror-X pair); pos = local kart space (kart at origin)
+function M.set_ghost(i, show, pos, tint)
+    local g = ghosts[i]
+    if not g then return end
+    if show ~= g.on then
+        g.on = show
+        msg.post(g.id, show and "enable" or "disable")
+    end
+    if show then
+        go.set_position(pos, g.id)
+        go.set(g.url, "tint", tint)
+    end
+end
 
 -- Expanding, fading voxel explosion ball (radius grows to `rad` over `dur`)
 function M.spawn_blast(x, y, z, rad, r, g, b, dur)

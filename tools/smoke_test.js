@@ -338,6 +338,34 @@ async function suiteQuick(baseUrl, port) {
     await sleep(500);
     await run.shot(cdp, "smoke_04_garage_workbench.png");
 
+    // T4.1 ghost preview: hover the kart -> glowing target voxel (+ mirror pair), click -> placed
+    since = await beaconCount(cdp);
+    // Off-centre cells must show the Mirror-X pair (centre column x=5 is its own mirror)
+    let ghost = null, mirrored = false;
+    for (const [hx, hy] of [[560, 420], [720, 420], [600, 450], [700, 380], [520, 380], [640, 330]]) {
+      const s0 = await beaconCount(cdp);
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: hx, y: hy });
+      const g = await waitBeacon(cdp, "ghost", s0, 1000, (e) => e.valid === true).catch(() => null);
+      if (g) {
+        if (g.mirror) mirrored = true;
+        if (!ghost || (g.mirror && !ghost.mirror)) { ghost = g; cdp.hover = { x: hx, y: hy }; }
+        if (mirrored) break;
+      }
+    }
+    run.check(!!ghost, "garage hover never produced a valid placement ghost");
+    run.check(mirrored, "Mirror-X is on by default: an off-centre ghost should show the mirrored pair");
+    if (ghost) {
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cdp.hover.x, y: cdp.hover.y });
+      await sleep(250);
+      await run.shot(cdp, "smoke_04b_garage_ghost_preview.png");
+      since = await beaconCount(cdp);
+      const { x, y } = cdp.hover;
+      await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+      await sleep(60);
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+      await run.step("click places the previewed block", () => waitBeacon(cdp, "place", since, 3000));
+    }
+
     since = await beaconCount(cdp);
     await clickVirtual(cdp, 1740, 580 - 50); // right panel -> TANK preset
     const preset = await run.step("apply Tank preset", () => waitBeacon(cdp, "preset", since, 5000, (e) => e.id === "tank"));

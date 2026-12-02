@@ -7,6 +7,7 @@ const ROOT = path.resolve(__dirname, "..");
 const ENTITIES = [
   // file, model, material
   ["entities/pooled/blast.go", "fx_blast", "voxel_emissive"],
+  ["entities/pooled/ghost.go", "fx_ghost_voxel", "voxel_emissive"],
   ["entities/track_props/loot_crate.go", "loot_crate", "voxel_palette"],
   ["entities/track_props/ore_vein.go", "ore_vein", "voxel_palette"],
 ];

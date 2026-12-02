@@ -87,6 +87,70 @@ local function apply_preset(self, preset_id)
     harness.beacon("preset", { id = preset_id, blocks = voxel_mesh.count_custom_blocks(p.blueprint) })
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- Ghost placement preview (T4.1): the target voxel (and its Mirror-X pair) glows in the selected
+-- material colour when the block can go there, red when it cannot; in erase mode the block
+-- under the cursor glows red. Positions are posted to main.script only when the cell changes.
+-- ---------------------------------------------------------------------------------------------
+local GHOST_RGB = {
+    wood = { 1.0, 0.68, 0.36 }, stone = { 0.78, 0.82, 0.88 }, obsidian = { 0.62, 0.42, 0.95 },
+    slime = { 0.45, 1.0, 0.40 }, tnt = { 1.0, 0.35, 0.35 }, ice = { 0.45, 0.92, 1.0 }, redstone = { 1.0, 0.3, 0.35 },
+}
+local GHOST_BAD = { 1.0, 0.18, 0.18 }
+
+-- Touch input arrives with action.touch on mobile; mouse "touch" binding has no touch list
+local function input_is_touch(action)
+    return action.touch ~= nil or (platform.is_mobile and platform.is_mobile())
+end
+
+local function hide_ghost(self)
+    if self.ghost_key ~= nil then
+        self.ghost_key = nil
+        msg.post("/controller#main", "garage_ghost", { show = false })
+    end
+end
+
+local function update_ghost(self, sx, sy)
+    local p = progress.get()
+    local w, h = window.get_size()
+    local ro, rd = garage_raycast.screen_to_ray(sx, sy, math.max(1, w or 1280), math.max(1, h or 720), camera_rig.get_inv_vp())
+    local hit = garage_raycast.raycast_grid(ro, rd, p.blueprint)
+    if not hit then hide_ghost(self); return end
+
+    local x, y, z, valid
+    local remove = self.remove_mode
+    if remove then
+        x, y, z = hit.hx, hit.hy, hit.hz
+        valid = p.blueprint[presets.key(x, y, z)] ~= nil
+    else
+        x, y, z = hit.px, hit.py, hit.pz
+        local k = presets.key(x, y, z)
+        local mid = self.selected_mat
+        valid = x >= 1 and x <= config.GRID_W and y >= 1 and y <= config.GRID_H and z >= 1 and z <= config.GRID_L
+            and not presets.CORE_MAP[k] and not p.blueprint[k]
+            and p.unlocked_mats[mid] and (p.inventory[mid] or 0) > 0
+            and voxel_mesh.count_custom_blocks(p.blueprint) < config.MAX_CUSTOM_BLOCKS
+    end
+    local mx = (p.settings.mirror_x and (10 - x) ~= x) and (10 - x) or nil
+    local key = string.format("%d,%d,%d,%s,%s,%s", x, y, z, tostring(mx), tostring(valid), tostring(remove))
+    if key == self.ghost_key then return end
+    self.ghost_key = key
+
+    local rgb = (remove or not valid) and GHOST_BAD or (GHOST_RGB[self.selected_mat] or GHOST_BAD)
+    if remove and not valid then rgb = { 0.6, 0.65, 0.75 } end -- core voxel: not erasable
+    local lx, ly, lz = voxel_mesh.cell_to_local(x, y, z)
+    local msg_t = {
+        show = true, valid = valid and true or false, remove = remove,
+        pos = vmath.vector3(lx, ly, lz),
+        tint = vmath.vector4(rgb[1] * 1.4, rgb[2] * 1.4, rgb[3] * 1.4, valid and 0.55 or 0.35),
+    }
+    if mx then
+        local mlx = voxel_mesh.cell_to_local(mx, y, z)
+        msg_t.mirror_pos = vmath.vector3(mlx, ly, lz)
+    end
+    msg.post("/controller#main", "garage_ghost", msg_t)
+end
+
 local function try_place_or_remove(self, sx, sy, force_remove)
     local p = progress.get()
     local w, h = window.get_size()
@@ -115,6 +179,7 @@ local function try_place_or_remove(self, sx, sy, force_remove)
             end
         end
         if removed then
+            harness.beacon("place", { remove = true, blocks = voxel_mesh.count_custom_blocks(p.blueprint) })
             audio.play("voxel_hit", 0.5)
             progress.save()
             msg.post("/controller#main", "refresh_garage_kart")
@@ -143,6 +208,7 @@ local function try_place_or_remove(self, sx, sy, force_remove)
             end
         end
         if placed then
+            harness.beacon("place", { sub = mid, mirror = #coords > 1, blocks = voxel_mesh.count_custom_blocks(p.blueprint) })
             audio.play("pickup", 0.55)
             progress.save()
             msg.post("/controller#main", "refresh_garage_kart")
@@ -269,8 +335,9 @@ function init(self)
         progress.save()
         refresh_ui(self)
     end, 0.42)
-    self.btn_remove = ui.button(self.druid, right, 0, 100, 230, 62, "ERASE", ui.C_ELEV, "panel_rounded", function()
+    self.btn_remove = ui.button(self.druid, right, 0, 100, 230, 62, i18n.t("erase"), ui.C_ELEV, "panel_rounded", function()
         self.remove_mode = not self.remove_mode
+        self.ghost_key = false -- recolour the preview for the new mode on the next hover
         refresh_ui(self)
     end, 0.42)
     ui.button(self.druid, right, 0, 15, 230, 56, i18n.t("preset_speed"), ui.C_ELEV, "panel_rounded", function() apply_preset(self, "speedster") end, 0.38)
@@ -312,6 +379,12 @@ function on_input(self, action_id, action)
     if not self.visible then return false end
     if self.druid:on_input(action_id, action) then return true end
 
+    if action_id == nil then
+        -- mouse hover: placement preview
+        if not self.dragging then update_ghost(self, action.screen_x, action.screen_y) end
+        return false
+    end
+
     if action_id == hash("wheel_up") then
         camera_rig.orbit_garage(0, 0, 1)
         return true
@@ -327,17 +400,22 @@ function on_input(self, action_id, action)
             self.dragging = true
             self.drag_dist = 0
             self.last_x, self.last_y = action.screen_x, action.screen_y
+            update_ghost(self, action.screen_x, action.screen_y) -- touch: preview under the finger
         elseif action.released then
             if self.dragging and self.drag_dist < 10 then
                 try_place_or_remove(self, action.screen_x, action.screen_y, false)
             end
             self.dragging = false
+            -- refresh the preview for the new shape (desktop keeps hovering; touch lifts the finger)
+            self.ghost_key = false
+            if input_is_touch(action) then hide_ghost(self) else update_ghost(self, action.screen_x, action.screen_y) end
         elseif self.dragging then
             local dx = action.screen_x - self.last_x
             local dy = action.screen_y - self.last_y
             self.drag_dist = self.drag_dist + math.abs(dx) + math.abs(dy)
             self.last_x, self.last_y = action.screen_x, action.screen_y
             camera_rig.orbit_garage(dx, dy, 0)
+            if self.drag_dist >= 10 then hide_ghost(self) end
         end
         return true
     end

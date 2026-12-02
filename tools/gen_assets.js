@@ -657,6 +657,12 @@ function generatePropModels() {
     }
     writeModel("fx_blast", m);
   }
+  // Garage ghost voxel (placement preview): a slightly oversized glowing cube
+  {
+    const m = new MeshBuilder();
+    m.addBox(0, 0, 0, 0.37, 0.37, 0.37, 11, 14);
+    writeModel("fx_ghost_voxel", m);
+  }
   // Roadside loot crate (wood, gold "?" bands) and ore vein (stone with glowing ore studs)
   {
     const m = new MeshBuilder();

@@ -25,6 +25,8 @@ end
 
 local function enter_race(self, event_override)
     self.screen = "race"
+    pool_manager.set_ghost(1, false)
+    pool_manager.set_ghost(2, false)
     msg.post("/garage#garage_ui", "set_visible", { visible = false })
     msg.post("/results#results_popup", "set_visible", { visible = false })
     msg.post("/hud#hud_race", "set_visible", { visible = true })
@@ -131,5 +133,11 @@ function on_message(self, message_id, message)
         harness.beacon("results", { rank = message.rank or 0, coins = message.coins or 0 })
     elseif message_id == hash("refresh_garage_kart") then
         refresh_garage_kart()
+    elseif message_id == hash("garage_ghost") then
+        -- Placement preview from the garage GUI (gui scripts cannot move game objects)
+        local show = message.show and self.screen == "garage"
+        pool_manager.set_ghost(1, show, message.pos, message.tint)
+        pool_manager.set_ghost(2, show and message.mirror_pos ~= nil, message.mirror_pos, message.tint)
+        if show then harness.beacon("ghost", { valid = message.valid, mirror = message.mirror_pos ~= nil, remove = message.remove }) end
     end
 end
