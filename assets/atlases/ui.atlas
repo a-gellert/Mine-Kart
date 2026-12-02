@@ -5,64 +5,61 @@ images {
   image: "/assets/ui/panel_rounded.png"
 }
 images {
-  image: "/assets/ui/reticle.png"
-}
-images {
-  image: "/assets/ui/lock_ring.png"
-}
-images {
-  image: "/assets/ui/lead_pip.png"
-}
-images {
-  image: "/assets/ui/stick_base.png"
-}
-images {
-  image: "/assets/ui/stick_knob.png"
-}
-images {
   image: "/assets/ui/btn_circle.png"
 }
 images {
-  image: "/assets/ui/arrow_up.png"
+  image: "/assets/ui/btn_ring.png"
 }
 images {
-  image: "/assets/ui/hit_marker.png"
+  image: "/assets/ui/mat_wood.png"
 }
 images {
-  image: "/assets/ui/star.png"
+  image: "/assets/ui/mat_stone.png"
 }
 images {
-  image: "/assets/ui/radar.png"
+  image: "/assets/ui/mat_obsidian.png"
 }
 images {
-  image: "/assets/ui/vignette.png"
+  image: "/assets/ui/mat_slime.png"
 }
 images {
-  image: "/assets/ui/padlock.png"
+  image: "/assets/ui/mat_tnt.png"
 }
 images {
-  image: "/assets/ui/dot.png"
+  image: "/assets/ui/mat_ice.png"
 }
 images {
-  image: "/assets/ui/icon_bolt.png"
+  image: "/assets/ui/mat_redstone.png"
 }
 images {
-  image: "/assets/ui/icon_rocket.png"
+  image: "/assets/ui/wpn_wall.png"
 }
 images {
-  image: "/assets/ui/icon_dome.png"
+  image: "/assets/ui/wpn_lava.png"
 }
 images {
-  image: "/assets/ui/icon_gear.png"
+  image: "/assets/ui/wpn_piston.png"
 }
 images {
-  image: "/assets/ui/icon_dash.png"
+  image: "/assets/ui/wpn_torpedo.png"
 }
 images {
-  image: "/assets/ui/icon_fire.png"
+  image: "/assets/ui/wpn_ender.png"
 }
 images {
-  image: "/assets/ui/icon_fullscreen.png"
+  image: "/assets/ui/wpn_drill.png"
+}
+images {
+  image: "/assets/ui/wpn_meteor.png"
+}
+images {
+  image: "/assets/ui/icon_left.png"
+}
+images {
+  image: "/assets/ui/icon_right.png"
+}
+images {
+  image: "/assets/ui/icon_pause.png"
 }
 images {
   image: "/assets/ui/icon_sound.png"
@@ -71,7 +68,22 @@ images {
   image: "/assets/ui/icon_muted.png"
 }
 images {
+  image: "/assets/ui/icon_fullscreen.png"
+}
+images {
   image: "/assets/ui/icon_rotate.png"
+}
+images {
+  image: "/assets/ui/icon_mirror.png"
+}
+images {
+  image: "/assets/ui/icon_coin.png"
+}
+images {
+  image: "/assets/ui/icon_trophy.png"
+}
+images {
+  image: "/assets/ui/icon_ad.png"
 }
 images {
   image: "/assets/ui/speed_lines.png"

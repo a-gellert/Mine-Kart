@@ -1,179 +1,131 @@
--- Chase camera, death cam, hangar orbit, screen shake and world->GUI projection.
-local math3d = require("modules.math3d")
-
+-- Chase 3D camera with dynamic FOV (65 -> 80 deg), Screen Shake, Hit Stop, and Garage Orbit camera.
 local M = {}
 
-local UP = vmath.vector3(0, 1, 0)
-local GUI_W = 1920
-local GUI_H = 1080
-
-local cam_pos = vmath.vector3(0, 8, 22)
-local cam_look = vmath.vector3(0, 0, -20)
-local cam_forward = vmath.vector3(0, 0, -1)
-local view_mtx = vmath.matrix4()
-local proj_mtx = vmath.matrix4()
-local vp_mtx = vmath.matrix4()
+local cam_pos = vmath.vector3(0, 6, -12)
+local cam_look = vmath.vector3(0, 1, 0)
+local shake_timer = 0
+local shake_amp = 0
+local hit_stop_timer = 0
 local current_fov = 65.0
-local shake_trauma = 0.0
-local hangar_angle = 0.85
-local hangar_offset = vmath.vector3(0, 0, 0)
-local hangar_offset_target = vmath.vector3(0, 0, 0)
-local hangar_dist = 12.0
-local hangar_dist_target = 12.0
 
--- Preallocated scratch structures to eliminate frame GC allocations
-local shake_vec = vmath.vector3(0, 0, 0)
-local aim_h_vec = vmath.vector3(0, 0, 0)
-local desired_pos = vmath.vector3(0, 0, 0)
-local desired_look = vmath.vector3(0, 0, 0)
-local msg_cam = { view = nil, projection = nil }
+-- Garage orbit state
+local orbit_yaw = 0.65
+local orbit_pitch = 0.38
+local orbit_dist = 7.4
+
+local last_view = vmath.matrix4()
+local last_proj = vmath.matrix4()
+local UP = vmath.vector3(0, 1, 0)
+local msg_cam = { view = last_view, projection = last_proj }
+
+function M.trigger_shake(amp, dur)
+    shake_amp = math.max(shake_amp, amp or 0.45)
+    shake_timer = math.max(shake_timer, dur or 0.16)
+end
+
+function M.trigger_hit_stop(dur)
+    hit_stop_timer = math.max(hit_stop_timer, dur or 0.032)
+end
+
+function M.step_hit_stop(dt)
+    if hit_stop_timer > 0 then
+        hit_stop_timer = math.max(0, hit_stop_timer - dt)
+        return true
+    end
+    return false
+end
 
 function M.get_pos()
     return cam_pos
 end
 
-function M.get_forward()
-    return cam_forward
+function M.get_inv_vp()
+    return vmath.inv(last_proj * last_view)
 end
 
-function M.add_shake(amount)
-    shake_trauma = math.min(1.0, shake_trauma + amount)
+local function push_camera(fov_deg)
+    local w, h = window.get_size()
+    w = math.max(1, w or 1280)
+    h = math.max(1, h or 720)
+    last_view = vmath.matrix4_look_at(cam_pos, cam_look, UP)
+    last_proj = vmath.matrix4_perspective(math.rad(fov_deg), w / h, 0.3, 600.0)
+    msg_cam.view = last_view
+    msg_cam.projection = last_proj
+    msg.post("@render:", "set_voxel_camera", msg_cam)
 end
 
-local function push_matrices(eye, look, fov)
-    local win_w, win_h = window.get_size()
-    local aspect = math.max(0.2, win_w / math.max(1, win_h))
-    view_mtx = vmath.matrix4_look_at(eye, look, UP)
-    proj_mtx = vmath.matrix4_perspective(math.rad(fov), aspect, 0.5, 1800)
-    vp_mtx = proj_mtx * view_mtx
-    msg_cam.view = view_mtx
-    msg_cam.projection = proj_mtx
-    msg.post("@render:", "set_space_camera", msg_cam)
-end
-
-function M.reset(pos, forward)
-    local p = pos or vmath.vector3(0, 0, 0)
-    local f = forward or vmath.vector3(0, 0, -1)
-    cam_pos = p - f * 17.5 + UP * 4.2
-    cam_look = p + f * 35.0
-    cam_forward = math3d.normalize_or_default(cam_look - cam_pos, f)
+function M.reset_race_camera(kart)
+    local fx, fz = math.sin(kart.yaw), math.cos(kart.yaw)
+    cam_pos.x = kart.pos.x - fx * 9.5
+    cam_pos.y = kart.pos.y + 4.4
+    cam_pos.z = kart.pos.z - fz * 9.5
+    cam_look.x = kart.pos.x + fx * 6.0
+    cam_look.y = kart.pos.y + 1.3
+    cam_look.z = kart.pos.z + fz * 6.0
     current_fov = 65.0
-    shake_trauma = 0.0
+    shake_timer = 0
+    shake_amp = 0
+    push_camera(current_fov)
 end
 
-local function apply_shake(base, dt)
-    shake_vec.x = base.x
-    shake_vec.y = base.y
-    shake_vec.z = base.z
-    if shake_trauma > 0.001 then
-        local mag = shake_trauma * shake_trauma * 1.2
-        shake_vec.x = shake_vec.x + (math.random() * 2 - 1) * mag
-        shake_vec.y = shake_vec.y + (math.random() * 2 - 1) * mag
-        shake_trauma = math.max(0.0, shake_trauma - dt * 2.4)
+function M.update_race(kart, dt)
+    if not kart then return end
+    local fx, fz = math.sin(kart.yaw), math.cos(kart.yaw)
+
+    local boosting = (kart.boost_timer > 0 or kart.drill_timer > 0)
+    local target_fov = boosting and 80.0 or (65.0 + math.min(6.0, math.max(0, kart.speed - 20.0) * 0.35))
+    current_fov = current_fov + (target_fov - current_fov) * math.min(1, dt * 6.0)
+
+    local dist = boosting and 8.8 or 9.6
+    local desired_x = kart.pos.x - fx * dist
+    local desired_y = kart.pos.y + 4.4
+    local desired_z = kart.pos.z - fz * dist
+
+    local lerp = math.min(1, dt * 10.5)
+    cam_pos.x = cam_pos.x + (desired_x - cam_pos.x) * lerp
+    cam_pos.y = cam_pos.y + (desired_y - cam_pos.y) * lerp
+    cam_pos.z = cam_pos.z + (desired_z - cam_pos.z) * lerp
+
+    local look_x = kart.pos.x + fx * 6.0
+    local look_y = kart.pos.y + 1.3
+    local look_z = kart.pos.z + fz * 6.0
+    cam_look.x = cam_look.x + (look_x - cam_look.x) * math.min(1, dt * 14.0)
+    cam_look.y = cam_look.y + (look_y - cam_look.y) * math.min(1, dt * 14.0)
+    cam_look.z = cam_look.z + (look_z - cam_look.z) * math.min(1, dt * 14.0)
+
+    if shake_timer > 0 then
+        shake_timer = math.max(0, shake_timer - dt)
+        local mag = shake_amp * (shake_timer / 0.16)
+        cam_pos.x = cam_pos.x + (math.random() * 2 - 1) * mag
+        cam_pos.y = cam_pos.y + (math.random() * 2 - 1) * mag
+        if shake_timer == 0 then shake_amp = 0 end
     end
-    return shake_vec
+
+    push_camera(current_fov)
 end
 
--- Mouse-aim chase cam: sits behind the ship along the AIM direction (not the nose),
--- so the screen centre is always where the player wants to fly and the ship
--- visibly swings towards it.
-function M.update_battle(ship, aim_dir, dt)
-    if not ship then return end
-    local aim = aim_dir or ship.forward
-    local spd_ratio = (ship.cur_speed or ship.speed) / math.max(1, ship.speed)
-    local target_fov = 64.0 + math3d.clamp((spd_ratio - 1.0) * 14.0, -4.0, 16.0)
-    if (ship.warp_flash or 0) > 0 then target_fov = 82.0 end
-    current_fov = math3d.lerp(current_fov, target_fov, math.min(1.0, dt * 6.0))
-
-    aim_h_vec.x = aim.x
-    aim_h_vec.y = aim.y * 0.6
-    aim_h_vec.z = aim.z
-    local aim_h = math3d.normalize_or_default(aim_h_vec, ship.forward)
-    local back = 17.0 + math3d.clamp((spd_ratio - 1.0) * 3.0, -1.5, 3.5)
-    desired_pos.x = ship.pos.x - aim_h.x * back + UP.x * 4.6
-    desired_pos.y = ship.pos.y - aim_h.y * back + UP.y * 4.6
-    desired_pos.z = ship.pos.z - aim_h.z * back + UP.z * 4.6
-
-    desired_look.x = ship.pos.x + aim.x * 60.0 + UP.x * 2.0
-    desired_look.y = ship.pos.y + aim.y * 60.0 + UP.y * 2.0
-    desired_look.z = ship.pos.z + aim.z * 60.0 + UP.z * 2.0
-
-    local follow_t = math.min(1.0, dt * 12.0)
-    cam_pos.x = math3d.lerp(cam_pos.x, desired_pos.x, follow_t)
-    cam_pos.y = math3d.lerp(cam_pos.y, desired_pos.y, follow_t)
-    cam_pos.z = math3d.lerp(cam_pos.z, desired_pos.z, follow_t)
-    local look_t = math.min(1.0, dt * 22.0)
-    cam_look.x = math3d.lerp(cam_look.x, desired_look.x, look_t)
-    cam_look.y = math3d.lerp(cam_look.y, desired_look.y, look_t)
-    cam_look.z = math3d.lerp(cam_look.z, desired_look.z, look_t)
-    cam_forward = math3d.normalize_or_default(cam_look - cam_pos, ship.forward)
-
-    push_matrices(apply_shake(cam_pos, dt), cam_look, current_fov)
-end
-
--- Death cam: drift back from the wreck and look at the killer (or the wreck).
-function M.update_death(wreck_pos, focus_pos, dt)
-    local focus = focus_pos or wreck_pos
-    local dir = math3d.normalize_or_default(focus - wreck_pos, cam_forward)
-    local desired_pos = wreck_pos - dir * 26.0 + UP * 9.0
-    local t = math.min(1.0, dt * 2.5)
-    cam_pos.x = math3d.lerp(cam_pos.x, desired_pos.x, t)
-    cam_pos.y = math3d.lerp(cam_pos.y, desired_pos.y, t)
-    cam_pos.z = math3d.lerp(cam_pos.z, desired_pos.z, t)
-    cam_look.x = math3d.lerp(cam_look.x, focus.x, t)
-    cam_look.y = math3d.lerp(cam_look.y, focus.y, t)
-    cam_look.z = math3d.lerp(cam_look.z, focus.z, t)
-    cam_forward = math3d.normalize_or_default(cam_look - cam_pos, cam_forward)
-    current_fov = math3d.lerp(current_fov, 60.0, t)
-    push_matrices(apply_shake(cam_pos, dt), cam_look, current_fov)
-end
-
--- Hangar orbit. `offset` shifts the framing so side panels do not cover the ship.
-function M.set_hangar_framing(offset_x, dist)
-    hangar_offset_target.x = offset_x or 0
-    hangar_dist_target = dist or 12.0
-end
-
-function M.update_hangar(target_pos, dt)
-    hangar_angle = hangar_angle + dt * 0.38
-    local t = math.min(1.0, dt * 4.0)
-    hangar_offset.x = math3d.lerp(hangar_offset.x, hangar_offset_target.x, t)
-    hangar_dist = math3d.lerp(hangar_dist, hangar_dist_target, t)
-    local cx = target_pos.x + math.sin(hangar_angle) * hangar_dist
-    local cy = target_pos.y + 6.2
-    local cz = target_pos.z + math.cos(hangar_angle) * hangar_dist
-    local eye = vmath.vector3(cx, cy, cz)
-    local look = target_pos + vmath.vector3(0, -0.4, 0)
-    -- Shift both eye and target along the camera's right vector for off-centre framing.
-    local fwd = math3d.normalize_or_default(look - eye)
-    local right = math3d.normalize_or_default(vmath.cross(fwd, UP), vmath.vector3(1, 0, 0))
-    eye = eye - right * hangar_offset.x
-    look = look - right * hangar_offset.x
-    cam_pos = eye
-    cam_forward = fwd
-    push_matrices(eye, look, 52)
-end
-
---- Point the reticle (screen centre) is looking at, `dist` metres from the camera.
-function M.get_aim_point(dist)
-    local d = math3d.normalize_or_default(cam_look - cam_pos, cam_forward)
-    return cam_pos + d * dist
-end
-
---- Project a world point to the 1920x1080 virtual GUI space.
-function M.world_to_screen(wx, wy, wz)
-    local clip = vp_mtx * vmath.vector4(wx, wy, wz, 1.0)
-    local in_front = clip.w > 0.05
-    local inv_w = 1.0 / math.max(0.05, math.abs(clip.w))
-    local ndc_x = clip.x * inv_w
-    local ndc_y = clip.y * inv_w
-    if not in_front then
-        ndc_x = -ndc_x
-        ndc_y = -ndc_y
+function M.orbit_garage(dx, dy, zoom_delta)
+    orbit_yaw = orbit_yaw - (dx or 0) * 0.008
+    orbit_pitch = math.max(0.12, math.min(1.15, orbit_pitch + (dy or 0) * 0.006))
+    if zoom_delta and zoom_delta ~= 0 then
+        orbit_dist = math.max(4.8, math.min(11.0, orbit_dist - zoom_delta * 0.6))
     end
-    local sx = (ndc_x * 0.5 + 0.5) * GUI_W
-    local sy = (ndc_y * 0.5 + 0.5) * GUI_H
-    return sx, sy, in_front, ndc_x, ndc_y
+end
+
+function M.reset_garage_orbit()
+    orbit_yaw = 0.68
+    orbit_pitch = 0.36
+    orbit_dist = 7.4
+end
+
+function M.update_garage(dt)
+    local cp = math.cos(orbit_pitch)
+    local sp = math.sin(orbit_pitch)
+    cam_pos.x = math.sin(orbit_yaw) * cp * orbit_dist
+    cam_pos.y = 0.8 + sp * orbit_dist
+    cam_pos.z = math.cos(orbit_yaw) * cp * orbit_dist
+    cam_look.x, cam_look.y, cam_look.z = 0, 0.95, 0
+    push_camera(52.0)
 end
 
 return M

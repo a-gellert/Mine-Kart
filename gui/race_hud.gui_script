@@ -1,0 +1,266 @@
+local druid = require("druid.druid")
+local ui = require("gui.ui_helper")
+local race_manager = require("modules.race_manager")
+local input_adapter = require("modules.input_adapter")
+local weapons_db = require("data.weapons_db")
+local i18n = require("modules.i18n")
+local audio = require("modules.audio")
+local progress = require("modules.progress")
+local platform = require("modules.platform")
+local web_overlay = require("modules.web_overlay")
+
+local DRIFT_COLORS = {
+    [0] = ui.C_DIM,
+    [1] = vmath.vector4(0.22, 0.74, 0.98, 1.0),
+    [2] = vmath.vector4(1.00, 0.56, 0.00, 1.0),
+    [3] = vmath.vector4(0.75, 0.25, 1.00, 1.0),
+}
+
+local function sync_mute_icon(self)
+    gui.play_flipbook(self.mute_icon, audio.is_muted() and "icon_muted" or "icon_sound")
+end
+
+local function check_orientation(self)
+    local portrait = web_overlay.is_portrait()
+    if portrait then
+        web_overlay.set_portrait(true, i18n.t("rotate_title"), i18n.t("rotate_hint"))
+        ui.set_orientation_text(self.ori, i18n.t("rotate_title"), i18n.t("rotate_hint"))
+        gui.set_enabled(self.ori.root, html5 == nil)
+    else
+        web_overlay.set_portrait(false)
+        gui.set_enabled(self.ori.root, false)
+    end
+end
+
+local function set_paused_ui(self, paused)
+    race_manager.set_paused(paused)
+    gui.set_enabled(self.pause_overlay, paused)
+end
+
+function init(self)
+    self.visible = false
+    self.root = ui.box(nil, 0, 0, 1, 1, vmath.vector4(0, 0, 0, 0))
+    gui.set_enabled(self.root, false)
+    self.druid = druid.new(self)
+
+    -- Speed lines edge FX
+    self.speed_lines = ui.box(self.root, 960, 540, 1920, 1080, vmath.vector4(1, 1, 1, 0), "speed_lines")
+
+    -- Top-left: Rank + Lap / Mode
+    local tl = ui.box(self.root, 170, 995, 290, 120, ui.C_BG, "panel_rounded")
+    self.txt_rank = ui.text(tl, -60, 10, "1/8", 1.15, ui.C_GOLD, gui.PIVOT_CENTER)
+    self.txt_lap  = ui.text(tl, 60, 22, "LAP 1/3", 0.48, ui.C_WHITE, gui.PIVOT_CENTER)
+    self.txt_mode = ui.text(tl, 60, -18, "", 0.36, ui.C_AQUA, gui.PIVOT_CENTER)
+
+    -- Top-center: Countdown & Event Banner + Boss HP bar
+    self.txt_center = ui.text(self.root, 960, 740, "", 1.6, ui.C_GOLD, gui.PIVOT_CENTER)
+    self.boss_bar_holder, self.boss_bar_fill = ui.bar(self.root, 960, 1015, 420, 22, ui.C_CORAL, ui.C_BG)
+    self.boss_lbl = ui.text(self.boss_bar_holder, 0, 28, "", 0.42, ui.C_CORAL, gui.PIVOT_CENTER)
+    gui.set_enabled(self.boss_bar_holder, false)
+
+    -- Top-right: Pause, Mute, Fullscreen
+    self.btn_pause = ui.button(self.druid, self.root, 1850, 1015, 74, 74, "", ui.C_BG, "btn_circle", function()
+        set_paused_ui(self, not race_manager.get_state().paused)
+    end)
+    ui.box(self.btn_pause.node, 0, 0, 36, 36, ui.C_WHITE, "icon_pause")
+
+    self.btn_mute = ui.button(self.druid, self.root, 1760, 1015, 74, 74, "", ui.C_BG, "btn_circle", function()
+        local p = progress.get()
+        p.settings.muted = not audio.is_muted()
+        audio.set_muted(p.settings.muted)
+        progress.save()
+        sync_mute_icon(self)
+    end)
+    self.mute_icon = ui.box(self.btn_mute.node, 0, 0, 38, 38, ui.C_WHITE, "icon_sound")
+
+    self.btn_fs = ui.button(self.druid, self.root, 1670, 1015, 74, 74, "", ui.C_BG, "btn_circle", function()
+        platform.toggle_fullscreen()
+    end)
+    ui.box(self.btn_fs.node, 0, 0, 36, 36, ui.C_WHITE, "icon_fullscreen")
+
+    -- Bottom-center: Speedometer & Drift Bar + Desktop Weapon Slot
+    local bot = ui.box(self.root, 960, 78, 360, 110, ui.C_BG, "panel_rounded")
+    self.txt_speed = ui.text(bot, -80, 10, "0 KM/H", 0.62, ui.C_WHITE, gui.PIVOT_CENTER)
+    self.drift_holder, self.drift_fill = ui.bar(bot, -80, -28, 170, 14, ui.C_AQUA, ui.C_CARD)
+    self.wpn_bg = ui.box(bot, 100, 0, 84, 84, ui.C_CARD, "panel_rounded")
+    self.wpn_icon = ui.box(self.wpn_bg, 0, 0, 58, 58, ui.C_WHITE, "wpn_torpedo")
+    gui.set_enabled(self.wpn_icon, false)
+    self.wpn_lbl = ui.text(bot, 100, -44, "", 0.30, ui.C_GOLD, gui.PIVOT_CENTER)
+
+    -- Mobile Touch Controls (+20% hitboxes)
+    self.touch_root = ui.box(self.root, 0, 0, 1, 1, vmath.vector4(0, 0, 0, 0))
+    self.touch_left  = ui.box(self.touch_root, 150, 155, 168, 168, vmath.vector4(1, 1, 1, 0.38), "btn_circle")
+    ui.box(self.touch_left, 0, 0, 78, 78, ui.C_WHITE, "icon_left")
+    self.touch_right = ui.box(self.touch_root, 355, 155, 168, 168, vmath.vector4(1, 1, 1, 0.38), "btn_circle")
+    ui.box(self.touch_right, 0, 0, 78, 78, ui.C_WHITE, "icon_right")
+
+    self.touch_drift = ui.box(self.touch_root, 1745, 165, 176, 176, vmath.vector4(0.15, 0.78, 0.85, 0.45), "btn_circle")
+    ui.text(self.touch_drift, 0, 0, i18n.t("drift"), 0.52, ui.C_WHITE)
+    self.touch_brake = ui.box(self.touch_root, 1535, 130, 128, 128, vmath.vector4(0.96, 0.36, 0.48, 0.42), "btn_circle")
+    ui.text(self.touch_brake, 0, 0, i18n.t("brake"), 0.36, ui.C_WHITE)
+    self.touch_fire = ui.box(self.touch_root, 1745, 380, 148, 148, vmath.vector4(0.98, 0.75, 0.20, 0.45), "btn_circle")
+    self.touch_fire_icon = ui.box(self.touch_fire, 0, 0, 82, 82, ui.C_WHITE, "wpn_torpedo")
+    gui.set_enabled(self.touch_fire_icon, false)
+
+    -- Pause Overlay
+    self.pause_overlay = ui.box(self.root, 960, 540, 1920, 1080, vmath.vector4(0.05, 0.08, 0.14, 0.80))
+    local pbox = ui.box(self.pause_overlay, 960, 540, 480, 460, ui.C_CARD, "panel_rounded")
+    self.pause_title = ui.text(pbox, 0, 165, i18n.t("pause"), 0.82, ui.C_WHITE)
+    self.btn_resume = ui.button(self.druid, pbox, 0, 65, 340, 78, i18n.t("resume"), ui.C_AQUA, "panel_rounded", function()
+        set_paused_ui(self, false)
+    end)
+    self.btn_restart = ui.button(self.druid, pbox, 0, -35, 340, 78, i18n.t("restart"), ui.C_ELEV, "panel_rounded", function()
+        set_paused_ui(self, false)
+        msg.post("/controller#main", "restart_race")
+    end)
+    self.btn_garage = ui.button(self.druid, pbox, 0, -135, 340, 78, i18n.t("garage"), ui.C_AMBER, "panel_rounded", function()
+        set_paused_ui(self, false)
+        msg.post("/controller#main", "open_garage")
+    end)
+    gui.set_enabled(self.pause_overlay, false)
+
+    self.ori = ui.orientation_overlay(self.root)
+    self.fire_touch_start_y = {}
+    sync_mute_icon(self)
+end
+
+function update(self, dt)
+    if not self.visible then return end
+    self.druid:update(dt)
+
+    local st = race_manager.get_state()
+    local p = race_manager.get_player()
+    local ev = race_manager.get_active_event()
+    if not p then return end
+
+    local total_racers = (ev and ev.mode == "derby") and 6 or ((ev and ev.mode == "boss") and 2 or 8)
+    gui.set_text(self.txt_rank, string.format("%d/%d", p.rank or 1, total_racers))
+
+    if ev and ev.mode == "derby" then
+        gui.set_text(self.txt_lap, i18n.t("mode_derby"))
+        gui.set_text(self.txt_mode, "")
+    else
+        local laps = (ev and ev.laps) or 3
+        gui.set_text(self.txt_lap, string.format("%s %d/%d", i18n.t("lap"), math.min(laps, p.lap or 1), laps))
+        local tk = ev and (ev.mode == "boss" and "mode_boss" or ("track_" .. ev.track)) or "track_atoll"
+        gui.set_text(self.txt_mode, i18n.t(tk))
+    end
+
+    -- Countdown / Banner
+    if st.countdown > 0 then
+        gui.set_text(self.txt_center, tostring(math.ceil(st.countdown)))
+    elseif st.banner_key then
+        gui.set_text(self.txt_center, i18n.t(st.banner_key))
+    else
+        gui.set_text(self.txt_center, "")
+    end
+
+    -- Boss HP bar
+    local boss = race_manager.get_boss()
+    if ev and ev.mode == "boss" and boss then
+        gui.set_enabled(self.boss_bar_holder, true)
+        gui.set_text(self.boss_lbl, i18n.t("boss_name"))
+        ui.set_bar(self.boss_bar_fill, math.max(0, (3 - (boss.boss_hits or 0)) / 3))
+    else
+        gui.set_enabled(self.boss_bar_holder, false)
+    end
+
+    -- Speedometer & Drift Bar
+    local kmh = math.floor(math.abs(p.speed or 0) * 3.2)
+    gui.set_text(self.txt_speed, kmh .. " KM/H")
+    local drift_pct = p.drifting and math.min(1, p.drift_time / 3.5) or 0
+    ui.set_bar(self.drift_fill, drift_pct)
+    gui.set_color(self.drift_fill, DRIFT_COLORS[p.drift_tier or 0])
+
+    -- Speed lines alpha when boosting
+    local sl_a = (p.boost_timer > 0 or p.drill_timer > 0) and 0.45 or 0.0
+    ui.set_alpha_color(self.speed_lines, ui.C_WHITE, sl_a)
+
+    -- Gadget Slot
+    local show_wpn = p.weapon or p.roulette_timer > 0
+    if show_wpn then
+        local w_id = p.weapon
+        if not w_id then
+            local keys = { "wall", "lava", "piston", "torpedo", "ender", "drill", "meteor" }
+            w_id = keys[(math.floor(socket.gettime() * 14) % #keys) + 1]
+        end
+        local icon_name = weapons_db.WEAPONS[w_id].icon
+        gui.set_enabled(self.wpn_icon, true)
+        gui.play_flipbook(self.wpn_icon, icon_name)
+        gui.set_text(self.wpn_lbl, p.weapon and i18n.t("wpn_" .. w_id) or "...")
+        gui.set_enabled(self.touch_fire_icon, true)
+        gui.play_flipbook(self.touch_fire_icon, icon_name)
+    else
+        gui.set_enabled(self.wpn_icon, false)
+        gui.set_text(self.wpn_lbl, "")
+        gui.set_enabled(self.touch_fire_icon, false)
+    end
+
+    -- Touch HUD visibility
+    gui.set_enabled(self.touch_root, input_adapter.get_device() == "touch")
+end
+
+function on_input(self, action_id, action)
+    if not self.visible then return false end
+    if self.druid:on_input(action_id, action) then return true end
+
+    if action_id == hash("touch_multi") and action.touch then
+        local left, right, brake, drift = false, false, false, false
+        for _, tp in ipairs(action.touch) do
+            if not tp.released then
+                if gui.pick_node(self.touch_left, tp.x, tp.y) then left = true
+                elseif gui.pick_node(self.touch_right, tp.x, tp.y) then right = true
+                elseif gui.pick_node(self.touch_brake, tp.x, tp.y) then brake = true
+                elseif gui.pick_node(self.touch_drift, tp.x, tp.y) then drift = true
+                elseif gui.pick_node(self.touch_fire, tp.x, tp.y) then
+                    if tp.pressed then
+                        self.fire_touch_start_y[tp.id] = tp.y
+                    end
+                end
+            else
+                if self.fire_touch_start_y[tp.id] then
+                    local dy = tp.y - self.fire_touch_start_y[tp.id]
+                    input_adapter.trigger_fire(dy < -35)
+                    self.fire_touch_start_y[tp.id] = nil
+                end
+            end
+        end
+        input_adapter.set_touch_buttons(left, right, brake, drift)
+        return true
+    elseif action_id == hash("touch") and action.pressed and input_adapter.get_device() == "desktop" then
+        -- Mouse LMB fires gadget on desktop!
+        if not race_manager.get_state().paused then
+            input_adapter.trigger_fire(false)
+        end
+    end
+    return false
+end
+
+function on_message(self, message_id, message)
+    if message_id == hash("set_visible") then
+        self.visible = message.visible and true or false
+        gui.set_enabled(self.root, self.visible)
+        if self.visible then
+            msg.post(".", "acquire_input_focus")
+            sync_mute_icon(self)
+            check_orientation(self)
+        else
+            msg.post(".", "release_input_focus")
+        end
+    elseif message_id == hash("toggle_pause") then
+        set_paused_ui(self, not race_manager.get_state().paused)
+    elseif message_id == hash("auto_pause") then
+        if self.visible and not race_manager.get_state().finished then
+            set_paused_ui(self, true)
+        end
+    elseif message_id == hash("race_finished") then
+        msg.post("/controller#main", "show_results", message)
+    elseif message_id == hash("orientation_changed") then
+        if self.visible then check_orientation(self) end
+    end
+    self.druid:on_message(message_id, message)
+end
+
+function final(self)
+    self.druid:final()
+end

@@ -1,6 +1,4 @@
--- Web-only helpers that live outside the 16:9 canvas: the page letterbox
--- background and a true full-window portrait gate (the in-canvas overlay is
--- kept for native mobile, where the OS owns the page).
+-- Web-only helpers outside the canvas: page background, safe-area insets, and full-window portrait gate.
 local M = {}
 
 local visible = false
@@ -16,7 +14,7 @@ local function run(code)
 end
 
 function M.install_background()
-    run("(function(){var c='#02040a';document.documentElement.style.background=c;if(document.body)document.body.style.background=c;})()")
+    run("(function(){var c='#181A20';document.documentElement.style.background=c;if(document.body)document.body.style.background=c;})()")
 end
 
 function M.is_portrait()
@@ -24,14 +22,12 @@ function M.is_portrait()
     return res == "1"
 end
 
--- CSS env(safe-area-inset-*) is the only reliable source on mobile HTML5.
--- window.get_safe_area() is a native-platform API; on the web it reports zero.
 function M.get_safe_insets()
     local res = run([[ (function(){
-        var p=document.getElementById('void-safe-probe');
+        var p=document.getElementById('bk-safe-probe');
         if(!p){
             p=document.createElement('div');
-            p.id='void-safe-probe';
+            p.id='bk-safe-probe';
             p.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);';
             document.body.appendChild(p);
         }
@@ -47,19 +43,19 @@ function M.get_safe_insets()
 end
 
 local GATE_JS = [[(function(t,h){
-  var id='void-portrait-gate';
+  var id='bk-portrait-gate';
   var el=document.getElementById(id);
   if(!el){
     var st=document.createElement('style');
-    st.textContent='#void-portrait-gate{position:fixed;inset:0;z-index:2147483647;background:radial-gradient(circle at 50% 40%,#0a2430 0%,#02040a 68%);color:#eafcff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:32px}#void-portrait-gate .vpg-phone{width:64px;height:104px;border:3px solid #26c6d3;border-radius:14px;position:relative;margin-bottom:28px;box-shadow:0 0 24px rgba(38,198,211,.55);animation:vpg-rot 1.9s ease-in-out infinite}#void-portrait-gate .vpg-phone:after{content:"";position:absolute;left:50%;bottom:7px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#26c6d3}#void-portrait-gate .vpg-title{font-size:22px;font-weight:800;letter-spacing:.08em;margin-bottom:10px}#void-portrait-gate .vpg-hint{font-size:14px;color:#9fb4c8;max-width:420px;line-height:1.45}@keyframes vpg-rot{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(90deg)}100%{transform:rotate(0)}}';
+    st.textContent='#bk-portrait-gate{position:fixed;inset:0;z-index:2147483647;background:radial-gradient(circle at 50% 40%,#1F3A52 0%,#181A20 70%);color:#f4f7fa;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:32px}#bk-portrait-gate .bpg-phone{width:64px;height:104px;border:3px solid #26c6da;border-radius:14px;position:relative;margin-bottom:28px;box-shadow:0 0 24px rgba(38,198,218,.55);animation:bpg-rot 1.9s ease-in-out infinite}#bk-portrait-gate .bpg-phone:after{content:"";position:absolute;left:50%;bottom:7px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#26c6da}#bk-portrait-gate .bpg-title{font-size:22px;font-weight:800;letter-spacing:.08em;margin-bottom:10px}#bk-portrait-gate .bpg-hint{font-size:14px;color:#9fb4c8;max-width:420px;line-height:1.45}@keyframes bpg-rot{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(90deg)}100%{transform:rotate(0)}}';
     document.head.appendChild(st);
     el=document.createElement('div');
     el.id=id;
-    el.innerHTML='<div class="vpg-phone"></div><div class="vpg-title"></div><div class="vpg-hint"></div>';
+    el.innerHTML='<div class="bpg-phone"></div><div class="bpg-title"></div><div class="bpg-hint"></div>';
     document.body.appendChild(el);
   }
-  el.querySelector('.vpg-title').textContent=t;
-  el.querySelector('.vpg-hint').textContent=h;
+  el.querySelector('.bpg-title').textContent=t;
+  el.querySelector('.bpg-hint').textContent=h;
   el.style.display='flex';
 })(__T__,__H__)]]
 
@@ -67,7 +63,7 @@ function M.set_portrait(show, title, hint)
     if not (html5 and html5.run) then return end
     if not show then
         if visible then
-            run("(function(){var e=document.getElementById('void-portrait-gate');if(e)e.style.display='none';})()")
+            run("(function(){var e=document.getElementById('bk-portrait-gate');if(e)e.style.display='none';})()")
             visible = false
         end
         return

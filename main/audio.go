@@ -1,22 +1,42 @@
 embedded_components {
-  id: "laser"
+  id: "ui_click"
   type: "sound"
-  data: "sound: \"/assets/sfx/laser.wav\"\n"
+  data: "sound: \"/assets/sfx/ui_click.wav\"\n"
 }
 embedded_components {
-  id: "kinetic"
+  id: "pickup"
   type: "sound"
-  data: "sound: \"/assets/sfx/kinetic.wav\"\n"
+  data: "sound: \"/assets/sfx/pickup.wav\"\n"
 }
 embedded_components {
-  id: "railgun"
+  id: "coin"
   type: "sound"
-  data: "sound: \"/assets/sfx/railgun.wav\"\n"
+  data: "sound: \"/assets/sfx/coin.wav\"\n"
 }
 embedded_components {
-  id: "missile"
+  id: "boost"
   type: "sound"
-  data: "sound: \"/assets/sfx/missile.wav\"\n"
+  data: "sound: \"/assets/sfx/boost.wav\"\n"
+}
+embedded_components {
+  id: "jump"
+  type: "sound"
+  data: "sound: \"/assets/sfx/jump.wav\"\n"
+}
+embedded_components {
+  id: "land"
+  type: "sound"
+  data: "sound: \"/assets/sfx/land.wav\"\n"
+}
+embedded_components {
+  id: "voxel_hit"
+  type: "sound"
+  data: "sound: \"/assets/sfx/voxel_hit.wav\"\n"
+}
+embedded_components {
+  id: "crate_break"
+  type: "sound"
+  data: "sound: \"/assets/sfx/crate_break.wav\"\n"
 }
 embedded_components {
   id: "explosion"
@@ -24,39 +44,54 @@ embedded_components {
   data: "sound: \"/assets/sfx/explosion.wav\"\n"
 }
 embedded_components {
-  id: "shield_hit"
+  id: "roulette"
   type: "sound"
-  data: "sound: \"/assets/sfx/shield_hit.wav\"\n"
+  data: "sound: \"/assets/sfx/roulette.wav\"\n"
 }
 embedded_components {
-  id: "dash"
+  id: "piston"
   type: "sound"
-  data: "sound: \"/assets/sfx/dash.wav\"\n"
+  data: "sound: \"/assets/sfx/piston.wav\"\n"
 }
 embedded_components {
-  id: "emp"
+  id: "teleport"
   type: "sound"
-  data: "sound: \"/assets/sfx/emp.wav\"\n"
+  data: "sound: \"/assets/sfx/teleport.wav\"\n"
 }
 embedded_components {
-  id: "heal"
+  id: "drill"
   type: "sound"
-  data: "sound: \"/assets/sfx/heal.wav\"\n"
+  data: "sound: \"/assets/sfx/drill.wav\"\n"
 }
 embedded_components {
-  id: "ui_click"
+  id: "meteor"
   type: "sound"
-  data: "sound: \"/assets/sfx/ui_click.wav\"\n"
+  data: "sound: \"/assets/sfx/meteor.wav\"\n"
 }
 embedded_components {
-  id: "lock"
+  id: "lava"
   type: "sound"
-  data: "sound: \"/assets/sfx/lock.wav\"\n"
+  data: "sound: \"/assets/sfx/lava.wav\"\n"
 }
 embedded_components {
-  id: "ambient"
+  id: "repair"
   type: "sound"
-  data: "sound: \"/assets/sfx/ambient.wav\"\nlooping: 1\ngain: 0.25\n"
+  data: "sound: \"/assets/sfx/repair.wav\"\n"
+}
+embedded_components {
+  id: "countdown"
+  type: "sound"
+  data: "sound: \"/assets/sfx/countdown.wav\"\n"
+}
+embedded_components {
+  id: "go"
+  type: "sound"
+  data: "sound: \"/assets/sfx/go.wav\"\n"
+}
+embedded_components {
+  id: "lap"
+  type: "sound"
+  data: "sound: \"/assets/sfx/lap.wav\"\n"
 }
 embedded_components {
   id: "victory"
@@ -69,62 +104,12 @@ embedded_components {
   data: "sound: \"/assets/sfx/defeat.wav\"\n"
 }
 embedded_components {
-  id: "ring"
+  id: "drift"
   type: "sound"
-  data: "sound: \"/assets/sfx/ring.wav\"\n"
+  data: "sound: \"/assets/sfx/drift.wav\"\n"
 }
 embedded_components {
-  id: "levelup"
+  id: "ambient"
   type: "sound"
-  data: "sound: \"/assets/sfx/levelup.wav\"\n"
-}
-embedded_components {
-  id: "alarm"
-  type: "sound"
-  data: "sound: \"/assets/sfx/alarm.wav\"\n"
-}
-embedded_components {
-  id: "wave"
-  type: "sound"
-  data: "sound: \"/assets/sfx/wave.wav\"\n"
-}
-embedded_components {
-  id: "boost"
-  type: "sound"
-  data: "sound: \"/assets/sfx/boost.wav\"\n"
-}
-embedded_components {
-  id: "objective"
-  type: "sound"
-  data: "sound: \"/assets/sfx/objective.wav\"\n"
-}
-embedded_components {
-  id: "error"
-  type: "sound"
-  data: "sound: \"/assets/sfx/error.wav\"\n"
-}
-embedded_components {
-  id: "coin"
-  type: "sound"
-  data: "sound: \"/assets/sfx/coin.wav\"\n"
-}
-embedded_components {
-  id: "hit"
-  type: "sound"
-  data: "sound: \"/assets/sfx/hit.wav\"\n"
-}
-embedded_components {
-  id: "kill"
-  type: "sound"
-  data: "sound: \"/assets/sfx/kill.wav\"\n"
-}
-embedded_components {
-  id: "fanfare"
-  type: "sound"
-  data: "sound: \"/assets/sfx/fanfare.wav\"\n"
-}
-embedded_components {
-  id: "recharge"
-  type: "sound"
-  data: "sound: \"/assets/sfx/recharge.wav\"\n"
+  data: "sound: \"/assets/sfx/ambient.wav\"\nlooping: 1\ngain: 0.22\n"
 }

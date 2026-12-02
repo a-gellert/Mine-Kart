@@ -1,0 +1,9 @@
+script: "/render/voxel.render_script"
+render_resources {
+  name: "voxel_palette"
+  path: "/assets/materials/voxel_palette.material"
+}
+render_resources {
+  name: "voxel_emissive"
+  path: "/assets/materials/voxel_emissive.material"
+}

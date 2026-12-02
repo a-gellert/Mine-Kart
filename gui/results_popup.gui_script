@@ -1,0 +1,92 @@
+local druid = require("druid.druid")
+local ui = require("gui.ui_helper")
+local race_manager = require("modules.race_manager")
+local progress = require("modules.progress")
+local platform = require("modules.platform")
+local i18n = require("modules.i18n")
+local audio = require("modules.audio")
+
+local function populate(self, rank, coins)
+    local st = race_manager.get_state()
+    local is_win = (rank <= 3)
+    gui.set_text(self.txt_title, is_win and i18n.t("finish_win") or i18n.t("finish_done"))
+    gui.set_color(self.txt_title, is_win and ui.C_GOLD or ui.C_AQUA)
+    gui.set_text(self.txt_rank, "#" .. tostring(rank))
+    gui.set_text(self.txt_coins, "+" .. tostring(coins) .. " " .. i18n.t("reward_coins"))
+
+    local blk_sum = 0
+    for _, c in pairs(st.looted_blocks or {}) do blk_sum = blk_sum + c end
+    gui.set_text(self.txt_blocks, "+" .. tostring(blk_sum) .. " " .. i18n.t("reward_blocks"))
+
+    self.doubled = false
+    gui.set_enabled(self.btn_2x.node, true)
+end
+
+function init(self)
+    self.visible = false
+    self.doubled = false
+    self.root = ui.box(nil, 960, 540, 1920, 1080, vmath.vector4(0.05, 0.08, 0.14, 0.78))
+    gui.set_enabled(self.root, false)
+    self.druid = druid.new(self)
+
+    local card = ui.box(self.root, 0, 0, 620, 540, ui.C_CARD, "panel_rounded")
+    self.txt_title  = ui.text(card, 0, 195, i18n.t("finish_win"), 0.92, ui.C_GOLD)
+    self.txt_rank   = ui.text(card, 0, 110, "#1", 1.35, ui.C_WHITE)
+    self.txt_coins  = ui.text(card, 0, 30, "+120 COINS", 0.56, ui.C_GOLD)
+    self.txt_blocks = ui.text(card, 0, -25, "+0 BLOCKS", 0.48, ui.C_GREEN)
+
+    self.btn_2x = ui.button(self.druid, card, 0, -105, 420, 74, i18n.t("claim_2x"), ui.C_GREEN, "panel_rounded", function()
+        if self.doubled then return end
+        platform.rewarded_break(function(ok)
+            if ok and not self.doubled then
+                self.doubled = true
+                local st = race_manager.get_state()
+                progress.add_coins(st.coins_earned or 0)
+                for mat_id, cnt in pairs(st.looted_blocks or {}) do
+                    progress.add_block(mat_id, cnt)
+                end
+                progress.save()
+                audio.play("coin", 0.85)
+                gui.set_enabled(self.btn_2x.node, false)
+                gui.set_text(self.txt_coins, "+" .. tostring((st.coins_earned or 0) * 2) .. " " .. i18n.t("reward_coins"))
+            end
+        end)
+    end, 0.56)
+
+    ui.button(self.druid, card, -140, -200, 250, 74, i18n.t("garage"), ui.C_AQUA, "panel_rounded", function()
+        msg.post("/controller#main", "open_garage")
+    end, 0.50)
+
+    ui.button(self.druid, card, 140, -200, 250, 74, i18n.t("next_race"), ui.C_AMBER, "panel_rounded", function()
+        msg.post("/controller#main", "start_race")
+    end, 0.50)
+end
+
+function update(self, dt)
+    if not self.visible then return end
+    self.druid:update(dt)
+end
+
+function on_input(self, action_id, action)
+    if not self.visible then return false end
+    return self.druid:on_input(action_id, action)
+end
+
+function on_message(self, message_id, message)
+    if message_id == hash("set_visible") then
+        self.visible = message.visible and true or false
+        gui.set_enabled(self.root, self.visible)
+        if self.visible then msg.post(".", "acquire_input_focus")
+        else msg.post(".", "release_input_focus") end
+    elseif message_id == hash("show_results") then
+        self.visible = true
+        gui.set_enabled(self.root, true)
+        msg.post(".", "acquire_input_focus")
+        populate(self, message.rank or 1, message.coins or 20)
+    end
+    self.druid:on_message(message_id, message)
+end
+
+function final(self)
+    self.druid:final()
+end

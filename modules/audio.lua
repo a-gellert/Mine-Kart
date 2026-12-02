@@ -1,3 +1,4 @@
+-- Audio mixer & WebAudio unlock helper for Block Kart 3D.
 local M = {}
 
 local web = html5 ~= nil
@@ -9,44 +10,37 @@ local ambient_started = false
 local interaction_seen = not web
 local last_play_time = {}
 
--- Per-sound mix trim. Weapons and explosions sit under the danger signals so
--- an incoming-missile alarm always cuts through the dogfight.
 local MIX = {
-    laser = 0.60,
-    kinetic = 0.52,
-    railgun = 0.72,
-    explosion = 0.82,
-    shield_hit = 0.64,
-    hit = 0.50,
-    kill = 0.72,
-    missile = 0.90,
-    alarm = 1.15,
-    recharge = 0.85,
-    fanfare = 1.0,
+    explosion = 0.85,
+    crate_break = 0.80,
+    voxel_hit = 0.68,
+    boost = 0.72,
+    pickup = 0.75,
+    coin = 0.70,
+    countdown = 0.85,
+    go = 0.95,
+    lap = 0.90,
+    victory = 0.95,
+    defeat = 0.85,
+    ui_click = 0.55,
 }
 
--- Combat sounds get gently ducked while the danger alarm is ringing.
-local DUCKED = { laser = true, kinetic = true, railgun = true, explosion = true, hit = true, shield_hit = true }
-
 local COOLDOWNS = {
-    laser = 0.08,
-    kinetic = 0.09,
-    railgun = 0.15,
-    shield_hit = 0.10,
+    voxel_hit = 0.08,
+    crate_break = 0.12,
     explosion = 0.12,
-    lock = 0.14,
+    pickup = 0.10,
+    coin = 0.06,
+    boost = 0.25,
+    roulette = 0.07,
+    land = 0.15,
+    lava = 0.35,
     victory = 0.50,
     defeat = 0.50,
-    fanfare = 0.9,
-    recharge = 0.35,
-    hit = 0.05,
-    kill = 0.18,
-    alarm = 1.0,
 }
 
 local master_gain = 1.0
 local target_gain = 1.0
-local duck_timer = 0
 
 local function desired_gain()
     if muted or ad_paused or focus_paused then return 0.0 end
@@ -57,7 +51,7 @@ local function play_ambient()
     if ambient_started or not ambient_wanted or ad_paused or focus_paused then return end
     if not interaction_seen then return end
     ambient_started = true
-    sound.play("/audio#ambient", { gain = 0.25 })
+    sound.play("/audio#ambient", { gain = 0.22 })
 end
 
 local function sync_ambient_pause()
@@ -73,8 +67,6 @@ function M.start_ambient()
     play_ambient()
 end
 
--- Browser autoplay policy: the first click/touch/key press unlocks WebAudio.
--- Called from the global html5 interaction listener in the combat HUD.
 function M.on_user_interaction()
     if interaction_seen then return end
     interaction_seen = true
@@ -90,16 +82,12 @@ function M.is_muted()
     return muted
 end
 
--- Clean stop/resume around portal ads: master gain fades instead of clicking,
--- and the looping ambience is paused (not destroyed) so it can resume smoothly.
 function M.set_ad_paused(paused)
     ad_paused = paused and true or false
     target_gain = desired_gain()
     sync_ambient_pause()
 end
 
--- Tab hidden / window blurred: freeze the ambience and master gain without
--- touching the ad-pause flag (ads may be running at the same time).
 function M.set_focus_paused(paused)
     focus_paused = paused and true or false
     target_gain = desired_gain()
@@ -117,13 +105,10 @@ function M.play(name, gain)
     end
     last_play_time[name] = now
     local trim = MIX[name] or 1.0
-    if duck_timer > 0 and DUCKED[name] then trim = trim * 0.55 end
-    if name == "alarm" then duck_timer = 0.55 end
     sound.play("/audio#" .. name, { gain = (gain or 0.7) * trim })
 end
 
 function M.update(dt)
-    if duck_timer > 0 then duck_timer = math.max(0, duck_timer - dt) end
     if math.abs(master_gain - target_gain) > 0.002 then
         local rate = (target_gain < master_gain) and 12.0 or 5.0
         local t = math.min(1.0, dt * rate)

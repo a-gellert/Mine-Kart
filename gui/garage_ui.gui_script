@@ -1,0 +1,356 @@
+local druid = require("druid.druid")
+local ui = require("gui.ui_helper")
+local config = require("data.config")
+local blocks_db = require("data.blocks_db")
+local presets = require("data.karts_presets")
+local voxel_mesh = require("modules.voxel_mesh")
+local garage_raycast = require("modules.garage_raycast")
+local camera_rig = require("modules.camera_rig")
+local progress = require("modules.progress")
+local platform = require("modules.platform")
+local i18n = require("modules.i18n")
+local audio = require("modules.audio")
+
+local function refresh_ui(self)
+    local p = progress.get()
+    local stats = voxel_mesh.compute_stats(p.blueprint, p.test_drive_engine and 4 or p.engine_tier, p.wheel_id, false)
+    local cnt = voxel_mesh.count_custom_blocks(p.blueprint)
+
+    gui.set_text(self.txt_coins, tostring(p.coins))
+    gui.set_text(self.txt_blocks_cap, string.format("%s: %d / %d", i18n.t("blocks_cap"), cnt, config.MAX_CUSTOM_BLOCKS))
+
+    ui.set_bar(self.bar_speed, math.min(1, stats.v_max / 45.0))
+    ui.set_bar(self.bar_accel, math.min(1, stats.accel / 40.0))
+    ui.set_bar(self.bar_grip,  math.min(1, stats.handling / 3.4))
+    ui.set_bar(self.bar_armor, math.min(1, stats.armor_hp / 1200.0))
+
+    -- Engine upgrade button
+    local eng_next = config.ENGINES[p.engine_tier + 1]
+    if eng_next then
+        gui.set_text(self.eng_lbl, string.format("%s (%d)", i18n.t("eng_t" .. (p.engine_tier + 1)), eng_next.cost))
+        gui.set_color(self.btn_eng.node, (p.coins >= eng_next.cost) and ui.C_AQUA or ui.C_ELEV)
+    else
+        gui.set_text(self.eng_lbl, i18n.t("max_tier"))
+        gui.set_color(self.btn_eng.node, ui.C_GREEN)
+    end
+
+    -- Mirror & Remove toggles
+    gui.set_color(self.btn_mirror.node, p.settings.mirror_x and ui.C_AQUA or ui.C_ELEV)
+    gui.set_color(self.btn_remove.node, self.remove_mode and ui.C_CORAL or ui.C_ELEV)
+
+    -- Wheel buttons
+    for _, wid in ipairs({ "slicks", "offroad", "spiked" }) do
+        local b = self.wheel_btns[wid]
+        local owned = p.owned_wheels[wid]
+        local eq = (p.wheel_id == wid)
+        gui.set_color(b.btn.node, eq and ui.C_AQUA or (owned and ui.C_ELEV or ui.C_CARD))
+        local whl = config.WHEELS[wid]
+        gui.set_text(b.lbl, owned and i18n.t(whl.name_key) or (i18n.t(whl.name_key) .. " " .. whl.cost))
+    end
+
+    -- Material palette counts & selection
+    for _, mid in ipairs(blocks_db.ORDER) do
+        local slot = self.mat_btns[mid]
+        local unlocked = p.unlocked_mats[mid]
+        local inv = p.inventory[mid] or 0
+        gui.set_text(slot.cnt, unlocked and ("x" .. inv) or "LOCK")
+        gui.set_color(slot.bg, (self.selected_mat == mid and not self.remove_mode) and ui.C_GOLD or (unlocked and ui.C_ELEV or ui.C_CARD))
+    end
+
+    gui.set_text(self.lang_lbl, string.upper(i18n.get_language()))
+    gui.play_flipbook(self.mute_icon, audio.is_muted() and "icon_muted" or "icon_sound")
+end
+
+local function apply_preset(self, preset_id)
+    local p = progress.get()
+    -- Return current blocks to inventory
+    for _, mat_id in pairs(p.blueprint) do
+        p.inventory[mat_id] = (p.inventory[mat_id] or 0) + 1
+    end
+    p.blueprint = {}
+    local target = (preset_id ~= "empty") and presets.PRESETS[preset_id] or nil
+    if target then
+        local placed = 0
+        for k, mat_id in pairs(target) do
+            if placed < config.MAX_CUSTOM_BLOCKS and (p.inventory[mat_id] or 0) > 0 then
+                p.blueprint[k] = mat_id
+                p.inventory[mat_id] = p.inventory[mat_id] - 1
+                placed = placed + 1
+            end
+        end
+    end
+    progress.save()
+    msg.post("/controller#main", "refresh_garage_kart")
+    refresh_ui(self)
+end
+
+local function try_place_or_remove(self, sx, sy, force_remove)
+    local p = progress.get()
+    local w, h = window.get_size()
+    w = math.max(1, w or 1280)
+    h = math.max(1, h or 720)
+    local ro, rd = garage_raycast.screen_to_ray(sx, sy, w, h, camera_rig.get_inv_vp())
+    local hit = garage_raycast.raycast_grid(ro, rd, p.blueprint)
+    if not hit then return end
+
+    local do_remove = force_remove or self.remove_mode
+    local mirror = p.settings.mirror_x
+
+    if do_remove then
+        local removed = false
+        local coords = { { hit.hx, hit.hy, hit.hz } }
+        if mirror and (10 - hit.hx) ~= hit.hx then
+            coords[2] = { 10 - hit.hx, hit.hy, hit.hz }
+        end
+        for _, c in ipairs(coords) do
+            local k = presets.key(c[1], c[2], c[3])
+            if p.blueprint[k] then
+                local mat_id = p.blueprint[k]
+                p.blueprint[k] = nil
+                p.inventory[mat_id] = (p.inventory[mat_id] or 0) + 1
+                removed = true
+            end
+        end
+        if removed then
+            audio.play("voxel_hit", 0.5)
+            progress.save()
+            msg.post("/controller#main", "refresh_garage_kart")
+            refresh_ui(self)
+        end
+    else
+        local mid = self.selected_mat
+        if not p.unlocked_mats[mid] or (p.inventory[mid] or 0) <= 0 then return end
+        local px, py, pz = hit.px, hit.py, hit.pz
+        if px < 1 or px > config.GRID_W or py < 1 or py > config.GRID_H or pz < 1 or pz > config.GRID_L then return end
+
+        local coords = { { px, py, pz } }
+        if mirror and (10 - px) ~= px then
+            coords[2] = { 10 - px, py, pz }
+        end
+
+        local cur_cnt = voxel_mesh.count_custom_blocks(p.blueprint)
+        local placed = false
+        for _, c in ipairs(coords) do
+            local k = presets.key(c[1], c[2], c[3])
+            if not presets.CORE_MAP[k] and not p.blueprint[k] and cur_cnt < config.MAX_CUSTOM_BLOCKS and (p.inventory[mid] or 0) > 0 then
+                p.blueprint[k] = mid
+                p.inventory[mid] = p.inventory[mid] - 1
+                cur_cnt = cur_cnt + 1
+                placed = true
+            end
+        end
+        if placed then
+            audio.play("pickup", 0.55)
+            progress.save()
+            msg.post("/controller#main", "refresh_garage_kart")
+            refresh_ui(self)
+        end
+    end
+end
+
+function init(self)
+    self.visible = false
+    self.selected_mat = "wood"
+    self.remove_mode = false
+    self.dragging = false
+    self.drag_dist = 0
+    self.last_x, self.last_y = 0, 0
+
+    self.root = ui.box(nil, 0, 0, 1, 1, vmath.vector4(0, 0, 0, 0))
+    gui.set_enabled(self.root, false)
+    self.druid = druid.new(self)
+
+    -- Top bar
+    local top = ui.box(self.root, 960, 1020, 1860, 88, ui.C_BG, "panel_rounded")
+    ui.text(top, -760, 0, i18n.t("garage"), 0.72, ui.C_AQUA)
+    ui.box(top, -540, 0, 42, 42, ui.C_WHITE, "icon_coin")
+    self.txt_coins = ui.text(top, -470, 0, "100", 0.65, ui.C_GOLD)
+
+    self.btn_chest = ui.button(self.druid, top, -180, 0, 250, 62, i18n.t("rare_chest"), ui.C_GREEN, "panel_rounded", function()
+        platform.rewarded_break(function(ok)
+            if ok then
+                progress.grant_rare_chest()
+                audio.play("victory", 0.7)
+                refresh_ui(self)
+            end
+        end)
+    end, 0.45)
+
+    local btn_lang, _, lang_lbl = ui.button(self.druid, top, 250, 0, 100, 60, "EN", ui.C_ELEV, "panel_rounded", function()
+        local p = progress.get()
+        p.settings.lang = i18n.cycle_language()
+        progress.save()
+        refresh_ui(self)
+    end, 0.48)
+    self.lang_lbl = lang_lbl
+
+    self.btn_mute = ui.button(self.druid, top, 370, 0, 64, 64, "", ui.C_ELEV, "btn_circle", function()
+        local p = progress.get()
+        p.settings.muted = not audio.is_muted()
+        audio.set_muted(p.settings.muted)
+        progress.save()
+        refresh_ui(self)
+    end)
+    self.mute_icon = ui.box(self.btn_mute.node, 0, 0, 34, 34, ui.C_WHITE, "icon_sound")
+
+    self.btn_race = ui.button(self.druid, top, 720, 0, 320, 70, i18n.t("race"), ui.C_AMBER, "panel_rounded", function()
+        msg.post("/controller#main", "start_race")
+    end, 0.72)
+
+    -- Left Stats & Upgrades Panel
+    local left = ui.box(self.root, 210, 560, 360, 640, ui.C_BG, "panel_rounded")
+    self.txt_blocks_cap = ui.text(left, 0, 275, "BLOCKS: 0 / 36", 0.46, ui.C_WHITE)
+
+    local function make_stat(y, key, col)
+        ui.text(left, -145, y + 18, i18n.t(key), 0.36, ui.C_DIM, gui.PIVOT_W)
+        local _, fill = ui.bar(left, 0, y - 6, 290, 16, col, ui.C_CARD)
+        return fill
+    end
+    self.bar_speed = make_stat(215, "stat_speed", ui.C_AQUA)
+    self.bar_accel = make_stat(155, "stat_accel", ui.C_GOLD)
+    self.bar_grip  = make_stat(95,  "stat_hand",  ui.C_GREEN)
+    self.bar_armor = make_stat(35,  "stat_armor", ui.C_CORAL)
+
+    local btn_eng, _, eng_lbl = ui.button(self.druid, left, 0, -45, 310, 60, "ENGINE T2", ui.C_AQUA, "panel_rounded", function()
+        local p = progress.get()
+        local nxt = config.ENGINES[p.engine_tier + 1]
+        if nxt and p.coins >= nxt.cost then
+            p.coins = p.coins - nxt.cost
+            p.engine_tier = p.engine_tier + 1
+            audio.play("repair", 0.7)
+            progress.save()
+            refresh_ui(self)
+        end
+    end, 0.42)
+    self.btn_eng = btn_eng
+    self.eng_lbl = eng_lbl
+
+    ui.button(self.druid, left, 0, -118, 310, 52, i18n.t("test_drive"), ui.C_PURPLE, "panel_rounded", function()
+        platform.rewarded_break(function(ok)
+            if ok then
+                progress.get().test_drive_engine = true
+                progress.save()
+                msg.post("/controller#main", "start_race")
+            end
+        end)
+    end, 0.38)
+
+    self.wheel_btns = {}
+    local wy = -188
+    for _, wid in ipairs({ "slicks", "offroad", "spiked" }) do
+        local b, _, lbl = ui.button(self.druid, left, 0, wy, 310, 48, wid, ui.C_ELEV, "panel_rounded", function()
+            local p = progress.get()
+            local whl = config.WHEELS[wid]
+            if p.owned_wheels[wid] then
+                p.wheel_id = wid
+                progress.save()
+                refresh_ui(self)
+            elseif p.coins >= whl.cost then
+                p.coins = p.coins - whl.cost
+                p.owned_wheels[wid] = true
+                p.wheel_id = wid
+                audio.play("coin", 0.7)
+                progress.save()
+                refresh_ui(self)
+            end
+        end, 0.36)
+        self.wheel_btns[wid] = { btn = b, lbl = lbl }
+        wy = wy - 56
+    end
+
+    -- Right Auto-build & Mirror Panel
+    local right = ui.box(self.root, 1740, 580, 280, 480, ui.C_BG, "panel_rounded")
+    self.btn_mirror = ui.button(self.druid, right, 0, 175, 230, 62, i18n.t("mirror_x"), ui.C_AQUA, "panel_rounded", function()
+        local p = progress.get()
+        p.settings.mirror_x = not p.settings.mirror_x
+        progress.save()
+        refresh_ui(self)
+    end, 0.42)
+    self.btn_remove = ui.button(self.druid, right, 0, 100, 230, 62, "ERASE", ui.C_ELEV, "panel_rounded", function()
+        self.remove_mode = not self.remove_mode
+        refresh_ui(self)
+    end, 0.42)
+    ui.button(self.druid, right, 0, 15, 230, 56, i18n.t("preset_speed"), ui.C_ELEV, "panel_rounded", function() apply_preset(self, "speedster") end, 0.38)
+    ui.button(self.druid, right, 0, -50, 230, 56, i18n.t("preset_tank"), ui.C_ELEV, "panel_rounded", function() apply_preset(self, "tank") end, 0.38)
+    ui.button(self.druid, right, 0, -115, 230, 56, i18n.t("preset_drift"), ui.C_ELEV, "panel_rounded", function() apply_preset(self, "drifter") end, 0.38)
+    ui.button(self.druid, right, 0, -185, 230, 52, i18n.t("clear_all"), ui.C_CARD, "panel_rounded", function() apply_preset(self, "empty") end, 0.36)
+
+    -- Bottom 7-Material Palette Bar
+    local bot = ui.box(self.root, 960, 100, 1180, 140, ui.C_BG, "panel_rounded")
+    self.mat_btns = {}
+    local start_x = -465
+    for idx, mid in ipairs(blocks_db.ORDER) do
+        local x = start_x + (idx - 1) * 155
+        local bg = ui.box(bot, x, 0, 136, 114, ui.C_ELEV, "panel_rounded")
+        ui.box(bg, 0, 18, 48, 48, ui.C_WHITE, blocks_db.get(mid).icon)
+        ui.text(bg, 0, -32, i18n.t("mat_" .. mid), 0.26, ui.C_WHITE)
+        local cnt = ui.text(bg, 40, 38, "x0", 0.30, ui.C_GOLD)
+        self.druid:new_button(bg, function()
+            self.selected_mat = mid
+            self.remove_mode = false
+            refresh_ui(self)
+        end)
+        self.mat_btns[mid] = { bg = bg, cnt = cnt }
+    end
+
+    refresh_ui(self)
+end
+
+function update(self, dt)
+    if not self.visible then return end
+    self.druid:update(dt)
+end
+
+function on_input(self, action_id, action)
+    if not self.visible then return false end
+    if self.druid:on_input(action_id, action) then return true end
+
+    if action_id == hash("wheel_up") then
+        camera_rig.orbit_garage(0, 0, 1)
+        return true
+    elseif action_id == hash("wheel_down") then
+        camera_rig.orbit_garage(0, 0, -1)
+        return true
+    elseif action_id == hash("fire_back") and action.pressed then
+        -- Right click removes voxel
+        try_place_or_remove(self, action.screen_x, action.screen_y, true)
+        return true
+    elseif action_id == hash("touch") then
+        if action.pressed then
+            self.dragging = true
+            self.drag_dist = 0
+            self.last_x, self.last_y = action.screen_x, action.screen_y
+        elseif action.released then
+            if self.dragging and self.drag_dist < 10 then
+                try_place_or_remove(self, action.screen_x, action.screen_y, false)
+            end
+            self.dragging = false
+        elseif self.dragging then
+            local dx = action.screen_x - self.last_x
+            local dy = action.screen_y - self.last_y
+            self.drag_dist = self.drag_dist + math.abs(dx) + math.abs(dy)
+            self.last_x, self.last_y = action.screen_x, action.screen_y
+            camera_rig.orbit_garage(dx, dy, 0)
+        end
+        return true
+    end
+    return false
+end
+
+function on_message(self, message_id, message)
+    if message_id == hash("set_visible") then
+        self.visible = message.visible and true or false
+        gui.set_enabled(self.root, self.visible)
+        if self.visible then
+            msg.post(".", "acquire_input_focus")
+            refresh_ui(self)
+        else
+            msg.post(".", "release_input_focus")
+        end
+    end
+    self.druid:on_message(message_id, message)
+end
+
+function final(self)
+    self.druid:final()
+end

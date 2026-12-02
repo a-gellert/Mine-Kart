@@ -1,65 +1,135 @@
 embedded_components {
-  id: "ship"
+  id: "kart_0"
   type: "factory"
-  data: "prototype: \"/entities/ship/ship.go\"\n"
+  data: "prototype: \"/entities/kart/kart_0.go\"\n"
+}
+embedded_components {
+  id: "kart_1"
+  type: "factory"
+  data: "prototype: \"/entities/kart/kart_1.go\"\n"
+}
+embedded_components {
+  id: "kart_2"
+  type: "factory"
+  data: "prototype: \"/entities/kart/kart_2.go\"\n"
+}
+embedded_components {
+  id: "kart_3"
+  type: "factory"
+  data: "prototype: \"/entities/kart/kart_3.go\"\n"
+}
+embedded_components {
+  id: "kart_4"
+  type: "factory"
+  data: "prototype: \"/entities/kart/kart_4.go\"\n"
+}
+embedded_components {
+  id: "kart_5"
+  type: "factory"
+  data: "prototype: \"/entities/kart/kart_5.go\"\n"
+}
+embedded_components {
+  id: "kart_6"
+  type: "factory"
+  data: "prototype: \"/entities/kart/kart_6.go\"\n"
+}
+embedded_components {
+  id: "kart_7"
+  type: "factory"
+  data: "prototype: \"/entities/kart/kart_7.go\"\n"
+}
+embedded_components {
+  id: "kart_8"
+  type: "factory"
+  data: "prototype: \"/entities/kart/kart_8.go\"\n"
+}
+embedded_components {
+  id: "shard"
+  type: "factory"
+  data: "prototype: \"/entities/pooled/shard.go\"\n"
 }
 embedded_components {
   id: "projectile"
   type: "factory"
-  data: "prototype: \"/entities/projectile/projectile.go\"\n"
+  data: "prototype: \"/entities/pooled/projectile.go\"\n"
 }
 embedded_components {
-  id: "laser_plasma"
+  id: "decal"
   type: "factory"
-  data: "prototype: \"/entities/projectile/laser_plasma.go\"\n"
+  data: "prototype: \"/entities/pooled/decal.go\"\n"
 }
 embedded_components {
-  id: "laser_kinetic"
+  id: "item_box"
   type: "factory"
-  data: "prototype: \"/entities/projectile/laser_kinetic.go\"\n"
+  data: "prototype: \"/entities/track_props/item_box.go\"\n"
 }
 embedded_components {
-  id: "laser_railgun"
+  id: "destructible_wood"
   type: "factory"
-  data: "prototype: \"/entities/projectile/laser_railgun.go\"\n"
+  data: "prototype: \"/entities/track_props/destructible_wood.go\"\n"
 }
 embedded_components {
-  id: "vfx"
+  id: "destructible_stone"
   type: "factory"
-  data: "prototype: \"/entities/vfx/vfx.go\"\n"
+  data: "prototype: \"/entities/track_props/destructible_stone.go\"\n"
 }
 embedded_components {
-  id: "asteroid"
+  id: "bridge_wood"
   type: "factory"
-  data: "prototype: \"/entities/asteroid/asteroid.go\"\n"
+  data: "prototype: \"/entities/track_props/bridge_wood.go\"\n"
 }
 embedded_components {
-  id: "beacon"
+  id: "bridge_ice"
   type: "factory"
-  data: "prototype: \"/entities/beacon/beacon.go\"\n"
+  data: "prototype: \"/entities/track_props/bridge_ice.go\"\n"
 }
 embedded_components {
-  id: "dreadnought"
+  id: "arena_tile"
   type: "factory"
-  data: "prototype: \"/entities/dreadnought/dreadnought.go\"\n"
+  data: "prototype: \"/entities/track_props/arena_tile.go\"\n"
 }
 embedded_components {
-  id: "dust"
+  id: "finish_arch"
   type: "factory"
-  data: "prototype: \"/entities/dust/dust.go\"\n"
+  data: "prototype: \"/entities/track_props/finish_arch.go\"\n"
 }
 embedded_components {
-  id: "pickup"
+  id: "track_atoll"
   type: "factory"
-  data: "prototype: \"/entities/pickup/pickup.go\"\n"
+  data: "prototype: \"/entities/track_props/track_atoll.go\"\n"
 }
 embedded_components {
-  id: "ring"
+  id: "track_canyon"
   type: "factory"
-  data: "prototype: \"/entities/ring/ring.go\"\n"
+  data: "prototype: \"/entities/track_props/track_canyon.go\"\n"
 }
 embedded_components {
-  id: "debris"
+  id: "track_peaks"
   type: "factory"
-  data: "prototype: \"/entities/debris/debris.go\"\n"
+  data: "prototype: \"/entities/track_props/track_peaks.go\"\n"
+}
+embedded_components {
+  id: "track_caldera"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/track_caldera.go\"\n"
+}
+embedded_components {
+  id: "decor_palm"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/decor_palm.go\"\n"
+}
+embedded_components {
+  id: "decor_rock"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/decor_rock.go\"\n"
+}
+embedded_components {
+  id: "decor_pine"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/decor_pine.go\"\n"
+}
+embedded_components {
+  id: "decor_pillar"
+  type: "factory"
+  data: "prototype: \"/entities/track_props/decor_pillar.go\"\n"
 }

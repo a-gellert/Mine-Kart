@@ -8,10 +8,6 @@ instances {
   prototype: "/main/factories.go"
 }
 instances {
-  id: "star_dome"
-  prototype: "/entities/star_dome/star_dome.go"
-}
-instances {
   id: "audio"
   prototype: "/main/audio.go"
 }
@@ -20,7 +16,11 @@ instances {
   prototype: "/main/hud.go"
 }
 instances {
-  id: "hangar"
-  prototype: "/main/hangar.go"
+  id: "garage"
+  prototype: "/main/garage.go"
+}
+instances {
+  id: "results"
+  prototype: "/main/results.go"
 }
 scale_along_z: 0

@@ -1,0 +1,10 @@
+mesh: "/assets/models/shadow_blob.gltf"
+name: "shadow"
+materials {
+  name: "default"
+  material: "/assets/materials/voxel_emissive.material"
+  textures {
+    sampler: "tex0"
+    texture: "/assets/textures/palette_256.png"
+  }
+}

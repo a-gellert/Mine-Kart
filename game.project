@@ -1,6 +1,6 @@
 [bootstrap]
 main_collection = /main/main.collectionc
-render = /render/space.renderc
+render = /render/voxel.renderc
 
 [script]
 shared_state = 1
@@ -9,19 +9,29 @@ shared_state = 1
 width = 1920
 height = 1080
 high_dpi = 1
+samples = 0
+
+[physics]
+type = 3D
+gravity_y = -32.0
+max_collision_object_count = 256
+use_fixed_timestep = 0
 
 [render]
-clear_color_red = 0.025
-clear_color_green = 0.035
-clear_color_blue = 0.065
+clear_color_red = 0.22
+clear_color_green = 0.72
+clear_color_blue = 0.94
 clear_color_alpha = 1.0
 
 [graphics]
-default_texture_min_filter = linear
-default_texture_mag_filter = linear
+default_texture_min_filter = nearest
+default_texture_mag_filter = nearest
 
 [model]
-max_count = 1536
+max_count = 512
+
+[mesh]
+max_count = 64
 
 [input]
 game_binding = /input/game.input_bindingc
@@ -46,11 +56,10 @@ input_touch = touch
 no_auto_input = 1
 
 [project]
-title = Void Clash 3D
+title = Block Kart 3D
 version = 1.0.0
 bundle_resources = /res
 dependencies#0 = https://github.com/Insality/defold-event/archive/refs/tags/21.zip
 dependencies#1 = https://github.com/Insality/druid/archive/refs/tags/1.3.0.zip
 dependencies#2 = https://github.com/playgama/bridge-defold/archive/refs/tags/v2.4.0.zip
 dependencies#3 = https://github.com/defold/extension-poki-sdk/archive/3e0c3296e6c4a27b99387d9c54d06626daa94b89.zip
-

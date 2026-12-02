@@ -1,0 +1,10 @@
+mesh: "/assets/models/wheel.gltf"
+name: "wheel"
+materials {
+  name: "default"
+  material: "/assets/materials/voxel_palette.material"
+  textures {
+    sampler: "tex0"
+    texture: "/assets/textures/palette_256.png"
+  }
+}

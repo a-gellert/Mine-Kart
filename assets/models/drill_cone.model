@@ -1,0 +1,10 @@
+mesh: "/assets/models/drill_cone.gltf"
+name: "drill"
+materials {
+  name: "default"
+  material: "/assets/materials/voxel_palette.material"
+  textures {
+    sampler: "tex0"
+    texture: "/assets/textures/palette_256.png"
+  }
+}

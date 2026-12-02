@@ -1,4 +1,4 @@
 components {
-  id: "hud_combat"
-  component: "/gui/hud_combat.gui"
+  id: "hud_race"
+  component: "/gui/race_hud.gui"
 }

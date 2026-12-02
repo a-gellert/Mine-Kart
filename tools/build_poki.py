@@ -12,8 +12,8 @@ import zipfile
 import subprocess
 import re
 
-JAVA_EXE = "D:/Programs/Defold/packages/jdk-25.0.4.1+1/bin/java.exe"
-BOB_JAR = "D:/Programs/Defold/packages/defold-ee283d4dad9fa451dd6399d83602e1dc25133681.jar"
+JAVA_EXE = "C:/Program Files (x86)/Defold/packages/jdk-25.0.4.1+1/bin/java.exe"
+BOB_JAR = "C:/Program Files (x86)/Defold/packages/defold-d295ed4edff2e49072719835713e625f409849f1.jar"
 PROJECT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 GAME_PROJECT = os.path.join(PROJECT_DIR, "game.project")
 POKI_TEMPLATE = "/res/web/poki_template.html"

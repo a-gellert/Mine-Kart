@@ -1,6 +1,6 @@
 font: "/assets/fonts/Nunito-Black.ttf"
 material: "/builtins/fonts/font-df.material"
-size: 40
+size: 42
 outline_alpha: 1.0
 outline_width: 3.0
 shadow_blur: 0
