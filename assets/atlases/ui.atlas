@@ -1,0 +1,81 @@
+images {
+  image: "/assets/ui/white.png"
+}
+images {
+  image: "/assets/ui/panel_rounded.png"
+}
+images {
+  image: "/assets/ui/reticle.png"
+}
+images {
+  image: "/assets/ui/lock_ring.png"
+}
+images {
+  image: "/assets/ui/lead_pip.png"
+}
+images {
+  image: "/assets/ui/stick_base.png"
+}
+images {
+  image: "/assets/ui/stick_knob.png"
+}
+images {
+  image: "/assets/ui/btn_circle.png"
+}
+images {
+  image: "/assets/ui/arrow_up.png"
+}
+images {
+  image: "/assets/ui/hit_marker.png"
+}
+images {
+  image: "/assets/ui/star.png"
+}
+images {
+  image: "/assets/ui/radar.png"
+}
+images {
+  image: "/assets/ui/vignette.png"
+}
+images {
+  image: "/assets/ui/padlock.png"
+}
+images {
+  image: "/assets/ui/dot.png"
+}
+images {
+  image: "/assets/ui/icon_bolt.png"
+}
+images {
+  image: "/assets/ui/icon_rocket.png"
+}
+images {
+  image: "/assets/ui/icon_dome.png"
+}
+images {
+  image: "/assets/ui/icon_gear.png"
+}
+images {
+  image: "/assets/ui/icon_dash.png"
+}
+images {
+  image: "/assets/ui/icon_fire.png"
+}
+images {
+  image: "/assets/ui/icon_fullscreen.png"
+}
+images {
+  image: "/assets/ui/icon_sound.png"
+}
+images {
+  image: "/assets/ui/icon_muted.png"
+}
+images {
+  image: "/assets/ui/icon_rotate.png"
+}
+images {
+  image: "/assets/ui/speed_lines.png"
+}
+margin: 2
+extrude_borders: 2
+inner_padding: 0

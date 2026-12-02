@@ -1,0 +1,56 @@
+[bootstrap]
+main_collection = /main/main.collectionc
+render = /render/space.renderc
+
+[script]
+shared_state = 1
+
+[display]
+width = 1920
+height = 1080
+high_dpi = 1
+
+[render]
+clear_color_red = 0.025
+clear_color_green = 0.035
+clear_color_blue = 0.065
+clear_color_alpha = 1.0
+
+[graphics]
+default_texture_min_filter = linear
+default_texture_mag_filter = linear
+
+[model]
+max_count = 1536
+
+[input]
+game_binding = /input/game.input_bindingc
+
+[android]
+input_method = HiddenInputField
+
+[html5]
+scale_mode = fit
+wasm_streaming = 1
+show_fullscreen_button = 0
+show_made_with_defold = 0
+heap_size = 96
+htmlfile = /res/web/engine_template.html
+
+[native_extension]
+app_manifest = /main/game.appmanifest
+
+[druid]
+input_key_back = key_back
+input_touch = touch
+no_auto_input = 1
+
+[project]
+title = Void Clash 3D
+version = 1.0.0
+bundle_resources = /res
+dependencies#0 = https://github.com/Insality/defold-event/archive/refs/tags/21.zip
+dependencies#1 = https://github.com/Insality/druid/archive/refs/tags/1.3.0.zip
+dependencies#2 = https://github.com/playgama/bridge-defold/archive/refs/tags/v2.4.0.zip
+dependencies#3 = https://github.com/defold/extension-poki-sdk/archive/3e0c3296e6c4a27b99387d9c54d06626daa94b89.zip
+
