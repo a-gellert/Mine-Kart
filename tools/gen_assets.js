@@ -223,6 +223,44 @@ function generatePalette() {
   ];
   row3.forEach(([c, e], i) => fillCell(i, 3, c, e));
 
+  // Row 4: Reference Tropical Atoll, Dunes, Palms, Totem, Cliffs, Waves
+  const row4 = [
+    ["#F5D88E", "#E6C26E"], // 0: Light Sunlit Sand
+    ["#E6BE67", "#CFA148"], // 1: Mid Warm Sand
+    ["#CC9A42", "#B07F2C"], // 2: Deep Sand / Track Groove
+    ["#5CE048", "#3FB830"], // 3: Palm Leaf Sunlit
+    ["#39AD32", "#268222"], // 4: Palm Leaf Mid
+    ["#257824", "#185418"], // 5: Palm Leaf Shadow
+    ["#9E6034", "#784420"], // 6: Palm Trunk Light / Cedar Fence
+    ["#70401E", "#522D12"], // 7: Palm Trunk Dark / Fence Dark
+    ["#8C5024", "#663716"], // 8: Tiki Carved Wood
+    ["#542C14", "#381B0B"], // 9: Tiki Dark Wood / Mouth
+    ["#FAF3DF", "#DFD3B8"], // 10: Tiki Teeth / Foam Cream
+    ["#D9382E", "#A6211B"], // 11: Tiki Red Accent
+    ["#9C8675", "#7A6759"], // 12: Cliff Sandstone-Grey
+    ["#756256", "#57483E"], // 13: Cliff Shadow Rock
+    ["#C7A57E", "#A38360"], // 14: Viaduct Warm Stone
+    ["#F0FAFF", "#C4EDFA"], // 15: Ocean Wave Crest White
+  ];
+  row4.forEach(([c, e], i) => fillCell(i, 4, c, e));
+
+  // Row 5: Extra Biome & Prop Detail Colors
+  const row5 = [
+    ["#27B5D9", "#1B8EB0"], // 0: Lagoon Turquoise
+    ["#1576A3", "#0E567A"], // 1: Deep Ocean Blue
+    ["#B8F5FF", "#7CE3FA"], // 2: Item Box Ice Frame
+    ["#4A3526", "#302116"], // 3: Dark Bark / Post Shadow
+    ["#D9824C", "#B06032"], // 4: Canyon Terracotta Light
+    ["#A34E2E", "#7A361E"], // 5: Canyon Terracotta Dark
+    ["#DCEFF7", "#B8D6E6"], // 6: Glacial Highlight
+    ["#4EA8DE", "#3280B3"], // 7: Glacial Deep Ice
+    ["#3E4252", "#282B38"], // 8: Caldera Charcoal Basalt
+    ["#69352E", "#4A221D"], // 9: Caldera Scorched Rock
+    ["#63C74D", "#459934"], // 10: Tropical Bush Green
+    ["#FFD25A", "#E0A82E"], // 11: Gold Trim / Coconut
+  ];
+  row5.forEach(([c, e], i) => fillCell(i, 5, c, e));
+
   // Rows 14 & 15: Emissives (GL v < 0.13)
   const row14 = [
     "#00F0FF", // 0: Boost Cyan
@@ -239,6 +277,8 @@ function generatePalette() {
     "#FFFFFF", // 11: White Flash
     "#4AE880", // 12: Repair Green
     "#B352FF", // 13: Ender Violet
+    "#FFE44D", // 14: Sun / Tiki Eye Gold Glow
+    "#9CF4FF", // 15: Item Box Cyan-Ice Glow
   ];
   row14.forEach((c, i) => {
     fillCell(i, 14, c, c);
@@ -767,13 +807,13 @@ const TRACK_SPECS = [
     id: "atoll",
     width: 13.0,
     minY: -9.0,
-    clearColor: [0.22, 0.74, 0.96],
-    fogParams: [80, 260, 0.90],
-    roadUV: [0, 2],
-    shoulderUV: [4, 2], // sand
+    clearColor: [0.96, 0.72, 0.45],
+    fogParams: [85, 250, 0.85],
+    roadUV: [0, 4],
+    shoulderUV: [1, 4], // warm beach sand
     shoulderGroup: "sand",
-    curbUV: [2, 2],
-    floorUV: [0, 3], // turquoise water plane at y = -4
+    curbUV: [6, 4],
+    floorUV: [0, 5], // turquoise lagoon water plane at y = -4.2
     floorY: -4.2,
     decorModel: "decor_palm",
     bridgeModel: "bridge_wood",
@@ -1049,7 +1089,7 @@ function buildAllTracks() {
     writeModel(`track_${spec.id}_boost`, boostMesh);
     writeModel(`track_${spec.id}_lava`, lavaMesh);
     writeModel(`track_${spec.id}_wall`, wallMesh);
-    writeModel(`track_${spec.id}_visual`, visualMesh);
+    if (!process.argv.includes("--keep-blender")) writeModel(`track_${spec.id}_visual`, visualMesh);
 
     // Export Lua checkpoints (16 evenly spaced gates starting at index 4 so index 1..16 loops cleanly)
     // Checkpoints double as respawn points: never place one over the jump gap (respawning in
@@ -1172,7 +1212,7 @@ function buildAllTracks() {
     if (BIOME) {
       for (let i = 3, n = 0; i < N; i += BIOME.every, n++) {
         if (nearSpecial(i)) continue;
-        const fr = frames[i], side = (n % 2 === 0) ? 1 : -1;
+        const fr = frames[i], side = (spec.id === "atoll") ? 1 : ((n % 2 === 0) ? 1 : -1);
         const d = BIOME.dists[n % BIOME.dists.length];
         const x = fr.p[0] + fr.right[0] * side * d, z = fr.p[2] + fr.right[2] * side * d;
         if (!clearOfTrack(x, z, halfW + shW + 2.5)) continue;
@@ -1534,10 +1574,11 @@ function generateSFX() {
   }), SR);
 }
 
+const skipVisual = process.argv.includes("--keep-blender");
 generateFont();
 generatePalette();
 generateBuffers();
-generatePropModels();
+if (!skipVisual) generatePropModels();
 buildAllTracks();
 generateUI();
 generateSFX();

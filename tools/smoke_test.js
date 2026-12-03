@@ -146,7 +146,7 @@ async function launchChrome(port) {
 // ---------------------------------------------------------------------------------------------
 const VW = 1920, VH = 1080; // GUI virtual resolution (game.project display)
 // Render clear colours of every biome + derby (tracks_generated.lua / tracks_db.lua)
-const SKY_COLORS = [[56, 189, 245], [235, 158, 102], [148, 209, 250], [77, 41, 46], [77, 184, 245]];
+const SKY_COLORS = [[245, 184, 115], [235, 158, 102], [148, 209, 250], [77, 41, 46], [77, 184, 245]];
 
 async function setViewport(cdp, w, h, mobile = false, dpr = 1) {
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dpr, mobile });

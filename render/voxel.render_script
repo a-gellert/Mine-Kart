@@ -28,7 +28,9 @@ function init(self)
     self.view = vmath.matrix4_look_at(vmath.vector3(0, 6, -12), vmath.vector3(0, 1, 0), vmath.vector3(0, 1, 0))
     local aspect = math.max(0.1, self.window_w / math.max(1, self.window_h))
     self.proj = vmath.matrix4_perspective(math.rad(65), aspect, 0.3, 600)
-    self.world_opts = { frustum = self.proj * self.view, frustum_planes = render.FRUSTUM_PLANES_ALL }
+    self.world_constants = render.constant_buffer()
+    self.world_constants.fog_color = self.clear_buffers[graphics.BUFFER_TYPE_COLOR0_BIT]
+    self.world_opts = { frustum = self.proj * self.view, frustum_planes = render.FRUSTUM_PLANES_ALL, constants = self.world_constants }
     self.gui_view = vmath.matrix4()
     self.gui_proj = vmath.matrix4_orthographic(0, math.max(1, self.window_w), 0, math.max(1, self.window_h), -1, 1)
     self.last_gui_w = self.window_w
@@ -85,6 +87,7 @@ end
 function on_message(self, message_id, message)
     if message_id == MSG_CLEAR_COLOR and message.color then
         self.clear_buffers[graphics.BUFFER_TYPE_COLOR0_BIT] = message.color
+        if self.world_constants then self.world_constants.fog_color = message.color end
     elseif message_id == MSG_WINDOW_RESIZED then
         self.window_w = message.width or render.get_window_width()
         self.window_h = message.height or render.get_window_height()

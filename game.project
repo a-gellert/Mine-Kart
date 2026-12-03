@@ -18,9 +18,9 @@ max_collision_object_count = 256
 use_fixed_timestep = 0
 
 [render]
-clear_color_red = 0.22
+clear_color_red = 0.96
 clear_color_green = 0.72
-clear_color_blue = 0.94
+clear_color_blue = 0.45
 clear_color_alpha = 1.0
 
 [graphics]

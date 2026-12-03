@@ -189,21 +189,6 @@ embedded_components {
   ""
 }
 embedded_components {
-  id: "m_wall"
-  type: "model"
-  data: "mesh: \"/assets/models/track_peaks_wall.gltf\"\n"
-  "name: \"wall\"\n"
-  "materials {\n"
-  "  name: \"default\"\n"
-  "  material: \"/assets/materials/voxel_palette.material\"\n"
-  "  textures {\n"
-  "    sampler: \"tex0\"\n"
-  "    texture: \"/assets/textures/palette_256.png\"\n"
-  "  }\n"
-  "}\n"
-  ""
-}
-embedded_components {
   id: "c_wall"
   type: "collisionobject"
   data: "type: COLLISION_OBJECT_TYPE_STATIC\n"
