@@ -1307,6 +1307,58 @@ function fillRounded(c, rad, hex, a = 255) {
   }
 }
 
+function distToSegment(px, py, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 > 0 ? ((px - x0) * dx + (py - y0) * dy) / len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x0 + dx * t), py - (y0 + dy * t));
+}
+
+// Rounded polyline (white icon strokes), anti-aliased by distance to the segments.
+function strokePolyline(c, pts, radius, hex, a = 255) {
+  const [r, g, b] = hexToRgba(hex, a);
+  for (let y = 0; y < c.h; y++) {
+    for (let x = 0; x < c.w; x++) {
+      let d = Infinity;
+      for (let i = 0; i < pts.length - 1; i++) {
+        d = Math.min(d, distToSegment(x + 0.5, y + 0.5, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]));
+      }
+      if (d <= radius + 0.5) {
+        const aa = Math.max(0, Math.min(1, radius + 0.5 - d));
+        setPx(c, x, y, r, g, b, Math.round(a * aa));
+      }
+    }
+  }
+}
+
+function quadCurve(x0, y0, cx, cy, x1, y1, n = 20) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    pts.push([u * u * x0 + 2 * u * t * cx + t * t * x1,
+              u * u * y0 + 2 * u * t * cy + t * t * y1]);
+  }
+  return pts;
+}
+
+function fillTriangle(c, p0, p1, p2, hex, a = 255) {
+  const [r, g, b] = hexToRgba(hex, a);
+  const minX = Math.max(0, Math.floor(Math.min(p0[0], p1[0], p2[0])));
+  const maxX = Math.min(c.w - 1, Math.ceil(Math.max(p0[0], p1[0], p2[0])));
+  const minY = Math.max(0, Math.floor(Math.min(p0[1], p1[1], p2[1])));
+  const maxY = Math.min(c.h - 1, Math.ceil(Math.max(p0[1], p1[1], p2[1])));
+  const sign = (ax, ay, bx, by, cx, cy) => (ax - cx) * (by - cy) - (bx - cx) * (ay - cy);
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const d1 = sign(x + 0.5, y + 0.5, p0[0], p0[1], p1[0], p1[1]);
+      const d2 = sign(x + 0.5, y + 0.5, p1[0], p1[1], p2[0], p2[1]);
+      const d3 = sign(x + 0.5, y + 0.5, p2[0], p2[1], p0[0], p0[1]);
+      if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) setPx(c, x, y, r, g, b, a);
+    }
+  }
+}
+
 function generateUI() {
   const names = [];
   const saveUI = (name, c) => {
@@ -1372,6 +1424,38 @@ function generateUI() {
       if (x >= 18 && x <= 48 && cy <= (48 - x) * 0.75) setPx(c, x, y, 255, 255, 255, 255);
     }
     saveUI("icon_right", c);
+  }
+  {
+    // Brake / reverse: bold down arrow into a ground line.
+    const c = makeCanvas(64, 64);
+    strokePolyline(c, [[32, 8], [32, 38]], 6, "#FFFFFF");
+    strokePolyline(c, [[12, 34], [32, 54], [52, 34]], 6, "#FFFFFF");
+    strokePolyline(c, [[10, 59], [54, 59]], 4, "#FFFFFF");
+    saveUI("icon_brake", c);
+  }
+  {
+    // Drift: a curved arrow leaving two skid trails.
+    const c = makeCanvas(64, 64);
+    const main = quadCurve(13, 52, 31, 50, 48, 18, 24);
+    strokePolyline(c, main, 5, "#FFFFFF");
+    strokePolyline(c, quadCurve(13, 61, 33, 58, 43, 30, 20), 4, "#FFFFFF", 150);
+    const p = main[main.length - 1], q = main[main.length - 3];
+    const ang = Math.atan2(p[1] - q[1], p[0] - q[0]);
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    const tip = [p[0] + dx * 12, p[1] + dy * 12];
+    const base = [p[0] - dx * 3, p[1] - dy * 3];
+    const nx = -dy * 10, ny = dx * 10;
+    fillTriangle(c, tip, [base[0] + nx, base[1] + ny], [base[0] - nx, base[1] - ny], "#FFFFFF");
+    saveUI("icon_drift", c);
+  }
+  {
+    // Generic gadget sparkle, shown on the fire pad when no weapon is held.
+    const c = makeCanvas(64, 64);
+    strokePolyline(c, [[32, 6], [32, 58]], 5, "#FFFFFF");
+    strokePolyline(c, [[6, 32], [58, 32]], 5, "#FFFFFF");
+    strokePolyline(c, [[15, 15], [49, 49]], 3, "#FFFFFF", 140);
+    strokePolyline(c, [[49, 15], [15, 49]], 3, "#FFFFFF", 140);
+    saveUI("icon_item", c);
   }
   {
     const c = makeCanvas(64, 64);
@@ -1575,11 +1659,17 @@ function generateSFX() {
 }
 
 const skipVisual = process.argv.includes("--keep-blender");
-generateFont();
-generatePalette();
-generateBuffers();
-if (!skipVisual) generatePropModels();
-buildAllTracks();
-generateUI();
-generateSFX();
-console.log("Block Kart assets generated successfully.");
+const uiOnly = process.argv.includes("--ui-only");
+if (uiOnly) {
+  generateUI();
+  console.log("Block Kart UI assets generated successfully.");
+} else {
+  generateFont();
+  generatePalette();
+  generateBuffers();
+  if (!skipVisual) generatePropModels();
+  buildAllTracks();
+  generateUI();
+  generateSFX();
+  console.log("Block Kart assets generated successfully.");
+}

@@ -34,7 +34,69 @@ local function check_orientation(self)
     end
 end
 
+-- Touch pads: dark glass disc + coloured rim + bright icon and a small label.
+-- The pressed state scales the whole pad up and lights the rim, which gives clear
+-- feedback on a phone screen (the old flat translucent circles washed out in daylight).
+local TOUCH_BASE = vmath.vector4(0.02, 0.05, 0.09, 0.66)
+local TOUCH_ICON = vmath.vector4(1, 1, 1, 0.92)
+local TOUCH_LABEL = vmath.vector4(0.88, 0.95, 1.0, 0.78)
+local TOUCH_PRESSED_A = 0.42
+
+local function make_touch_pad(parent, x, y, size, accent, icon, icon_size, label)
+    local pad = { size = size, accent = accent, pressed = false }
+    pad.root = ui.box(parent, x, y, size, size, TOUCH_BASE, "btn_circle")
+    pad.ring = ui.box(pad.root, 0, 0, size, size, accent, "btn_ring")
+    pad.icon = ui.box(pad.root, 0, label and size * 0.10 or 0, icon_size, icon_size, TOUCH_ICON, icon)
+    if label then
+        pad.label = ui.text(pad.root, 0, -size * 0.245, label, math.max(0.26, size / 620), TOUCH_LABEL)
+    end
+    return pad
+end
+
+local function set_touch_pad(pad, pressed)
+    if pad.pressed == pressed then return end
+    pad.pressed = pressed
+    local s = pressed and 1.06 or 1.0
+    gui.set_scale(pad.root, vmath.vector3(s, s, 1))
+    if pressed then
+        gui.set_color(pad.root, vmath.vector4(pad.accent.x, pad.accent.y, pad.accent.z, TOUCH_PRESSED_A))
+        gui.set_color(pad.ring, ui.C_WHITE)
+        gui.set_color(pad.icon, ui.C_WHITE)
+    else
+        gui.set_color(pad.root, TOUCH_BASE)
+        gui.set_color(pad.ring, pad.accent)
+        gui.set_color(pad.icon, TOUCH_ICON)
+    end
+end
+
+local function set_touch_icon_alpha(pad, a)
+    local want = pad.pressed and 1.0 or a
+    local c = gui.get_color(pad.icon)
+    if math.abs(c.w - want) > 0.01 then
+        gui.set_color(pad.icon, vmath.vector4(1, 1, 1, want))
+    end
+end
+
+local function pick_touch_pad(self, x, y)
+    if gui.pick_node(self.touch_left, x, y) then return "left" end
+    if gui.pick_node(self.touch_right, x, y) then return "right" end
+    if gui.pick_node(self.touch_brake, x, y) then return "brake" end
+    if gui.pick_node(self.touch_drift, x, y) then return "drift" end
+    if gui.pick_node(self.touch_fire, x, y) then return "fire" end
+    return nil
+end
+
+local function clear_touch_input(self)
+    self.touch_ids = {}
+    self.touch_fire_start_y = {}
+    input_adapter.set_touch_buttons(false, false, false, false)
+end
+
 local function set_paused_ui(self, paused)
+    if paused then
+        clear_touch_input(self)
+        input_adapter.clear_edges()
+    end
     race_manager.set_paused(paused)
     gui.set_enabled(self.pause_overlay, paused)
 end
@@ -64,25 +126,25 @@ function init(self)
     self.boss_lbl = ui.text(self.boss_bar_holder, 0, 28, "", 0.42, ui.C_CORAL, gui.PIVOT_CENTER)
     gui.set_enabled(self.boss_bar_holder, false)
 
-    -- Top-right: Pause, Mute, Fullscreen
-    self.btn_pause = ui.button(self.druid, self.root, 1850, 1015, 74, 74, "", ui.C_BG, "btn_circle", function()
+    -- Top-right: Pause, Mute, Fullscreen (96px touch-friendly targets for phones)
+    self.btn_pause = ui.button(self.druid, self.root, 1836, 1000, 96, 96, "", ui.C_BG, "btn_circle", function()
         set_paused_ui(self, not race_manager.get_state().paused)
     end)
-    ui.box(self.btn_pause.node, 0, 0, 36, 36, ui.C_WHITE, "icon_pause")
+    ui.box(self.btn_pause.node, 0, 0, 42, 42, ui.C_WHITE, "icon_pause")
 
-    self.btn_mute = ui.button(self.druid, self.root, 1760, 1015, 74, 74, "", ui.C_BG, "btn_circle", function()
+    self.btn_mute = ui.button(self.druid, self.root, 1732, 1000, 96, 96, "", ui.C_BG, "btn_circle", function()
         local p = progress.get()
         p.settings.muted = not audio.is_muted()
         audio.set_muted(p.settings.muted)
         progress.save()
         sync_mute_icon(self)
     end)
-    self.mute_icon = ui.box(self.btn_mute.node, 0, 0, 38, 38, ui.C_WHITE, "icon_sound")
+    self.mute_icon = ui.box(self.btn_mute.node, 0, 0, 44, 44, ui.C_WHITE, "icon_sound")
 
-    self.btn_fs = ui.button(self.druid, self.root, 1670, 1015, 74, 74, "", ui.C_BG, "btn_circle", function()
+    self.btn_fs = ui.button(self.druid, self.root, 1628, 1000, 96, 96, "", ui.C_BG, "btn_circle", function()
         platform.toggle_fullscreen()
     end)
-    ui.box(self.btn_fs.node, 0, 0, 36, 36, ui.C_WHITE, "icon_fullscreen")
+    ui.box(self.btn_fs.node, 0, 0, 42, 42, ui.C_WHITE, "icon_fullscreen")
 
     -- Bottom-center: Speedometer & Drift Bar + Desktop Weapon Slot
     local bot = ui.box(self.root, 960, 78, 360, 110, ui.C_BG, "panel_rounded")
@@ -104,20 +166,28 @@ function init(self)
     ui.box(lp, -45, 0, 34, 34, ui.C_WHITE, "mat_stone")
     self.txt_loot = ui.text(lp, 22, 0, "+0", 0.5, ui.C_GREEN)
 
-    -- Mobile Touch Controls (+20% hitboxes)
+    -- Mobile touch controls: thumb-sized pads with a stable position, dark glass base,
+    -- coloured rim and a readable icon/label. Gamepad users on Android keep them visible.
     self.touch_root = ui.box(self.root, 0, 0, 1, 1, vmath.vector4(0, 0, 0, 0))
-    self.touch_left  = ui.box(self.touch_root, 150, 155, 168, 168, vmath.vector4(1, 1, 1, 0.38), "btn_circle")
-    ui.box(self.touch_left, 0, 0, 78, 78, ui.C_WHITE, "icon_left")
-    self.touch_right = ui.box(self.touch_root, 355, 155, 168, 168, vmath.vector4(1, 1, 1, 0.38), "btn_circle")
-    ui.box(self.touch_right, 0, 0, 78, 78, ui.C_WHITE, "icon_right")
-
-    self.touch_drift = ui.box(self.touch_root, 1745, 165, 176, 176, vmath.vector4(0.15, 0.78, 0.85, 0.45), "btn_circle")
-    ui.text(self.touch_drift, 0, 0, i18n.t("drift"), 0.52, ui.C_WHITE)
-    self.touch_brake = ui.box(self.touch_root, 1535, 130, 128, 128, vmath.vector4(0.96, 0.36, 0.48, 0.42), "btn_circle")
-    ui.text(self.touch_brake, 0, 0, i18n.t("brake"), 0.36, ui.C_WHITE)
-    self.touch_fire = ui.box(self.touch_root, 1745, 380, 148, 148, vmath.vector4(0.98, 0.75, 0.20, 0.45), "btn_circle")
-    self.touch_fire_icon = ui.box(self.touch_fire, 0, 0, 82, 82, ui.C_WHITE, "wpn_torpedo")
-    gui.set_enabled(self.touch_fire_icon, false)
+    gui.set_enabled(self.touch_root, false)
+    self.touch_ui_visible = false
+    self.touch_pads = {
+        left  = make_touch_pad(self.touch_root, 150, 165, 188, ui.C_AQUA, "icon_left", 92),
+        right = make_touch_pad(self.touch_root, 355, 165, 188, ui.C_AQUA, "icon_right", 92),
+        drift = make_touch_pad(self.touch_root, 1740, 175, 208, ui.C_AQUA, "icon_drift", 86, i18n.t("drift")),
+        brake = make_touch_pad(self.touch_root, 1500, 165, 160, ui.C_CORAL, "icon_brake", 66, i18n.t("brake")),
+        fire  = make_touch_pad(self.touch_root, 1740, 405, 168, ui.C_GOLD, "icon_item", 78),
+    }
+    self.touch_left = self.touch_pads.left.root
+    self.touch_right = self.touch_pads.right.root
+    self.touch_brake = self.touch_pads.brake.root
+    self.touch_drift = self.touch_pads.drift.root
+    self.touch_fire = self.touch_pads.fire.root
+    self.touch_fire_icon = self.touch_pads.fire.icon
+    self.touch_fire_wid = nil
+    self.fire_armed = false
+    self.touch_ids = {}
+    self.touch_fire_start_y = {}
 
     -- Pause Overlay
     self.pause_overlay = ui.box(self.root, 960, 540, 1920, 1080, vmath.vector4(0.05, 0.08, 0.14, 0.80))
@@ -138,7 +208,6 @@ function init(self)
     gui.set_enabled(self.pause_overlay, false)
 
     self.ori = ui.orientation_overlay(self.root)
-    self.fire_touch_start_y = {}
     sync_mute_icon(self)
 
     -- Adaptive layout: corner groups hug their screen edges (+ safe area), backdrops stretch
@@ -235,10 +304,11 @@ function update(self, dt)
     local sl_a = (p.boost_timer > 0 or p.drill_timer > 0) and 0.45 or 0.0
     ui.set_alpha_color(self.speed_lines, ui.C_WHITE, sl_a)
 
-    -- Gadget Slot
+    -- Gadget Slot (HUD slot and touch fire pad share the current weapon icon)
     local show_wpn = p.weapon or p.roulette_timer > 0
+    local w_id = nil
     if show_wpn then
-        local w_id = p.weapon
+        w_id = p.weapon
         if not w_id then
             local keys = { "wall", "lava", "piston", "torpedo", "ender", "drill", "meteor" }
             w_id = keys[(math.floor(socket.gettime() * 14) % #keys) + 1]
@@ -247,16 +317,38 @@ function update(self, dt)
         gui.set_enabled(self.wpn_icon, true)
         gui.play_flipbook(self.wpn_icon, icon_name)
         gui.set_text(self.wpn_lbl, p.weapon and i18n.t("wpn_" .. w_id) or "...")
-        gui.set_enabled(self.touch_fire_icon, true)
-        gui.play_flipbook(self.touch_fire_icon, icon_name)
     else
         gui.set_enabled(self.wpn_icon, false)
         gui.set_text(self.wpn_lbl, "")
-        gui.set_enabled(self.touch_fire_icon, false)
     end
+    self.fire_armed = p.weapon ~= nil
+    if w_id ~= self.touch_fire_wid then
+        self.touch_fire_wid = w_id
+        gui.play_flipbook(self.touch_fire_icon, w_id and weapons_db.WEAPONS[w_id].icon or "icon_item")
+    end
+    local fire_icon_a = self.fire_armed and 0.92 or (p.roulette_timer > 0 and 0.72 or 0.42)
 
-    -- Touch HUD visibility
-    gui.set_enabled(self.touch_root, input_adapter.get_device() == "touch")
+    -- Touch HUD visibility. Sticky: once a real touchscreen is seen (or on native mobile)
+    -- the pads stay on screen; emulated mouse actions / stray keys no longer hide them.
+    local show_touch = input_adapter.is_touch_ui()
+    if show_touch ~= self.touch_ui_visible then
+        self.touch_ui_visible = show_touch
+        gui.set_enabled(self.touch_root, show_touch)
+        harness.beacon("touch_ui", { visible = show_touch, device = input_adapter.get_device() })
+    end
+    if show_touch then
+        local ts = input_adapter.get_touch_state()
+        set_touch_pad(self.touch_pads.left, ts.left)
+        set_touch_pad(self.touch_pads.right, ts.right)
+        set_touch_pad(self.touch_pads.brake, ts.brake)
+        set_touch_pad(self.touch_pads.drift, ts.drift)
+        local fire_held = false
+        for _, btn in pairs(self.touch_ids) do
+            if btn == "fire" then fire_held = true; break end
+        end
+        set_touch_pad(self.touch_pads.fire, fire_held)
+        set_touch_icon_alpha(self.touch_pads.fire, fire_icon_a)
+    end
 
     -- Incoming threat banner
     local kind, dist, bearing = weapon_system.get_incoming(p)
@@ -286,31 +378,54 @@ function on_input(self, action_id, action)
     if self.druid:on_input(action_id, action) then return true end
 
     if action_id == hash("touch_multi") and action.touch then
-        local left, right, brake, drift = false, false, false, false
-        for _, tp in ipairs(action.touch) do
-            if not tp.released then
-                if gui.pick_node(self.touch_left, tp.x, tp.y) then left = true
-                elseif gui.pick_node(self.touch_right, tp.x, tp.y) then right = true
-                elseif gui.pick_node(self.touch_brake, tp.x, tp.y) then brake = true
-                elseif gui.pick_node(self.touch_drift, tp.x, tp.y) then drift = true
-                elseif gui.pick_node(self.touch_fire, tp.x, tp.y) then
-                    if tp.pressed then
-                        self.fire_touch_start_y[tp.id] = tp.y
-                    end
+        -- A real touch event: reveal the pads immediately (enabled nodes are pickable)
+        -- even if the platform/device detection missed this device on the first frame.
+        input_adapter.mark_touch()
+        if not self.touch_ui_visible then
+            self.touch_ui_visible = true
+            gui.set_enabled(self.touch_root, true)
+            harness.beacon("touch_ui", { visible = true, device = input_adapter.get_device() })
+        end
+        if race_manager.get_state().paused then return true end
+
+        -- Track every finger by id, so steering + drift + fire work simultaneously and
+        -- a button stays held while another finger taps. This works whether Defold
+        -- reports only the changed touch points or the whole active set.
+        local ids, starts = self.touch_ids, self.touch_fire_start_y
+        for i, tp in ipairs(action.touch) do
+            local id = tp.id or i
+            if tp.released then
+                if starts[id] then
+                    -- Swipe up on the fire pad to launch the gadget backwards.
+                    input_adapter.trigger_fire((tp.y - starts[id]) < -35)
                 end
+                ids[id] = nil
+                starts[id] = nil
             else
-                if self.fire_touch_start_y[tp.id] then
-                    local dy = tp.y - self.fire_touch_start_y[tp.id]
-                    input_adapter.trigger_fire(dy < -35)
-                    self.fire_touch_start_y[tp.id] = nil
+                local btn = pick_touch_pad(self, tp.x, tp.y)
+                ids[id] = btn
+                if btn == "fire" then
+                    if tp.pressed or not starts[id] then starts[id] = tp.y end
+                else
+                    starts[id] = nil
                 end
             end
         end
+
+        local left, right, brake, drift = false, false, false, false
+        for _, btn in pairs(ids) do
+            if btn == "left" then left = true
+            elseif btn == "right" then right = true
+            elseif btn == "brake" then brake = true
+            elseif btn == "drift" then drift = true end
+        end
         input_adapter.set_touch_buttons(left, right, brake, drift)
         return true
-    elseif action_id == hash("touch") and action.pressed and input_adapter.get_device() == "desktop" then
-        -- Mouse LMB fires gadget on desktop!
-        if not race_manager.get_state().paused then
+    elseif action_id == hash("touch") and action.pressed then
+        -- Desktop mouse fires the gadget. A finger tap raises the same emulated mouse
+        -- action on Android; only react to real mice so taps cannot double-fire.
+        if action.source ~= hash("touch") and input_adapter.get_device() == "desktop"
+            and not race_manager.get_state().paused then
             input_adapter.trigger_fire(false)
         end
     end
@@ -323,11 +438,15 @@ function on_message(self, message_id, message)
         gui.set_enabled(self.root, self.visible)
         if self.visible then
             msg.post(".", "acquire_input_focus")
+            clear_touch_input(self)
+            gui.set_text(self.touch_pads.drift.label, i18n.t("drift"))
+            gui.set_text(self.touch_pads.brake.label, i18n.t("brake"))
             sync_mute_icon(self)
             check_orientation(self)
             apply_layout(self)
         else
             msg.post(".", "release_input_focus")
+            clear_touch_input(self)
         end
     elseif message_id == hash("toggle_pause") then
         set_paused_ui(self, not race_manager.get_state().paused)

@@ -12,7 +12,7 @@ Arcade 3D voxel kart racer with vehicular combat, destructible tracks, and live 
   - *Voxel Derby* (6 karts, 25 independent collapsible floor tiles).
   - *Boss Duel* (1v1 vs *Obsidian Bulldozer* every 4th race).
 - **7 Position-Weighted Gadgets:** Instant Wall, Lava Bucket, Piston Pulse, Creeper Torpedo, Ender Throw, Pickaxe-Drill, and Obsidian Meteor.
-- **Desktop & Mobile Web:** Keyboard (`WASD`/Arrows, `Shift`/`Space`, `E`/`F`/LMB) and Touch HUD with auto-throttle and swipe-down reverse fire; EN / RU / PT / TR localization.
+- **Desktop & Mobile (Web/Android):** Keyboard (`WASD`/Arrows, `Shift`/`Space`, `E`/`F`/LMB), gamepad, and a multi-touch HUD with auto-throttle and swipe-down reverse fire; EN / RU / PT / TR localization.
 
 ## Asset & Build Pipeline
 ```bash
@@ -25,6 +25,10 @@ node tools/build_release.js --target poki     # release -> poki.zip (< 8 MB chec
 node tools/build_release.js --target bridge   # release -> web_bridge_release.zip
 ```
 `build_release.js` switches `game.project` to the portal template/SDK for the build and always restores it (`tools/build_poki.py` / `build_bridge.py` do the same when Python is available).
+
+Native Android/iOS builds link Unity Ads through DefVideoAds 4.21.1. See [`docs/UNITY_ADS.md`](docs/UNITY_ADS.md) for Game ID and placement setup, test mode, and the runtime API.
+
+GameAnalytics 5.0.0 is used for progression, resource and ad analytics. See [`docs/ANALYTICS.md`](docs/ANALYTICS.md) for the configured platform keys, the events sent automatically, and the safety wrapper API.
 
 ## Headless smoke tests (Chrome + CDP)
 The game publishes QA beacons to `window.__bk` (`modules/harness.lua`), so tests wait for game events instead of sleeping; they also work on release bundles.
