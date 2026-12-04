@@ -24,18 +24,18 @@ void main()
     vec3 l = normalize(var_light.xyz);
     vec3 view_dir = normalize(-var_position.xyz);
 
-    // Warm directional sunlight
+    // Warm sunset directional sunlight
     float ndl = max(dot(n, l), 0.0);
-    vec3 key_sun = vec3(1.12, 1.04, 0.90) * ndl * 0.78;
+    vec3 key_sun = vec3(1.18, 1.00, 0.78) * ndl * 0.82;
 
     // Cool sky/shadow bounce from the opposite side
     vec3 fill_dir = normalize(vec3(-l.x, 0.35, -l.z));
     float ndf = max(dot(n, fill_dir), 0.0);
-    vec3 fill_light = vec3(0.18, 0.28, 0.42) * ndf * 0.45;
+    vec3 fill_light = vec3(0.24, 0.30, 0.46) * ndf * 0.55;
 
-    // Hemisphere ambient (sunny sky zenith, warm ground bounce)
+    // Hemisphere ambient (warm horizon sky, sandy ground bounce)
     float hemi = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
-    vec3 ambient = mix(vec3(0.28, 0.30, 0.38), vec3(0.46, 0.52, 0.62), hemi);
+    vec3 ambient = mix(vec3(0.40, 0.34, 0.42), vec3(0.58, 0.56, 0.62), hemi);
 
     // Crisp subtle specular sheen
     vec3 h = normalize(l + view_dir);

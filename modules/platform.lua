@@ -1,7 +1,8 @@
--- Unified platform adapter for Web & Standalone: Playgama Bridge, Poki SDK and local mock.
+-- Unified platform adapter for Web & Standalone: Playgama Bridge, Poki SDK, Unity Ads and local mock.
 -- Provides a clean, resilient API for ads, platform detection, device info, cloud saves, and audio sync.
 local audio = require("modules.audio")
 local poki = require("modules.poki")
+local unity_ads = require("modules.unity_ads")
 
 local M = {}
 
@@ -14,6 +15,20 @@ local COMMERCIAL_COOLDOWN = 130 -- seconds between interstitial ads
 local platform_id = "local"
 local device_type = "desktop"
 local platform_language = "en"
+
+-- Native mobile is known from the OS even before platform.init() runs (scripts and GUI
+-- components are loaded in an unspecified order; the touch HUD must not flash as desktop).
+local sys_mobile = false
+do
+    local ok, info = pcall(sys.get_sys_info)
+    if ok and info then
+        local name = string.lower(info.system_name or "")
+        sys_mobile = name:find("android", 1, true) ~= nil
+            or name:find("iphone", 1, true) ~= nil
+            or name:find("ipad", 1, true) ~= nil
+            or name == "ios"
+    end
+end
 
 -- Safely get global bridge reference (from bridge-defold extension)
 local function get_bridge()
@@ -82,6 +97,11 @@ function M.init(on_ready)
         poki.init()
     end
 
+    -- Native Android/iOS: Unity Ads (no-op on web and desktop).
+    if unity_ads.is_available() then
+        unity_ads.init()
+    end
+
     -- Fallback device detection if bridge reported mock/nil
     if device_type == "desktop" then
         local sys_info = sys.get_sys_info()
@@ -102,6 +122,10 @@ function M.is_poki()
     return platform_id == "poki"
 end
 
+function M.is_unity_ads()
+    return unity_ads.is_available()
+end
+
 function M.is_yandex()
     return platform_id == "yandex"
 end
@@ -119,7 +143,7 @@ function M.get_device_type()
 end
 
 function M.is_mobile()
-    return device_type == "mobile" or device_type == "tablet"
+    return device_type == "mobile" or device_type == "tablet" or sys_mobile
 end
 
 function M.get_language()
@@ -178,6 +202,31 @@ function M.try_commercial_break(on_done)
         return poki.try_commercial_break(on_done)
     end
 
+    -- Native Android/iOS: Unity Ads interstitial
+    if unity_ads.is_available() then
+        -- Never hold up the race transition while an ad is still loading.
+        if not unity_ads.is_ready("interstitial") then
+            unity_ads.load_interstitial()
+            audio.set_ad_paused(false)
+            if on_done then on_done() end
+            return false
+        end
+
+        local finished = false
+        local function finish_ad(shown)
+            if finished then return end
+            finished = true
+            audio.set_ad_paused(false)
+            if shown then
+                last_commercial_time = socket.gettime()
+            end
+            if on_done then on_done() end
+        end
+
+        unity_ads.show_interstitial(finish_ad)
+        return true
+    end
+
     local b = get_bridge()
     -- Try Playgama Bridge interstitial first if supported
     if b and b.advertisement and b.advertisement.is_interstitial_supported and b.advertisement.is_interstitial_supported() then
@@ -223,6 +272,16 @@ function M.rewarded_break(on_result)
     -- Try Poki SDK rewarded break first if running under Poki
     if _G.poki_sdk then
         poki.rewarded_break(on_result)
+        return
+    end
+
+    -- Native Android/iOS: Unity Ads rewarded video
+    if unity_ads.is_available() then
+        unity_ads.show_rewarded(function(granted)
+            audio.set_ad_paused(false)
+            last_commercial_time = socket.gettime()
+            if on_result then on_result(granted) end
+        end)
         return
     end
 

@@ -146,7 +146,7 @@ async function launchChrome(port) {
 // ---------------------------------------------------------------------------------------------
 const VW = 1920, VH = 1080; // GUI virtual resolution (game.project display)
 // Render clear colours of every biome + derby (tracks_generated.lua / tracks_db.lua)
-const SKY_COLORS = [[56, 189, 245], [235, 158, 102], [148, 209, 250], [77, 41, 46], [77, 184, 245]];
+const SKY_COLORS = [[245, 184, 115], [235, 158, 102], [148, 209, 250], [77, 41, 46], [77, 184, 245]];
 
 async function setViewport(cdp, w, h, mobile = false, dpr = 1) {
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dpr, mobile });
@@ -169,6 +169,11 @@ async function tap(cdp, keyName, code, vk, holdMs = 90) {
   await key(cdp, "keyDown", keyName, code, vk);
   await sleep(holdMs);
   await key(cdp, "keyUp", keyName, code, vk);
+}
+async function touchTap(cdp, x, y, id = 1, holdMs = 90) {
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id }] });
+  await sleep(holdMs);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 async function clickVirtual(cdp, vx, vy) {
   const { x, y } = v2s(cdp, vx, vy);
@@ -404,6 +409,35 @@ async function suiteQuick(baseUrl, port) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     const st = await gameState(cdp);
     run.check(st && st.screen === "race", "game should be racing after touch input");
+
+    // Android regression: tapping the fire pad (or any empty area) used to emit the emulated
+    // mouse "touch" action and flip the input device to desktop, hiding all touch pads.
+    const fire = lay
+      ? { x: Math.round(lay.drift_x * 844), y: Math.round(390 - lay.drift_y * 390 - 230 * s) }
+      : v2s(cdp, 1740, 405);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: fire.x, y: fire.y, id: 2 }] });
+    await sleep(150);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await sleep(250);
+    await run.shot(cdp, "smoke_06b_mobile_touch_fire.png", { ground: SKY_COLORS });
+    const touchEvs = (await cdp.eval("window.__bk ? window.__bk.events.filter(e=>e.kind==='touch_ui') : []")) || [];
+    const lastTouch = touchEvs[touchEvs.length - 1];
+    run.check(!!lastTouch && lastTouch.visible === true, "touch controls should stay visible after tapping fire");
+
+    // Pause and resume through touch: utility taps must not reset the control scheme.
+    const pausePt = lay
+      ? { x: Math.round(lay.pause_x * 844), y: Math.round((1 - lay.pause_y) * 390) }
+      : v2s(cdp, 1836, 1000);
+    let sincePause = await beaconCount(cdp);
+    await touchTap(cdp, pausePt.x, pausePt.y);
+    await run.step("mobile pause", () => waitBeacon(cdp, "pause", sincePause, 3000, (e) => e.paused === true));
+    const resume = v2s(cdp, 960, 605);
+    sincePause = await beaconCount(cdp);
+    await touchTap(cdp, resume.x, resume.y);
+    await run.step("mobile resume", () => waitBeacon(cdp, "pause", sincePause, 3000, (e) => e.paused === false));
+    const touchEvs2 = (await cdp.eval("window.__bk ? window.__bk.events.filter(e=>e.kind==='touch_ui') : []")) || [];
+    const lastTouch2 = touchEvs2[touchEvs2.length - 1];
+    run.check(!!lastTouch2 && lastTouch2.visible === true, "touch controls should stay visible after pause/resume");
   } catch (e) {
     run.failures.push("fatal: " + e.message);
   } finally {

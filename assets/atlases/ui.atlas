@@ -59,6 +59,15 @@ images {
   image: "/assets/ui/icon_right.png"
 }
 images {
+  image: "/assets/ui/icon_brake.png"
+}
+images {
+  image: "/assets/ui/icon_drift.png"
+}
+images {
+  image: "/assets/ui/icon_item.png"
+}
+images {
   image: "/assets/ui/icon_pause.png"
 }
 images {

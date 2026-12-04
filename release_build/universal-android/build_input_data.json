@@ -1,0 +1,38 @@
+{
+  "project_git" : {
+    "sha1" : "ef6bff28eeedb9559a68ac3da98f7f548deb5922",
+    "origin" : "https://github.com/a-gellert/Mine-Kart.git",
+    "branch" : "main"
+  },
+  "bob_arguments" : {
+    "sha1" : "ee283d4dad9fa451dd6399d83602e1dc25133681",
+    "version" : "1.14.1",
+    "timestamp" : "2026-11-10 10:43:16"
+  },
+  "defold_sdk" : "ee283d4dad9fa451dd6399d83602e1dc25133681",
+  "dependencies" : [ {
+    "url" : "https://github.com/Insality/defold-event/archive/refs/tags/21.zip",
+    "commit-sha1" : "384813497c25ff41d34ab1efdb1163217dc9dd26",
+    "payload-sha1" : "f54165de92d64fbaa25fa1a199ecf3b33dff3176"
+  }, {
+    "url" : "https://github.com/Insality/druid/archive/refs/tags/1.3.0.zip",
+    "commit-sha1" : "9a5171377fc2f7fba68fea4f2c117ee6a25d28a4",
+    "payload-sha1" : "de76b553d914936d39d462c89573f5982976588a"
+  }, {
+    "url" : "https://github.com/playgama/bridge-defold/archive/refs/tags/v2.4.0.zip",
+    "commit-sha1" : "dba81132529e33b6c0a4076f32e68f3da8362b86",
+    "payload-sha1" : "356ac9b7a154a6a14f4e842327d362278280d08d"
+  }, {
+    "url" : "https://github.com/defold/extension-poki-sdk/archive/3e0c3296e6c4a27b99387d9c54d06626daa94b89.zip",
+    "commit-sha1" : "3e0c3296e6c4a27b99387d9c54d06626daa94b89",
+    "payload-sha1" : "6e58b9c63565c79da860bbbbd7ea99fc06986b8e"
+  }, {
+    "url" : "https://github.com/AGulev/defold-extension-unity-ads/archive/refs/tags/4.21.1.zip",
+    "commit-sha1" : "15a2f2c69e3633c4c9f73058b4bca8454574709e",
+    "payload-sha1" : "c630f5819e692b905ef45d85e02396c429980604"
+  }, {
+    "url" : "https://github.com/GameAnalytics/GA-SDK-DEFOLD/archive/refs/tags/5.0.0.zip",
+    "commit-sha1" : "579aa934387c389352774b992e034e53e0a911de",
+    "payload-sha1" : "6a8516a9c02246bfbe9866015f4e703472747843"
+  } ]
+}

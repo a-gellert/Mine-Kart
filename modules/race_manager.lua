@@ -15,6 +15,7 @@ local progress = require("modules.progress")
 local audio = require("modules.audio")
 local poki = require("modules.poki")
 local harness = require("modules.harness")
+local analytics = require("modules.analytics")
 local weapons_db = require("data.weapons_db")
 
 local M = {}
@@ -531,6 +532,7 @@ function M.start(event_override)
     local p = progress.get()
     local race_num = p.race_count + 1
     active_event = event_override or tracks_db.get_event_for_race(race_num)
+    analytics.progression_start(active_event.mode, active_event.track or "derby", race_num)
     karts = {}
     player_kart = nil
     boss_kart = nil
@@ -828,6 +830,9 @@ local function finish_race()
     end
     progress.unlock_race_milestones(p.race_count)
     progress.save()
+
+    analytics.progression_complete(active_event.mode, active_event.track or "derby", p.race_count, rank, coins)
+    analytics.resource_source("coins", coins, "race_reward", active_event.mode)
 
     if rank <= 3 then audio.play("victory", 0.85) else audio.play("defeat", 0.7) end
     harness.beacon("finish", {

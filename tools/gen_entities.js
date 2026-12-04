@@ -30,7 +30,8 @@ for (const dec of ["decor_palm", "decor_rock", "decor_pine", "decor_pillar"]) {
 for (const trk of ["atoll", "canyon", "peaks", "caldera"]) {
   const parts = [];
   for (const grp of ["road", "sand", "ice", "boost", "lava", "wall", "visual"]) {
-    parts.push(`embedded_components {
+    if (grp !== "wall") {
+      parts.push(`embedded_components {
   id: "m_${grp}"
   type: "model"
   data: "mesh: \\"/assets/models/track_${trk}_${grp}.gltf\\"\\n"
@@ -45,6 +46,7 @@ for (const trk of ["atoll", "canyon", "peaks", "caldera"]) {
   "}\\n"
   ""
 }`);
+    }
     if (grp !== "visual") {
       parts.push(`embedded_components {
   id: "c_${grp}"

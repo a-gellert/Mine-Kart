@@ -19,6 +19,16 @@ function M.compute_layout()
     if ins and ins.w and ins.w > 0 and ins.h > 0 then
         cw, ch = ins.w, ins.h -- CSS pixels, same space as the insets
         l, r, t, b = ins.l or 0, ins.r or 0, ins.t or 0, ins.b or 0
+    elseif window.get_safe_area then
+        -- Native Android/iOS: keep the edge pads away from notches and gesture areas.
+        local ok, area = pcall(window.get_safe_area)
+        if ok and area and area.width and area.width > 0 then
+            local nl, nr = area.inset_left or 0, area.inset_right or 0
+            local nt, nb = area.inset_top or 0, area.inset_bottom or 0
+            if nl + nr + nt + nb > 0 then
+                l, r, t, b = nl, nr, nt, nb
+            end
+        end
     end
     local s = math.min(cw / M.VW, ch / M.VH)
     return {
