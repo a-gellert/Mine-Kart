@@ -44,3 +44,5 @@ node tools/smoke_test.js --bundle "dist/html5_poki/Block Kart 3D" --block-sdk 1 
 Screenshots and `report_<suite>.json` go to `build/smoke`. QA URL flags: `bk_test`, `bk_event`, `bk_autopilot`, `bk_speed`, `bk_laps`, `bk_lane`, `bk_break`, `bk_give`, `bk_incoming`, `bk_boss_hits`, `bk_nopin`, `bk_solo`, `bk_nohazards`.
 
 See `docs/GAME_DESIGN.md` for full architecture, voxel specs, and balance formulas; `docs/MVP_PLAN.md` for the task log.
+
+Store listing & ASO: `docs/aso/ASO_GOOGLE_PLAY.md` (40 locales, title/short/full + mid/low keywords) and `docs/aso/google_play_keywords.csv`.
