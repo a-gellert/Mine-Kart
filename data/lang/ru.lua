@@ -71,5 +71,13 @@ local M = {
     boss_ram = "ТАРАН!",
     preset_ram = "ОБСИДИАН. ТАРАН",
     trophy_ram = "ТРОФЕЙ: ЧЕРТЁЖ ОБСИДИАНОВОГО ТАРАНА!",
+    final_lap = "ПОСЛЕДНИЙ КРУГ!",
+    wrong_way = "НЕ ТУДА!",
+    rocket_start = "РАКЕТНЫЙ СТАРТ!",
+    finish_line = "ФИНИШ!",
+    knocked_out = "ВЫБЫЛ!",
+    time = "ВРЕМЯ",
+    best = "РЕКОРД",
+    new_record = "НОВЫЙ РЕКОРД!",
 }
 return M

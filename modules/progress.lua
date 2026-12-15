@@ -46,6 +46,7 @@ local function default_save()
             mirror_x = true,
         },
         trophies = {},
+        best_times = {}, -- "<track>_<laps>" -> best cup finish time, s
     }
 end
 
@@ -61,6 +62,10 @@ local function sanitize(d)
     if type(d.owned_wheels) ~= "table" then d.owned_wheels = def.owned_wheels end
     if type(d.settings) ~= "table" then d.settings = def.settings end
     if type(d.trophies) ~= "table" then d.trophies = {} end
+    if type(d.best_times) ~= "table" then d.best_times = {} end
+    for k, v in pairs(d.best_times) do
+        if type(k) ~= "string" or type(v) ~= "number" or v <= 0 then d.best_times[k] = nil end
+    end
     if type(d.gifts) ~= "table" then
         -- older saves: a material unlocked before this field existed came from its milestone gift
         d.gifts = {}

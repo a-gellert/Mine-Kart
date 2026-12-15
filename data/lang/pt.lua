@@ -71,5 +71,13 @@ local M = {
     boss_ram = "INVESTIDA!",
     preset_ram = "ARÍETE OBSIDIANA",
     trophy_ram = "TROFÉU: PROJETO DO ARÍETE DE OBSIDIANA!",
+    final_lap = "ÚLTIMA VOLTA!",
+    wrong_way = "CONTRAMÃO!",
+    rocket_start = "LARGADA FOGUETE!",
+    finish_line = "CHEGADA!",
+    knocked_out = "ELIMINADO!",
+    time = "TEMPO",
+    best = "MELHOR",
+    new_record = "NOVO RECORDE!",
 }
 return M

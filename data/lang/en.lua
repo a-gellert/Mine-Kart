@@ -71,5 +71,13 @@ local M = {
     boss_ram = "RAM INCOMING!",
     preset_ram = "OBSIDIAN RAM",
     trophy_ram = "TROPHY: OBSIDIAN RAM BLUEPRINT!",
+    final_lap = "FINAL LAP!",
+    wrong_way = "WRONG WAY!",
+    rocket_start = "ROCKET START!",
+    finish_line = "FINISH!",
+    knocked_out = "KNOCKED OUT!",
+    time = "TIME",
+    best = "BEST",
+    new_record = "NEW RECORD!",
 }
 return M

@@ -18,6 +18,26 @@ local function populate(self, rank, coins)
     for _, c in pairs(st.looted_blocks or {}) do blk_sum = blk_sum + c end
     gui.set_text(self.txt_blocks, "+" .. tostring(blk_sum) .. " " .. i18n.t("reward_blocks"))
 
+    -- Cup races: finish time + personal best for this track / lap count
+    local ev = race_manager.get_active_event()
+    local timed = ev and ev.mode == "cup" and st.final_time ~= nil
+    gui.set_position(self.txt_rank, vmath.vector3(timed and -150 or 0, 110, 0))
+    gui.set_enabled(self.time_box, timed and true or false)
+    if timed then
+        gui.set_text(self.txt_time_lbl, i18n.t("time"))
+        gui.set_text(self.txt_time, race_manager.fmt_time(st.final_time))
+        if st.new_record then
+            gui.set_text(self.txt_best, i18n.t("new_record"))
+            gui.set_color(self.txt_best, ui.C_GOLD)
+            gui.set_scale(self.txt_best, vmath.vector3(0.5, 0.5, 1))
+            gui.animate(self.txt_best, "scale", vmath.vector3(0.42, 0.42, 1), gui.EASING_OUTBACK, 0.35)
+        else
+            gui.set_text(self.txt_best, i18n.t("best") .. " " .. race_manager.fmt_time(st.best_time or st.final_time))
+            gui.set_color(self.txt_best, ui.C_DIM)
+            gui.set_scale(self.txt_best, vmath.vector3(0.36, 0.36, 1))
+        end
+    end
+
     self.doubled = false
     gui.set_enabled(self.btn_2x.node, true)
 
@@ -36,6 +56,12 @@ function init(self)
     local card = ui.box(self.root, 0, 0, 620, 540, ui.C_CARD, "panel_rounded")
     self.txt_title  = ui.text(card, 0, 195, i18n.t("finish_win"), 0.92, ui.C_GOLD)
     self.txt_rank   = ui.text(card, 0, 110, "#1", 1.35, ui.C_WHITE)
+    -- finish time block (right of the place, cup races only)
+    self.time_box     = ui.box(card, 120, 110, 1, 1, vmath.vector4(0, 0, 0, 0))
+    self.txt_time_lbl = ui.text(self.time_box, 0, 42, "", 0.34, ui.C_DIM)
+    self.txt_time     = ui.text(self.time_box, 0, 4, "0:00.00", 0.66, ui.C_WHITE)
+    self.txt_best     = ui.text(self.time_box, 0, -38, "", 0.36, ui.C_DIM)
+    gui.set_enabled(self.time_box, false)
     self.txt_coins  = ui.text(card, 0, 30, "+120 COINS", 0.56, ui.C_GOLD)
     self.txt_blocks = ui.text(card, 0, -25, "+0 BLOCKS", 0.48, ui.C_GREEN)
     self.txt_trophy = ui.text(card, 0, 245, "", 0.44, ui.C_PURPLE)

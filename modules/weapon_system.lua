@@ -6,6 +6,7 @@ local voxel_mesh = require("modules.voxel_mesh")
 local camera_rig = require("modules.camera_rig")
 local audio = require("modules.audio")
 local harness = require("modules.harness")
+local fx = require("modules.fx")
 
 local M = {}
 
@@ -232,6 +233,7 @@ local function explode_at(x, y, z, rad, dmg, owner, karts, ctx, weapon)
     harness.beacon("explosion", { weapon = weapon or "", by_player = (owner and owner.is_player) or false })
     local c = BLAST_RGB[weapon] or { 1.6, 0.9, 0.35 }
     pool_manager.spawn_blast(x, y, z, rad * 0.75, c[1], c[2], c[3], 0.34)
+    fx.burst("explosion", x, y + 0.8, z)
     if ctx.on_flash then ctx.on_flash(x, y, z, rad) end
     pool_manager.spawn_decal("crater", vmath.vector3(x, y, z), 14.0, 2.6, owner)
     for _ = 1, 8 do
@@ -332,12 +334,17 @@ function M.update(dt, karts, ctx)
                 p.pos.z = p.pos.z + math.cos(p.yaw) * spd * dt
                 go.set_position(p.pos, p.id)
                 go.set_rotation(vmath.quat_rotation_y(p.yaw), p.id)
+                p.trail_t = (p.trail_t or 0) - dt
+                if p.trail_t <= 0 then
+                    p.trail_t = 0.045
+                    fx.burst("trail_smoke", p.pos.x, p.pos.y + 0.2, p.pos.z)
+                end
 
                 -- Check collision against karts
                 local hit = false
                 for j = 1, #karts do
                     local k = karts[j]
-                    if k ~= p.owner and not k.eliminated and k.respawn_timer <= 0 then
+                    if k ~= p.owner and not k.eliminated and k.respawn_timer <= 0 and (not p.target_only or k == p.target) then
                         local dx = k.pos.x - p.pos.x
                         local dz = k.pos.z - p.pos.z
                         if (dx * dx + dz * dz) < 5.5 and math.abs(k.pos.y - p.pos.y) < 3.0 then
@@ -356,6 +363,11 @@ function M.update(dt, karts, ctx)
                 p.pos.y = p.pos.y + p.vel.y * dt
                 go.set_position(p.pos, p.id)
                 go.set_rotation(vmath.quat_rotation_y(p.ttl * 5.0), p.id)
+                p.trail_t = (p.trail_t or 0) - dt
+                if p.trail_t <= 0 then
+                    p.trail_t = 0.04
+                    fx.burst("trail_fire", p.pos.x, p.pos.y + 0.6, p.pos.z)
+                end
                 if p.pos.y <= (p.impact_y or 0) + 0.4 then
                     explode_at(p.pos.x, p.impact_y or 0, p.pos.z, 7.2, 90 * p.power, p.owner, karts, ctx, "meteor")
                     p.active = false

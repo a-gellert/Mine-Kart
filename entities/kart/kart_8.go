@@ -1,7 +1,7 @@
 embedded_components {
   id: "mesh"
   type: "mesh"
-  data: "material: \"/assets/materials/voxel_palette.material\"\n"
+  data: "material: \"/assets/materials/voxel_kart.material\"\n"
   "vertices: \"/assets/buffers/kart_8.buffer\"\n"
   "textures: \"/assets/textures/palette_256.png\"\n"
   "primitive_type: PRIMITIVE_TRIANGLES\n"

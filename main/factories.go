@@ -203,3 +203,63 @@ embedded_components {
   type: "factory"
   data: "prototype: \"/entities/track_props/decor_pillar.go\"\n"
 }
+embedded_components {
+  id: "fx_land"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_land.go\"\n"
+}
+embedded_components {
+  id: "fx_impact"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_impact.go\"\n"
+}
+embedded_components {
+  id: "fx_explosion"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_explosion.go\"\n"
+}
+embedded_components {
+  id: "fx_pickup"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_pickup.go\"\n"
+}
+embedded_components {
+  id: "fx_confetti"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_confetti.go\"\n"
+}
+embedded_components {
+  id: "fx_respawn"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_respawn.go\"\n"
+}
+embedded_components {
+  id: "fx_scrape"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_scrape.go\"\n"
+}
+embedded_components {
+  id: "fx_debris"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_debris.go\"\n"
+}
+embedded_components {
+  id: "fx_boostpad"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_boostpad.go\"\n"
+}
+embedded_components {
+  id: "fx_repair"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_repair.go\"\n"
+}
+embedded_components {
+  id: "fx_trail_smoke"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_trail_smoke.go\"\n"
+}
+embedded_components {
+  id: "fx_trail_fire"
+  type: "factory"
+  data: "prototype: \"/entities/fx/fx_trail_fire.go\"\n"
+}

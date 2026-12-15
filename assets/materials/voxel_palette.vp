@@ -1,29 +1,89 @@
 #version 140
 
+// Voxel palette shading, vertex part. Every face is flat and every UV sits at a palette cell
+// centre, so the material class, sun + hemisphere lighting, specular and rim are constant per
+// face and are computed here; the fragment shader only adds per-pixel texture, water/lava/boost
+// animation and fog (keeps it cheap on weak GPUs and in software rendering).
+// Palette cell = (col, row) of the 16x16 grid; GL v is flipped: row = 15 - floor(v * 16).
+
 in highp vec4 position;
 in mediump vec2 texcoord0;
 in mediump vec3 normal;
 
-out highp vec4 var_position;
-out mediump vec3 var_normal;
+out highp vec4 var_position;   // xyz: view-space position, w: 1 = kart voxels
+out highp vec4 var_q;          // kart: voxel grid coords | world: block texel coords (xy), world xz (zw)
+out mediump vec3 var_e;        // kart: 1 on the face-normal axis | world: view-space normal
+out mediump vec4 var_mat;      // water, lava, boost pad, emissive
+out mediump vec4 var_light;    // rgb: diffuse lighting, w: asphalt
+out mediump vec3 var_add;      // additive sheen + rim (water: sun glint colour)
 out mediump vec2 var_texcoord0;
-out mediump vec4 var_light;
 
 uniform vs_uniforms
 {
-    mediump mat4 mtx_worldview;
-    mediump mat4 mtx_view;
+    highp mat4 mtx_world;
+    highp mat4 mtx_worldview;
+    highp mat4 mtx_view;
     mediump mat4 mtx_proj;
     mediump mat4 mtx_normal;
-    mediump vec4 light;
+    mediump vec4 sun_dir;      // world-space direction towards the sun
+    mediump vec4 sun_color;    // rgb, w = intensity
+    mediump vec4 amb_sky;      // hemisphere ambient from above
+    mediump vec4 amb_ground;   // hemisphere ambient from below
+    mediump vec4 detail;       // x: 1 = kart voxels (bevels), y: voxel size
 };
+
+highp float hash12(highp vec2 p)
+{
+    highp vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
 
 void main()
 {
-    vec4 p = mtx_worldview * vec4(position.xyz, 1.0);
-    var_light = mtx_view * vec4(light.xyz, 0.0);
-    var_position = p;
+    highp vec4 p = mtx_worldview * vec4(position.xyz, 1.0);
+    highp vec3 wp = (mtx_world * vec4(position.xyz, 1.0)).xyz;
+    vec3 n = normalize((mtx_world * vec4(normal, 0.0)).xyz);
+    vec3 vn = normalize((mtx_normal * vec4(normal, 0.0)).xyz);
+    float kart = step(0.5, detail.x);
+
+    float row = 15.0 - floor(texcoord0.y * 16.0);
+    float cl = floor(texcoord0.x * 16.0);
+    float is_emissive = step(13.5, row);
+    float solid_world = 1.0 - kart;
+    float is_water = solid_world * (1.0 - step(1.5, cl)) * (step(2.5, row) * (1.0 - step(3.5, row)) + step(4.5, row) * (1.0 - step(5.5, row)));
+    float is_lava = solid_world * is_emissive * step(1.5, cl) * (1.0 - step(3.5, cl));
+    float is_boost = solid_world * is_emissive * (1.0 - step(1.5, cl));
+    float is_asphalt = step(1.5, row) * (1.0 - step(2.5, row)) * (1.0 - step(0.5, cl));
+    var_mat = vec4(is_water, is_lava, is_boost, is_emissive);
+
+    // Sun + hemisphere ambient
+    vec3 L = normalize(sun_dir.xyz);
+    float ndl = max(dot(n, L), 0.0);
+    vec3 light = mix(amb_ground.rgb, amb_sky.rgb, n.y * 0.5 + 0.5) + sun_color.rgb * (sun_color.w * ndl);
+    // ~2 m light/dark patches on world blocks: per-vertex value noise, interpolated over the faces
+    float pn = hash12(floor(wp.xz * 0.5) + floor(wp.y * 0.5) * 3.7 + 17.0) - 0.5;
+    light *= 1.0 + pn * mix(0.07, 0.04, is_asphalt) * solid_world * (1.0 - is_water) * (1.0 - is_emissive);
+    var_light = vec4(mix(light, vec3(1.32), is_emissive), is_asphalt);
+
+    // Soft sheen on all solids, rim light on karts (view space)
+    vec3 V = normalize(-p.xyz);
+    vec3 Lv = normalize(mat3(mtx_view) * L);
+    float spec = pow(max(dot(vn, normalize(Lv + V)), 0.0), 40.0) * ndl;
+    float rim = 1.0 - max(dot(vn, V), 0.0);
+    rim = rim * rim * rim;
+    vec3 add = sun_color.rgb * spec * 0.12 * (1.0 - is_emissive) + amb_sky.rgb * rim * 0.32 * kart;
+    var_add = mix(add, sun_color.rgb * sun_color.w, is_water);
+
+    // Texture coordinates: kart voxel grid, or ~1/3 m block texels on the dominant face axis
+    // (1/9 m grain on asphalt) + world xz for the water / lava / boost animation
+    vec3 an = abs(n);
+    highp vec2 pc = an.y > 0.6 ? wp.xz : (an.x > an.z ? wp.zy : wp.xy);
+    highp vec3 g = (position.xyz - vec3(0.0, 0.25, 0.0)) / max(detail.y, 0.01) + vec3(0.5, 0.0, 0.5);
+    var_q = mix(vec4(pc * mix(3.0, 9.0, is_asphalt), wp.x, wp.z), vec4(g, 0.0), kart);
+    var_e = mix(vn, step(vec3(0.5), abs(normal)), kart);
+
+    var_position = vec4(p.xyz, kart);
     var_texcoord0 = texcoord0;
-    var_normal = normalize((mtx_normal * vec4(normal, 0.0)).xyz);
     gl_Position = mtx_proj * p;
 }

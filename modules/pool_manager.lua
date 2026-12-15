@@ -1,5 +1,6 @@
 -- Centralized object pools: 150 voxel shards/loot blocks, 24 projectiles, 30 decals, 8 race karts + garage kart.
 local config = require("data.config")
+local fx = require("modules.fx")
 
 local M = {}
 
@@ -35,7 +36,7 @@ local MAT_CELLS = {
     redstone = { 4, 14 },
 }
 
-local KART_PARTS = { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "shadow", "drill", "flame", "shield" }
+local KART_PARTS = { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "shadow", "drill", "flame", "shield", "fx_rl", "fx_rr", "fx_tail" }
 -- Parts shown on demand only (gadget / boost / tier-3 drift); hidden whenever a kart is (re)enabled
 local ON_DEMAND = { drill = true, flame = true, shield = true }
 
@@ -47,6 +48,7 @@ function M.set_kart_enabled(slot, enabled)
         msg.post(pid, (ON_DEMAND[name] and "disable") or m)
     end
     slot.fx_flame, slot.fx_shield = false, false
+    if not enabled then fx.kart_stop_all(slot) end
 end
 
 -- On-demand part visibility with change tracking (no message spam every frame)
@@ -88,10 +90,18 @@ function M.init()
                 rr = part.wheel_rr,
             },
             active = false,
+            -- particle loops (modules/fx.lua): drift smoke / tier sparks / surface dust, boost trail
+            fx_urls = { boost = msg.url(nil, part.fx_tail, "boost") },
+            fx_state = {},
         }
+        for _, key in ipairs(fx.WHEEL_FX) do
+            slot.fx_urls[key] = { msg.url(nil, part.fx_rl, key), msg.url(nil, part.fx_rr, key) }
+        end
         M.set_kart_enabled(slot, false)
         kart_slots[i] = slot
     end
+
+    fx.init()
 
     -- 2. 150 voxel shards / magnetizable loot mini-blocks
     for i = 1, 150 do
@@ -366,6 +376,7 @@ function M.spawn_projectile(kind, pos, yaw, owner, target, power)
     p.yaw = yaw or 0
     p.owner = owner
     p.target = target
+    p.target_only = nil -- QA torpedo: collides with its target only
     p.power = power or 1.0
     p.warn_timer = 0
     p.ttl = (kind == "piston") and 0.45 or 5.0

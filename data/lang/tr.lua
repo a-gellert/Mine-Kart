@@ -71,5 +71,13 @@ local M = {
     boss_ram = "KOÇ SALDIRISI!",
     preset_ram = "OBSİDYEN KOÇ",
     trophy_ram = "KUPA: OBSİDYEN KOÇ PLANI!",
+    final_lap = "SON TUR!",
+    wrong_way = "TERS YÖN!",
+    rocket_start = "ROKET KALKIŞ!",
+    finish_line = "BİTİŞ!",
+    knocked_out = "ELENDİN!",
+    time = "SÜRE",
+    best = "EN İYİ",
+    new_record = "YENİ REKOR!",
 }
 return M

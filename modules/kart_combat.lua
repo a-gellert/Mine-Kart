@@ -79,9 +79,7 @@ function M.resolve_kart_collisions(karts, on_impact_fx)
                                     if a.ai_role == "boss" then a.boss_hits = a.boss_hits + 1 end
                                 end
 
-                                if on_impact_fx and (a.is_player or b.is_player) then
-                                    on_impact_fx(impact_spd)
-                                end
+                                if on_impact_fx then on_impact_fx(impact_spd, a, b) end
                                 audio.play("voxel_hit", 0.55)
                             end
                         end

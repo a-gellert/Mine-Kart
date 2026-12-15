@@ -109,6 +109,11 @@ const KART_CHILDREN = [
   // Exhaust tips: core cells (4|6, 3, 1) -> x ±0.34 (inside the model), y 1.10, back face z -2.21
   ["flame",    "flame",  0.0, 1.10, -2.21],
   ["shield",   "shield", 0.0, 0.0, 0.0],
+  // Particle emitters (prototypes written by tools/gen_visuals.js): drift smoke / sparks /
+  // surface dust behind the rear wheels, boost trail at the exhaust
+  ["fx_rl",    "fx_wheel", -1.05, 0.18, -1.6],
+  ["fx_rr",    "fx_wheel",  1.05, 0.18, -1.6],
+  ["fx_tail",  "fx_tail",  0.0, 1.10, -2.35],
 ];
 
 function vec(x, y, z) {
@@ -120,7 +125,7 @@ for (let i = 0; i < 9; i++) {
   w(`entities/kart/kart_${i}.go`, `embedded_components {
   id: "mesh"
   type: "mesh"
-  data: "material: \\"/assets/materials/voxel_palette.material\\"\\n"
+  data: "material: \\"/assets/materials/voxel_kart.material\\"\\n"
   "vertices: \\"/assets/buffers/kart_${i}.buffer\\"\\n"
   "textures: \\"/assets/textures/palette_256.png\\"\\n"
   "primitive_type: PRIMITIVE_TRIANGLES\\n"

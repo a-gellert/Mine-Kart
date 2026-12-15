@@ -123,6 +123,11 @@ function init(self)
     -- Top-center: Countdown & Event Banner + Boss HP bar
     self.txt_center = ui.text(self.root, 960, 740, "", 1.6, ui.C_GOLD, gui.PIVOT_CENTER)
     self.boss_bar_holder, self.boss_bar_fill = ui.bar(self.root, 960, 1015, 420, 22, ui.C_CORAL, ui.C_BG)
+    -- Race clock (cup races; the boss duel uses this spot for its armour bar)
+    self.timer_panel = ui.box(self.root, 960, 1008, 230, 64, ui.C_BG, "panel_rounded")
+    self.txt_timer = ui.text(self.timer_panel, 0, 0, "0:00.00", 0.56, ui.C_WHITE)
+    gui.set_enabled(self.timer_panel, false)
+    self.last_rank = nil
     self.boss_lbl = ui.text(self.boss_bar_holder, 0, 28, "", 0.42, ui.C_CORAL, gui.PIVOT_CENTER)
     gui.set_enabled(self.boss_bar_holder, false)
 
@@ -215,6 +220,7 @@ function init(self)
     ui.pin(self.layout, tl, -1, 1)
     ui.pin(self.layout, lp, -1, 1)
     ui.pin(self.layout, self.boss_bar_holder, 0, 1)
+    ui.pin(self.layout, self.timer_panel, 0, 1)
     ui.pin(self.layout, self.btn_pause.node, 1, 1)
     ui.pin(self.layout, self.btn_mute.node, 1, 1)
     ui.pin(self.layout, self.btn_fs.node, 1, 1)
@@ -263,6 +269,25 @@ function update(self, dt)
 
     local total_racers = (ev and ev.mode == "derby") and 6 or ((ev and ev.mode == "boss") and 2 or 8)
     gui.set_text(self.txt_rank, string.format("%d/%d", p.rank or 1, total_racers))
+    -- Place change: quick pop, green when gaining a place, coral when losing one
+    local rank = p.rank or 1
+    if self.last_rank and rank ~= self.last_rank and st.countdown <= 0 and not st.finished then
+        local up = rank < self.last_rank
+        gui.cancel_animation(self.txt_rank, "scale")
+        gui.cancel_animation(self.txt_rank, "color")
+        gui.set_scale(self.txt_rank, vmath.vector3(1.15, 1.15, 1))
+        gui.set_color(self.txt_rank, up and ui.C_GREEN or ui.C_CORAL)
+        gui.animate(self.txt_rank, "scale", vmath.vector3(1.45, 1.45, 1), gui.EASING_OUTQUAD, 0.14, 0, nil, gui.PLAYBACK_ONCE_PINGPONG)
+        gui.animate(self.txt_rank, "color", ui.C_GOLD, gui.EASING_INQUAD, 0.5, 0.25)
+    end
+    self.last_rank = rank
+
+    local show_timer = ev and ev.mode == "cup"
+    gui.set_enabled(self.timer_panel, show_timer and true or false)
+    if show_timer then
+        local t = st.finished and (st.final_time or st.race_time) or st.race_time
+        gui.set_text(self.txt_timer, race_manager.fmt_time(t))
+    end
 
     if ev and ev.mode == "derby" then
         gui.set_text(self.txt_lap, i18n.t("mode_derby"))
@@ -275,12 +300,32 @@ function update(self, dt)
     end
 
     -- Countdown / Banner
+    local banner = st.finished and st.finish_banner or st.banner_key
     if st.countdown > 0 then
         gui.set_text(self.txt_center, tostring(math.ceil(st.countdown)))
-    elseif st.banner_key then
-        gui.set_text(self.txt_center, i18n.t(st.banner_key))
+        banner = nil
+    elseif banner then
+        gui.set_text(self.txt_center, i18n.t(banner))
     else
         gui.set_text(self.txt_center, "")
+    end
+    if banner ~= self.banner_shown then
+        self.banner_shown = banner
+        local col = ui.C_GOLD
+        if banner == "wrong_way" or banner == "knocked_out" then col = ui.C_CORAL
+        elseif banner == "final_lap" or banner == "finish_line" then col = ui.C_AQUA
+        elseif banner == "rocket_start" then col = ui.C_GREEN end
+        gui.set_color(self.txt_center, col)
+        if banner and banner ~= "wrong_way" then
+            -- every new banner pops in
+            gui.cancel_animation(self.txt_center, "scale")
+            gui.set_scale(self.txt_center, vmath.vector3(2.1, 2.1, 1))
+            gui.animate(self.txt_center, "scale", vmath.vector3(1.6, 1.6, 1), gui.EASING_OUTBACK, 0.28)
+        end
+    end
+    if banner == "wrong_way" then
+        local a = 0.55 + 0.45 * math.abs(math.sin(socket.gettime() * 7))
+        ui.set_alpha_color(self.txt_center, ui.C_CORAL, a)
     end
 
     -- Boss HP bar
@@ -301,7 +346,8 @@ function update(self, dt)
     gui.set_color(self.drift_fill, DRIFT_COLORS[p.drift_tier or 0])
 
     -- Speed lines alpha when boosting
-    local sl_a = (p.boost_timer > 0 or p.drill_timer > 0) and 0.45 or 0.0
+    local sl_a = (p.boost_timer > 0 or p.drill_timer > 0) and 0.45
+        or (p.drafting and (0.1 + 0.2 * math.min(1, (p.draft_t or 0) / 0.9)) or 0.0)
     ui.set_alpha_color(self.speed_lines, ui.C_WHITE, sl_a)
 
     -- Gadget Slot (HUD slot and touch fire pad share the current weapon icon)

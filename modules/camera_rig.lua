@@ -1,4 +1,6 @@
 -- Chase 3D camera with dynamic FOV (65 -> 80 deg), Screen Shake, Hit Stop, and Garage Orbit camera.
+local fx = require("modules.fx")
+
 local M = {}
 
 local cam_pos = vmath.vector3(0, 6, -12)
@@ -52,6 +54,7 @@ local function push_camera(fov_deg)
     msg_cam.view = last_view
     msg_cam.projection = last_proj
     msg.post("@render:", "set_voxel_camera", msg_cam)
+    fx.set_camera(cam_pos.x, cam_pos.y, cam_pos.z, cam_look.x, cam_look.z)
 end
 
 -- Chase rig tuned so the player kart sits in the lower third of the frame (center ~69% from top)

@@ -67,6 +67,13 @@ function M.init(on_ready)
             end
         end
 
+        -- Loading is over (main collection is up): Bridge removes its loading overlay and reports
+        -- "ready" to the portal (Yandex Games LoadingAPI.ready etc.). Without it the transparent
+        -- overlay stayed on top of the canvas.
+        if b.platform and b.platform.send_message and b.PLATFORM_MESSAGE and b.PLATFORM_MESSAGE.GAME_READY then
+            pcall(b.platform.send_message, b.PLATFORM_MESSAGE.GAME_READY)
+        end
+
         -- Configure interstitial ad delay in bridge
         if b.advertisement and b.advertisement.set_minimum_delay_between_interstitial then
             pcall(b.advertisement.set_minimum_delay_between_interstitial, COMMERCIAL_COOLDOWN)

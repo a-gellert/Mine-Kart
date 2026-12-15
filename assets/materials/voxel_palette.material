@@ -4,6 +4,10 @@ vertex_program: "/assets/materials/voxel_palette.vp"
 fragment_program: "/assets/materials/voxel_palette.fp"
 vertex_space: VERTEX_SPACE_LOCAL
 vertex_constants {
+  name: "mtx_world"
+  type: CONSTANT_TYPE_WORLD
+}
+vertex_constants {
   name: "mtx_worldview"
   type: CONSTANT_TYPE_WORLDVIEW
 }
@@ -20,43 +24,93 @@ vertex_constants {
   type: CONSTANT_TYPE_NORMAL
 }
 vertex_constants {
-  name: "light"
+  name: "sun_dir"
   type: CONSTANT_TYPE_USER
   value {
-    x: -60.0
-    y: 120.0
-    z: 180.0
-    w: 1.0
+    x: -0.35
+    y: 0.8
+    z: 0.48
+    w: 0
+  }
+}
+vertex_constants {
+  name: "sun_color"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1
+    y: 0.95
+    z: 0.85
+    w: 0.72
+  }
+}
+vertex_constants {
+  name: "amb_sky"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.62
+    y: 0.68
+    z: 0.78
+    w: 1
+  }
+}
+vertex_constants {
+  name: "amb_ground"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.42
+    y: 0.38
+    z: 0.36
+    w: 1
+  }
+}
+vertex_constants {
+  name: "detail"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0
+    y: 0.34
+    z: 1
+    w: 0
   }
 }
 fragment_constants {
   name: "tint"
   type: CONSTANT_TYPE_USER
   value {
-    x: 1.0
-    y: 1.0
-    z: 1.0
-    w: 1.0
+    x: 1
+    y: 1
+    z: 1
+    w: 1
   }
 }
 fragment_constants {
   name: "fog_color"
   type: CONSTANT_TYPE_USER
   value {
-    x: 0.96
-    y: 0.72
-    z: 0.45
-    w: 1.0
+    x: 0.75
+    y: 0.9
+    z: 1
+    w: 1
   }
 }
 fragment_constants {
   name: "fog_params"
   type: CONSTANT_TYPE_USER
   value {
-    x: 75.0
-    y: 260.0
-    z: 0.95
-    w: 0.0
+    x: 90
+    y: 300
+    z: 0.9
+    w: 0
+  }
+}
+fragment_constants {
+  name: "fx_params"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0
+    y: 0
+    z: 0
+    w: 0
   }
 }
 samplers {

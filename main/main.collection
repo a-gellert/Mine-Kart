@@ -23,4 +23,19 @@ instances {
   id: "results"
   prototype: "/main/results.go"
 }
+instances {
+  id: "sky"
+  prototype: "/main/sky.go"
+}
+instances {
+  id: "blit"
+  prototype: "/main/blit.go"
+}
+instances {
+  id: "weather"
+  prototype: "/main/weather.go"
+  position {
+    y: -500.0
+  }
+}
 scale_along_z: 0

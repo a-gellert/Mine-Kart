@@ -16,6 +16,7 @@ local audio = require("modules.audio")
 local poki = require("modules.poki")
 local harness = require("modules.harness")
 local analytics = require("modules.analytics")
+local fx = require("modules.fx")
 local weapons_db = require("data.weapons_db")
 
 local M = {}
@@ -73,6 +74,54 @@ local BOT_CONFIGS = {
     { role = "sniper",    preset = "sniper",    helmet = 15, wheel = "slicks",  tier = 1, offset =  3.4 },
     { role = "speedster", preset = "speedster", helmet = 10, wheel = "slicks",  tier = 1, offset =  0.0 },
 }
+-- Per-bot pace bias on top of the career skill curve, so the pack spreads out a little
+local BOT_BIAS = { 0.015, -0.012, 0.004, 0.02, -0.02, -0.006, 0.01 }
+local INTRO_PACE = 0.8          -- onboarding race: every bot runs at 80% top speed
+local SKILL_RACES = 12          -- career races until bots reach full skill
+-- Catch-up band (meters of track between a bot and the player)
+local BAND_AHEAD, BAND_AHEAD_SPAN, BAND_AHEAD_CUT = 25.0, 150.0, 0.08
+local BAND_BEHIND, BAND_BEHIND_SPAN, BAND_BEHIND_ADD = 35.0, 150.0, 0.07
+-- Slipstream: tuck in 3..14 m behind a rival for SLIP_CHARGE s -> short turbo
+local SLIP_MIN, SLIP_MAX, SLIP_LAT, SLIP_CHARGE, SLIP_CD = 3.0, 14.0, 2.2, 0.9, 2.0
+local ROCKET_WINDOW = 0.9       -- s before GO: throttle (or drift tap) pressed here = rocket start
+local WRONG_WAY_TIME = 1.2
+local OUTRO_TIME = 2.4          -- s the race keeps running after the player crossed the line
+local OUTRO_TIME_OUT = 1.4      -- shorter outro when the player was knocked out of the derby
+
+-- Meter-based race progress: cumulative checkpoint distances along the lap
+local track_m = nil
+
+local function build_track_metrics(cps)
+    local n = #cps
+    if n < 2 then return nil end
+    local cum, seg, acc = {}, {}, 0
+    for i = 1, n do
+        local a, b = cps[i], cps[(i % n) + 1]
+        local dx, dz = b.x - a.x, b.z - a.z
+        local len = math.max(0.001, math.sqrt(dx * dx + dz * dz))
+        cum[i] = acc
+        seg[i] = { len = len, dx = dx / len, dz = dz / len }
+        acc = acc + len
+    end
+    return { cum = cum, seg = seg, total = acc }
+end
+
+-- Distance driven since the start line: whole laps + checkpoints passed + projection on the
+-- current segment (clamped, so a missed checkpoint never counts as progress)
+local function kart_progress(k, cps)
+    local c = k.cp_idx
+    local a, sg = cps[c], track_m.seg[c]
+    local along = (k.pos.x - a.x) * sg.dx + (k.pos.z - a.z) * sg.dz
+    if along < -60 then along = -60 elseif along > sg.len then along = sg.len end
+    return (k.lap - 1) * track_m.total + track_m.cum[c] + along
+end
+
+local function fmt_time(t)
+    t = math.max(0, t or 0)
+    local m = math.floor(t / 60)
+    return string.format("%d:%05.2f", m, t - m * 60)
+end
+M.fmt_time = fmt_time
 
 local function cleanup_track()
     for i = 1, #track_objects do
@@ -88,6 +137,7 @@ local function cleanup_track()
     arrows = {}
     broken_bridges = {}
     loot_props = {}
+    fx.stop_weather()
     weapon_system.reset()
     pool_manager.clear_race_pools()
     pool_manager.hide_all_karts()
@@ -141,6 +191,10 @@ local function collapse_bridge(br)
     set_prop_solid(br.id, false)
     local ice = (br.kind == "bridge_ice")
     burst_at(br.x, br.y + 0.4, br.z, 18, ice and 10 or 8, ice and 1 or 2, 9.0)
+    local sy, cy = math.sin(br.yaw or 0), math.cos(br.yaw or 0)
+    for _, along in ipairs({ -9, 0, 9 }) do
+        fx.burst("debris", br.x + sy * along, br.y + 0.6, br.z + cy * along)
+    end
     audio.play("crate_break", 0.9)
     harness.beacon("prop_broken", { prop = "bridge", kind = br.kind })
 end
@@ -151,6 +205,7 @@ local function drop_derby_tile(t)
     t.warn = nil
     set_prop_solid(t.id, false)
     burst_at(t.x, t.y + 0.2, t.z, 10, 5, 3, 7.0)
+    fx.burst("debris", t.x, t.y + 0.4, t.z)
     harness.beacon("prop_broken", { prop = "tile" })
 end
 
@@ -246,6 +301,8 @@ local TIER_RGB = {
 }
 local FLAME_BASE = { 1.0, 0.62, 0.15 }
 local FX_RANGE2 = 70 * 70
+-- Surface -> wheel dust emitter (sand cloud, snow spray, lava soot)
+local DUST_FX = { sand = "dust_sand", ice = "dust_ice", lava = "dust_lava" }
 local flame_tint = vmath.vector4(1, 1, 1, 1)
 local flame_scale = vmath.vector3(1, 1, 1)
 local shield_tint = vmath.vector4(1, 1, 1, 0.5)
@@ -289,14 +346,23 @@ local function update_kart_fx(k, dt)
         flame_scale.z = flick * (0.9 + (k.boost_mult - 1.0) * 1.6)
         go.set_scale(flame_scale, slot.parts.flame)
         go.set(slot.flame_url, "tint", flame_tint)
-        -- embers from the tail
-        if math.random() < dt * 16 then
-            local sy, cy = math.sin(k.yaw), math.cos(k.yaw)
-            pool_manager.spawn_spark(k.pos.x - sy * 2.6, k.pos.y + 1.1, k.pos.z - cy * 2.6,
-                -sy * 6 + (math.random() - 0.5) * 2, 2 + math.random() * 2, -cy * 6 + (math.random() - 0.5) * 2,
-                rgb[1], rgb[2], rgb[3], 0.3, 1.2)
-        end
     end
+
+    -- Particle loops: drift smoke + tier sparks from the rear wheels, dust / snow spray on loose
+    -- surfaces, flame trail from the exhaust on any boost
+    local fx_ok = near and k.respawn_timer <= 0
+    local drifting = fx_ok and k.drifting and k.grounded
+    fx.kart_set(slot, "smoke", drifting)
+    local tier = drifting and (k.drift_tier or 0) or 0
+    fx.kart_set(slot, "spark1", tier == 1)
+    fx.kart_set(slot, "spark2", tier == 2)
+    fx.kart_set(slot, "spark3", tier == 3)
+    local dust = (fx_ok and k.grounded and not drifting and math.abs(k.speed) > 10) and DUST_FX[k.surface] or nil
+    fx.kart_set(slot, "dust_sand", dust == "dust_sand")
+    fx.kart_set(slot, "dust_ice", dust == "dust_ice")
+    fx.kart_set(slot, "dust_lava", dust == "dust_lava")
+    fx.kart_set(slot, "boost", boosting and near)
+    if fx.kart_any(slot) then fx.kart_orient(slot, k.visual_yaw or k.yaw) end
 
     -- Tier-3 fire shield: pulsing cage, blinks out in its last half second
     local shield = k.fire_shield_timer > 0 and k.respawn_timer <= 0
@@ -312,23 +378,16 @@ local function update_kart_fx(k, dt)
         go.set_scale(shield_scale, slot.parts.shield)
     end
 
-    -- Drift sparks from the rear wheels; a burst when the drift reaches a new tier
-    if k.drifting and k.grounded and near then
-        local tier = k.drift_tier or 0
-        if tier > (k.last_drift_tier or 0) then
-            emit_wheel_sparks(k, 12, TIER_RGB[tier], 1.6, 1.4)
+    -- Voxel spark burst when the drift reaches a new tier (continuous sparks are particles)
+    if drifting then
+        local t2 = k.drift_tier or 0
+        if t2 > (k.last_drift_tier or 0) then
+            emit_wheel_sparks(k, 12, TIER_RGB[t2], 1.6, 1.4)
             if k.is_player then audio.play("pickup", 0.35) end
         end
-        k.last_drift_tier = tier
-        k.spark_acc = (k.spark_acc or 0) + dt * (tier > 0 and 42 or 16)
-        local n = math.floor(k.spark_acc)
-        if n > 0 then
-            k.spark_acc = k.spark_acc - n
-            emit_wheel_sparks(k, math.min(n, 4), TIER_RGB[tier], 1.0, 0.8 + tier * 0.22)
-        end
+        k.last_drift_tier = t2
     else
         k.last_drift_tier = 0
-        k.spark_acc = 0
     end
 end
 
@@ -418,6 +477,7 @@ local function update_loot(dt, ctx)
                             pool_manager.spawn_shard(l.x, l.y + 0.6, l.z, 0, 1, true, m)
                         end
                         burst_at(l.x, l.y + 0.6, l.z, 6, l.kind == "ore_vein" and 2 or 0, 1, 1.2)
+                        fx.burst("impact", l.x, l.y + 0.8, l.z)
                         local near = player_kart and ((player_kart.pos.x - l.x) ^ 2 + (player_kart.pos.z - l.z) ^ 2) < 900
                         if near then audio.play("crate_break", 0.7) end
                         harness.beacon("loot_break", { sub = l.kind, by_player = k.is_player })
@@ -562,11 +622,23 @@ function M.start(event_override)
     state.bot_why = {}
     state.bot_fall_cp = {}
     state.wall_scrapes = 0
+    state.outro_t = nil
+    state.finish_banner = nil
+    state.finish_count = 0
+    state.final_time = nil
+    state.best_time = nil
+    state.new_record = false
+    state.wrong_t = 0
+    state.cd_press = nil
+    state.cd_drift = nil
+    state.cd_prev_th = false
+    track_m = nil
 
     local is_derby = (active_event.mode == "derby")
     if is_derby then
         local derby = tracks_db.DERBY
         msg.post("@render:", "clear_color", { color = vmath.vector4(derby.clear_color[1], derby.clear_color[2], derby.clear_color[3], 1) })
+        msg.post("@render:", "atmosphere", tracks_db.atmosphere("derby"))
         for i = 1, #derby.tiles do
             local td = derby.tiles[i]
             local id = spawn_track_prop("arena_tile", vmath.vector3(td.x, td.y, td.z))
@@ -600,6 +672,7 @@ function M.start(event_override)
         local biome = tracks_db.BIOMES[active_event.track] or tracks_db.BIOMES.atoll
         local geom = biome.geom
         msg.post("@render:", "clear_color", { color = vmath.vector4(geom.clear_color[1], geom.clear_color[2], geom.clear_color[3], 1) })
+        msg.post("@render:", "atmosphere", tracks_db.atmosphere(active_event.track or "atoll"))
 
         -- Spawn static biome track geometry
         spawn_track_prop("track_" .. geom.id, vmath.vector3(0, 0, 0))
@@ -710,6 +783,23 @@ function M.start(event_override)
         end
     end
 
+    -- Bot pace (top-speed multiplier, see kart_raycast): a career skill curve with a small
+    -- per-bot spread; the catch-up band on top of it is applied every frame (update_bot_pace).
+    -- Intro bots stay gentle, the boss and derby karts run at full speed.
+    if not is_derby then
+        track_m = build_track_metrics((tracks_db.BIOMES[active_event.track] or tracks_db.BIOMES.atoll).geom.checkpoints)
+        local d = math.max(0, math.min(1, (race_num - 1) / SKILL_RACES))
+        for i = 2, #karts do
+            local k = karts[i]
+            if active_event.is_intro then
+                k.pace = INTRO_PACE
+            elseif k.ai_role ~= "boss" then
+                k.skill = math.max(0.9, math.min(1.03, 0.95 + 0.05 * d + (BOT_BIAS[i - 1] or 0)))
+                k.pace = k.skill
+            end
+        end
+    end
+
     p.test_drive_engine = false
     if harness.autopilot then player_kart.ai_offset = harness.lane or 0 end
     -- QA (?bk_boss_hits=N): start the duel in a later boss phase
@@ -719,6 +809,7 @@ function M.start(event_override)
     audio.engine_start()
     audio.engine_pause(false)
     camera_rig.reset_race_camera(player_kart)
+    fx.start_weather(is_derby and "derby" or active_event.track)
     input_adapter.reset()
     harness.beacon("race_start", {
         mode = active_event.mode, track = active_event.track or "", laps = active_event.laps or 1,
@@ -753,6 +844,8 @@ function M.snapshot()
         boost_tier = p.boost_tier or 0, shield = p.fire_shield_timer,
         respawning = p.respawn_timer > 0, eliminated = p.eliminated,
         armor = armor,
+        progress = p.progress or 0, draft = p.drafting or false, outro = state.outro_t ~= nil,
+        banner = state.banner_key or "",
     }
 end
 
@@ -797,12 +890,26 @@ end
 local function finish_race()
     if state.finished then return end
     state.finished = true
-    audio.engine_pause(true)
     poki.gameplay_stop()
     local p = progress.get()
     p.race_count = p.race_count + 1
 
-    local rank = player_kart and player_kart.rank or 1
+    -- Cup / lap finish: the crossing order is final (bots that crossed earlier stay ahead)
+    local rank = player_kart and (player_kart.finish_pos or player_kart.rank) or 1
+    if player_kart then player_kart.rank = rank end
+    state.final_time = state.race_time
+
+    -- Best time per track & lap count (cup races the player actually drove to the line)
+    state.best_time, state.new_record = nil, false
+    if active_event.mode == "cup" and player_kart and player_kart.finish_pos then
+        local key = (active_event.track or "atoll") .. "_" .. tostring(active_event.laps or 3)
+        local prev = p.best_times[key]
+        if not prev or state.race_time < prev then
+            p.best_times[key] = state.race_time
+            state.new_record = prev ~= nil
+        end
+        state.best_time = p.best_times[key]
+    end
     local coins = 20
     if active_event.mode == "derby" then
         coins = config.DERBY_COINS[rank] or 20
@@ -835,8 +942,26 @@ local function finish_race()
     analytics.resource_source("coins", coins, "race_reward", active_event.mode)
 
     if rank <= 3 then audio.play("victory", 0.85) else audio.play("defeat", 0.7) end
+
+    -- Finish outro: the race keeps running for a moment (player on autopilot) under a
+    -- FINISH / VICTORY banner and confetti, then the results card comes up.
+    local knocked_out = player_kart and player_kart.eliminated
+    state.outro_t = knocked_out and OUTRO_TIME_OUT or OUTRO_TIME
+    state.result_msg = { rank = rank, coins = coins }
+    state.finish_banner = knocked_out and "knocked_out" or (rank == 1 and "finish_win" or "finish_line")
+    state.banner_key = state.finish_banner
+    state.banner_timer = state.outro_t + 1.0
+    if player_kart and not knocked_out then
+        local k = player_kart
+        local fx_, fz_ = math.sin(k.yaw), math.cos(k.yaw)
+        fx.burst("confetti", k.pos.x + fx_ * 6, k.pos.y + 2.0, k.pos.z + fz_ * 6)
+        if rank <= 3 then fx.burst("confetti", k.pos.x + fx_ * 12 - fz_ * 3, k.pos.y + 3.0, k.pos.z + fz_ * 12 + fx_ * 3) end
+        camera_rig.trigger_shake(0.2, 0.12)
+    end
+
     harness.beacon("finish", {
         mode = active_event.mode, track = active_event.track or "", rank = rank, coins = coins,
+        best = state.best_time or 0, record = state.new_record,
         time = state.race_time, lap = player_kart and player_kart.lap or 0,
         eliminated = player_kart and player_kart.eliminated or false,
         min_y = state.player_min_y or 0, air = state.player_max_air or 0,
@@ -846,7 +971,16 @@ local function finish_race()
         bot_noprog = state.bot_why.no_progress or 0,
         bot_fall_cp = (function() local t = {} for cp, n in pairs(state.bot_fall_cp) do t[#t + 1] = cp .. ":" .. n end return table.concat(t, " ") end)(),
     })
-    msg.post("/hud#hud_race", "race_finished", { rank = rank, coins = coins })
+end
+
+-- Called every simulated step while the finish outro runs
+local function update_outro(dt)
+    state.outro_t = state.outro_t - dt
+    if state.outro_t > 0 then return end
+    state.outro_t = nil
+    audio.engine_pause(true)
+    local m = state.result_msg or { rank = 1, coins = 0 }
+    msg.post("/hud#hud_race", "race_finished", m)
 end
 
 local function break_destructible(entry, kart)
@@ -858,6 +992,7 @@ local function break_destructible(entry, kart)
     if entry.temp_ref then entry.temp_ref.broken = true end
     harness.beacon("prop_broken", { prop = "wall", kind = entry.kind, temp = entry.temp_ref ~= nil, by_player = (kart and kart.is_player) or false })
     audio.play("crate_break", 0.85)
+    fx.burst("debris", entry.x, entry.y + 1.2, entry.z)
     local mat = (entry.kind == "destructible_wood") and "wood" or "stone"
     for i = 1, 14 do
         local is_loot = (i <= 3)
@@ -888,36 +1023,186 @@ local function update_checkpoints_and_ranks(geom, total_laps)
                 k.last_cp_yaw = math.atan2(cp.fx, cp.fz)
                 if nxt == 1 then
                     k.lap = k.lap + 1
-                    if k.is_player then
+                    if k.is_player and not k.finished then
                         harness.beacon("lap", { lap = k.lap, total = total_laps, time = state.race_time, rank = k.rank })
                     end
                     -- Pit arch repairs lost voxel armor!
                     local restored = voxel_mesh.restore_from_blueprint(k)
-                    if k.is_player and restored > 0 then audio.play("repair", 0.65) end
+                    if k.is_player and restored > 0 then
+                        audio.play("repair", 0.65)
+                        fx.burst("repair", k.pos.x, k.pos.y + 0.6, k.pos.z)
+                    end
                     if k.lap > total_laps then
-                        k.finished = true
-                        if k.is_player then finish_race() end
+                        if not k.finished then
+                            k.finished = true
+                            state.finish_count = (state.finish_count or 0) + 1
+                            k.finish_pos = state.finish_count
+                            k.finish_time = state.race_time
+                            if k.is_player then finish_race() end
+                        end
                     elseif k.is_player then
                         audio.play("lap", 0.8)
+                        if k.lap == total_laps and total_laps > 1 then
+                            state.banner_key = "final_lap"
+                            state.banner_timer = 1.8
+                            harness.beacon("final_lap", { lap = k.lap })
+                        end
                     end
                 end
             end
-            k.progress = k.lap * 10000 + k.cp_idx * 100 - dist
+            k.progress = track_m and kart_progress(k, cps) or (k.lap * 10000 + k.cp_idx * 100 - dist)
         end
     end
 
-    -- Sort ranks 1..#karts
+    -- Sort ranks 1..#karts: finishers by crossing order, then by distance driven.
+    -- The player's place is frozen once they cross the line (the outro keeps simulating).
     local order = {}
     for i = 1, #karts do order[i] = karts[i] end
     table.sort(order, function(a, b)
         if a.eliminated ~= b.eliminated then return not a.eliminated end
+        local fa, fb = a.finish_pos, b.finish_pos
+        if fa or fb then
+            if fa and fb then return fa < fb end
+            return fa ~= nil
+        end
         return a.progress > b.progress
     end)
-    for r = 1, #order do order[r].rank = r end
+    for r = 1, #order do
+        local k = order[r]
+        if not (k.is_player and state.finished) then k.rank = r end
+    end
+end
+
+-- Catch-up band: bots far ahead of the player ease off, bots far behind push a little harder
+local function update_bot_pace(dt)
+    local p = player_kart
+    if not p or not track_m then return end
+    local blend = math.min(1, dt * 0.7)
+    for i = 1, #karts do
+        local k = karts[i]
+        if k.skill then
+            local target = k.skill
+            if not state.finished and not p.eliminated then
+                local gap = (k.progress or 0) - (p.progress or 0)
+                if gap > BAND_AHEAD then
+                    target = target * (1 - math.min(1, (gap - BAND_AHEAD) / BAND_AHEAD_SPAN) * BAND_AHEAD_CUT)
+                elseif gap < -BAND_BEHIND then
+                    target = target * (1 + math.min(1, (-gap - BAND_BEHIND) / BAND_BEHIND_SPAN) * BAND_BEHIND_ADD)
+                end
+            end
+            k.pace = (k.pace or 1) + (target - (k.pace or 1)) * blend
+        end
+    end
+end
+
+-- Slipstream: a kart tucked in close behind a rival charges a short turbo
+local function update_slipstream(dt)
+    for i = 1, #karts do
+        local k = karts[i]
+        local drafting = false
+        k.draft_cd = math.max(0, (k.draft_cd or 0) - dt)
+        if not k.eliminated and k.respawn_timer <= 0 and k.grounded and k.speed > 16 and k.draft_cd <= 0 then
+            local fx_, fz_ = math.sin(k.yaw), math.cos(k.yaw)
+            for j = 1, #karts do
+                local o = karts[j]
+                if o ~= k and not o.eliminated and o.respawn_timer <= 0 and o.speed > 12 then
+                    local dx, dz = o.pos.x - k.pos.x, o.pos.z - k.pos.z
+                    local along = dx * fx_ + dz * fz_
+                    if along > SLIP_MIN and along < SLIP_MAX and math.abs(dx * fz_ - dz * fx_) < SLIP_LAT
+                        and math.abs(o.pos.y - k.pos.y) < 2.0 then
+                        drafting = true
+                        break
+                    end
+                end
+            end
+        end
+        if drafting then
+            k.draft_t = (k.draft_t or 0) + dt
+            if k.draft_t >= SLIP_CHARGE then
+                k.draft_t = 0
+                k.draft_cd = SLIP_CD
+                k.boost_timer = math.max(k.boost_timer, 1.0)
+                k.boost_mult = math.max(k.boost_mult, 1.16)
+                if k.is_player then
+                    audio.play("boost", 0.45)
+                    harness.beacon("slipstream", { speed = k.speed })
+                end
+            end
+        else
+            k.draft_t = math.max(0, (k.draft_t or 0) - dt * 2.0)
+        end
+        k.drafting = drafting
+    end
+end
+
+-- WRONG WAY: the player drives against the current track segment for a while
+local function update_wrong_way(dt, cps)
+    local k = player_kart
+    if not k or not track_m or state.finished or k.eliminated or k.respawn_timer > 0 then
+        state.wrong_t = 0
+        return
+    end
+    local sg = track_m.seg[k.cp_idx]
+    local vx, vz = k.vel.x, k.vel.z
+    local v = math.sqrt(vx * vx + vz * vz)
+    local wrong = sg and v > 5.0 and (vx * sg.dx + vz * sg.dz) / v < -0.45
+    if wrong then
+        state.wrong_t = (state.wrong_t or 0) + dt
+        if state.wrong_t > WRONG_WAY_TIME then
+            if state.banner_key ~= "wrong_way" then harness.beacon("wrong_way", { cp = k.cp_idx }) end
+            state.banner_key = "wrong_way"
+            state.banner_timer = 0.4
+        end
+    else
+        state.wrong_t = 0
+    end
+end
+
+-- Rocket start: throttle (or a drift tap with throttle held) in the last ROCKET_WINDOW
+-- seconds of the countdown. Holding the pedal from the first beep does not count.
+local function rocket_boost(k, dur, mult)
+    k.boost_timer = math.max(k.boost_timer, dur)
+    k.boost_mult = math.max(k.boost_mult, mult)
+    k.speed = math.max(k.speed, 6.0)
+end
+
+local function sample_countdown_input()
+    local pin = input_adapter.sample()
+    local held = (pin.throttle or 0) > 0.5
+    if held and not state.cd_prev_th then state.cd_press = state.countdown end
+    if not held then state.cd_press = nil end
+    if pin.drift_pressed then state.cd_drift = state.countdown end
+    state.cd_prev_th = held
+    return held
+end
+
+local function apply_rocket_starts(held)
+    local p = player_kart
+    if p and not harness.autopilot and held then
+        local press_ok = state.cd_press and state.cd_press <= ROCKET_WINDOW
+        local tap_ok = state.cd_drift and state.cd_drift <= ROCKET_WINDOW
+        if press_ok or tap_ok then
+            rocket_boost(p, 1.1, 1.3)
+            audio.play("boost", 0.8)
+            fx.burst("boostpad", p.pos.x, p.pos.y + 0.3, p.pos.z)
+            state.banner_key = "rocket_start"
+            state.banner_timer = 1.2
+            harness.beacon("rocket_start", {})
+        end
+    end
+    if active_event.is_intro or active_event.mode == "derby" then return end
+    for i = 1, #karts do
+        local k = karts[i]
+        if not k.is_player and k.ai_role ~= "boss" and math.random() < 0.3 then
+            rocket_boost(k, 0.8, 1.18)
+        end
+    end
 end
 
 function M.update(dt)
-    if not state.active or state.paused or state.finished then return end
+    if not state.active or state.paused then return end
+    -- after the finish only the short outro keeps the world running
+    if state.finished and not state.outro_t then return end
     if camera_rig.step_hit_stop(dt) then return end
 
     if state.banner_timer > 0 then
@@ -935,6 +1220,7 @@ function M.update(dt)
     -- Countdown 3-2-1-GO
     if state.countdown > 0 then
         state.countdown = state.countdown - dt
+        local held = sample_countdown_input()
         local step = math.ceil(state.countdown)
         if step < state.countdown_step and step >= 1 then
             state.countdown_step = step
@@ -946,12 +1232,14 @@ function M.update(dt)
             state.banner_key = "go"
             state.banner_timer = 1.0
             harness.beacon("go", { mode = active_event.mode })
+            apply_rocket_starts(held)
             -- QA (?bk_give=meteor ...): hand the player a gadget at GO
             if harness.params.bk_give and weapons_db.WEAPONS[harness.params.bk_give] and player_kart then
                 player_kart.weapon = harness.params.bk_give
             end
-            -- QA (?bk_incoming=torpedo): a homing torpedo launched at the player shortly after GO
-            if harness.params.bk_incoming == "torpedo" then state.debug_incoming_t = 0.6 end
+            -- QA (?bk_incoming=torpedo): a homing torpedo launched at the player 4 s after GO
+            -- (once the portal loader overlay is gone, so the warning can be screenshotted)
+            if harness.params.bk_incoming == "torpedo" then state.debug_incoming_t = 4.0 end
         end
         update_markers(dt)
         update_player_audio()
@@ -968,9 +1256,11 @@ function M.update(dt)
             state.debug_incoming_t = nil
             local fx, fz = math.sin(player_kart.yaw), math.cos(player_kart.yaw)
             local shooter = karts[#karts] ~= player_kart and karts[#karts] or nil
-            pool_manager.spawn_projectile("torpedo",
+            local qa_t = pool_manager.spawn_projectile("torpedo",
                 vmath.vector3(player_kart.pos.x - fx * 35, player_kart.pos.y + 0.85, player_kart.pos.z - fz * 35),
                 player_kart.yaw, shooter, player_kart, 1.0)
+            -- the player starts mid-pack: fly through the grid behind and hit only the player
+            qa_t.target_only = true
         end
     end
 
@@ -1037,16 +1327,18 @@ function M.update(dt)
 
     -- Step all karts
     local player_in = input_adapter.sample()
-    if harness.autopilot and player_kart then
+    if (harness.autopilot or state.finished) and player_kart then
         -- QA autopilot: the AI drives the player kart (copy: AI output table is shared)
         local ai = ai_controller.compute_input(player_kart, karts, player_kart, ctx)
         for k, v in pairs(ai) do autopilot_in[k] = v end
         player_in = autopilot_in
     end
-    if not state.gameplay_started and (player_in.steer ~= 0 or player_in.throttle ~= 0 or player_in.drift or player_in.fire) then
+    if not state.gameplay_started and not state.finished and (player_in.steer ~= 0 or player_in.throttle ~= 0 or player_in.drift or player_in.fire) then
         state.gameplay_started = true
         poki.gameplay_start()
     end
+
+    if not is_derby then update_slipstream(dt) end
 
     for i = 1, #karts do
         local k = karts[i]
@@ -1058,11 +1350,23 @@ function M.update(dt)
             kin = auto_in
         end
 
-        if kin.fire or kin.fire_back then
+        -- (the finish-outro autopilot keeps the player's gadget)
+        if (kin.fire or kin.fire_back) and not (k.is_player and state.finished) then
             weapon_system.fire(k, kin.fire_back, karts, ctx)
         end
 
         kart_raycast.step(k, kin, dt, events_scratch)
+
+        -- Particle one-shots from the physics step (distance-culled inside fx.burst)
+        if events_scratch.landed then fx.burst("land", k.pos.x, k.pos.y + 0.25, k.pos.z) end
+        if events_scratch.boost_pad then fx.burst("boostpad", k.pos.x, k.pos.y + 0.3, k.pos.z) end
+        if events_scratch.respawned then fx.burst("respawn", k.pos.x, k.pos.y, k.pos.z) end
+        k.scrape_cd = math.max(0, (k.scrape_cd or 0) - dt)
+        if events_scratch.wall_hit and math.abs(k.speed) > 9 and k.scrape_cd <= 0 and events_scratch.wall_pos then
+            k.scrape_cd = 0.09
+            local wp = events_scratch.wall_pos
+            fx.burst("scrape", wp.x, wp.y, wp.z)
+        end
 
         check_ghost_hit(events_scratch.floor_id, k, "floor")
         check_ghost_hit(events_scratch.destructible_hit_id, k, "wall")
@@ -1084,6 +1388,8 @@ function M.update(dt)
                     if not k.was_bounce then
                         if k.is_player then harness.beacon("wall_bounce", { sub = entry.kind, speed = k.speed })
                         else state.bot_bounces = (state.bot_bounces or 0) + 1 end
+                        local hp = events_scratch.destructible_hit_pos
+                        if hp then fx.burst("impact", hp.x, hp.y, hp.z) end
                     end
                     k.bounced_now = true
                     k.speed = -math.max(6.0, math.abs(k.speed) * 0.4)
@@ -1168,8 +1474,11 @@ function M.update(dt)
     end
 
     -- Kart-to-kart impacts
-    kart_combat.resolve_kart_collisions(karts, function(spd)
-        camera_rig.trigger_shake(math.min(0.5, spd * 0.025), 0.14)
+    kart_combat.resolve_kart_collisions(karts, function(spd, a, b)
+        fx.burst("impact", (a.pos.x + b.pos.x) * 0.5, (a.pos.y + b.pos.y) * 0.5 + 0.8, (a.pos.z + b.pos.z) * 0.5)
+        if a.is_player or b.is_player then
+            camera_rig.trigger_shake(math.min(0.5, spd * 0.025), 0.14)
+        end
     end)
 
     -- Item boxes pickup & respawn
@@ -1186,6 +1495,7 @@ function M.update(dt)
                         b.active = false
                         b.timer = 4.0
                         msg.post(b.id, "disable")
+                        fx.burst("pickup", b.x, b.y, b.z)
                         weapon_system.start_roulette(k, b.first_intro and "torpedo" or nil)
                         break
                     end
@@ -1210,6 +1520,7 @@ function M.update(dt)
     if (state.flash or 0) > 0 then state.flash = math.max(0, state.flash - dt * 3.2) end
     pool_manager.update_sparks(dt)
     pool_manager.update_shards(dt, player_kart, function(mat_id)
+        if state.finished then return end -- rewards were already banked at the line
         state.looted_blocks[mat_id] = (state.looted_blocks[mat_id] or 0) + 1
         audio.play("coin", 0.55)
     end)
@@ -1227,13 +1538,17 @@ function M.update(dt)
         end
     else
         update_checkpoints_and_ranks(geom, active_event.laps or 3)
-        if active_event.mode == "boss" and boss_kart and boss_kart.boss_hits >= 3 then
+        if active_event.mode == "boss" and boss_kart and boss_kart.boss_hits >= 3 and not state.finished then
             player_kart.rank = 1
+            player_kart.finish_pos = nil
             finish_race()
         end
+        update_bot_pace(dt)
+        update_wrong_way(dt, geom.checkpoints)
     end
 
     camera_rig.update_race(player_kart, dt)
+    if state.outro_t then update_outro(dt) end
 end
 
 return M

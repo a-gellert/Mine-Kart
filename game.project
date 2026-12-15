@@ -33,6 +33,12 @@ max_count = 1024
 [mesh]
 max_count = 64
 
+[particle_fx]
+max_count = 320
+max_emitter_count = 512
+max_particle_count = 4096
+max_particle_buffer_count = 4096
+
 [input]
 game_binding = /input/game.input_bindingc
 

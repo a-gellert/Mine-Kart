@@ -10,6 +10,7 @@ local i18n = require("modules.i18n")
 local platform = require("modules.platform")
 local web_overlay = require("modules.web_overlay")
 local harness = require("modules.harness")
+local tracks_db = require("data.tracks_db")
 
 local function refresh_garage_kart()
     local slot = pool_manager.get_kart_slot(9)
@@ -38,6 +39,7 @@ local function enter_garage(self)
     race_manager.stop()
     input_adapter.reset()
     msg.post("@render:", "clear_color", { color = vmath.vector4(0.11, 0.16, 0.24, 1) })
+    msg.post("@render:", "atmosphere", tracks_db.atmosphere("garage"))
     msg.post("/hud#hud_race", "set_visible", { visible = false })
     msg.post("/results#results_popup", "set_visible", { visible = false })
     msg.post("/garage#garage_ui", "set_visible", { visible = true })
@@ -131,7 +133,9 @@ function on_message(self, message_id, message)
     elseif message_id == hash("show_results") then
         msg.post("/hud#hud_race", "set_visible", { visible = false })
         msg.post("/results#results_popup", "show_results", message)
-        harness.beacon("results", { rank = message.rank or 0, coins = message.coins or 0 })
+        local rs = race_manager.get_state()
+        harness.beacon("results", { rank = message.rank or 0, coins = message.coins or 0,
+            time = rs.final_time or 0, best = rs.best_time or 0, record = rs.new_record or false })
     elseif message_id == hash("refresh_garage_kart") then
         refresh_garage_kart()
     elseif message_id == hash("garage_ghost") then

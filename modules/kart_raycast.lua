@@ -22,6 +22,9 @@ local v_up   = vmath.vector3(0, 1, 0)
 local v_fwd  = vmath.vector3()
 local v_rgt  = vmath.vector3()
 
+local RAYS_PLAYER = { 0, -0.45, 0.45 }
+local RAYS_BOT = { 0 }
+
 local function clamp(x, a, b)
     return x < a and a or (x > b and b or x)
 end
@@ -126,7 +129,14 @@ end
 
 -- Update 1 kart step; returns events { landed, trick_boost, boost_pad, lava_burn, wall_hit_id, destructible_hit_id }
 function M.step(k, input, dt, events)
-    if k.eliminated then return end
+    events.respawned = false
+    events.wall_pos = nil
+    events.destructible_hit_pos = nil
+    if k.eliminated then
+        events.landed, events.trick_boost, events.boost_pad, events.lava_burn = false, false, false, false
+        events.destructible_hit_id, events.wall_hit, events.floor_id = nil, false, nil
+        return
+    end
     events.landed = false
     events.trick_boost = false
     events.boost_pad = false
@@ -157,6 +167,7 @@ function M.step(k, input, dt, events)
             k.invuln_timer = config.INVULN_AFTER_RESPAWN
             k.drifting = false
             k.drift_tier = 0
+            events.respawned = true
         end
         return
     end
@@ -251,7 +262,8 @@ function M.step(k, input, dt, events)
     end
 
     -- 3. Steering & 3-tier Drift
-    local v_max = k.stats.v_max * speed_mult * (k.drill_timer > 0 and 1.48 or k.boost_mult)
+    -- k.pace: bot skill x catch-up band set by the race manager (nil for the player = 1)
+    local v_max = k.stats.v_max * speed_mult * (k.pace or 1.0) * (k.drill_timer > 0 and 1.48 or k.boost_mult)
     local accel = k.stats.accel * (k.drill_timer > 0 and 1.8 or 1.0)
     local steer_in = clamp(input.steer or 0, -1, 1)
 
@@ -335,7 +347,7 @@ function M.step(k, input, dt, events)
     k.vel.z = k.vel.z + (target_vz - k.vel.z) * lat_blend
 
     -- 5. Front whisker raycasts (player gets 3 rays, bots get 1-2 rays) for wall slide & destructibles
-    local ray_angles = k.is_player and { 0, -0.45, 0.45 } or { 0 }
+    local ray_angles = k.is_player and RAYS_PLAYER or RAYS_BOT
     local ray_len = 1.95
     v_from.x, v_from.y, v_from.z = k.pos.x, k.pos.y + 0.75, k.pos.z
 
@@ -353,6 +365,7 @@ function M.step(k, input, dt, events)
                 -- If we don't smash through, KartCombat or caller handles bounce; if smashed, don't block!
             elseif w_hit.group == GRP_WALL then
                 events.wall_hit = true
+                events.wall_pos = w_hit.position
                 local nx, nz = w_hit.normal.x, w_hit.normal.z
                 local nlen = math.sqrt(nx * nx + nz * nz)
                 if nlen > 0.01 then

@@ -1,9 +1,19 @@
 #version 140
 
+// Voxel palette shading, fragment part (lighting comes from voxel_palette.vp): block "pixel"
+// texture on the world, voxel bevels on karts, animated water / lava / boost pads, distance fog
+// into the sky horizon.
+// Straight-line code with ONE hash on purpose: software renderers (and some mobile GPUs) run
+// every branch for every pixel, so the material effects are blended by the per-face flags
+// instead of branched, and the hash input is picked per material (texel / glint / lava crust).
+
 in highp vec4 var_position;
-in mediump vec3 var_normal;
-in mediump vec2 var_texcoord0;
+in highp vec4 var_q;
+in mediump vec3 var_e;
+in mediump vec4 var_mat;
 in mediump vec4 var_light;
+in mediump vec3 var_add;
+in mediump vec2 var_texcoord0;
 
 out vec4 out_fragColor;
 
@@ -12,53 +22,75 @@ uniform mediump sampler2D tex0;
 uniform fs_uniforms
 {
     mediump vec4 tint;
-    mediump vec4 fog_color;
-    mediump vec4 fog_params;
+    mediump vec4 fog_color;    // rgb = sky horizon
+    mediump vec4 fog_params;   // start, end, max amount, -
+    highp vec4 fx_params;      // x = time (s)
 };
+
+highp float hash12(highp vec2 p)
+{
+    highp vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+// Triangle wave in [-1, 1] with period 1 (cheap stand-in for sin)
+highp float tri(highp float x)
+{
+    return abs(fract(x) - 0.5) * 4.0 - 1.0;
+}
 
 void main()
 {
     vec4 base = texture(tex0, var_texcoord0);
+    float kart = var_position.w;
+    float water = var_mat.x;
+    float lava = var_mat.y;
+    float emis = var_mat.w;
+    highp float t = fx_params.x;
+    highp vec2 w = var_q.zw;   // world xz
 
-    vec3 n = normalize(var_normal);
-    vec3 l = normalize(var_light.xyz);
-    vec3 view_dir = normalize(-var_position.xyz);
+    // One hash per pixel: block texel / voxel (solids), sun glint cell (water), crust cell (lava)
+    highp vec2 hp = floor(var_q.xy) + floor(var_q.z) * (7.13 * kart);
+    hp = mix(hp, floor(w * 1.5) + floor(t * 3.0) * 1.7, water);
+    hp = mix(hp, floor(w * 1.2 + vec2(t * 0.35, t * 0.12)), lava);
+    float hn = hash12(hp);
 
-    // Warm sunset directional sunlight
-    float ndl = max(dot(n, l), 0.0);
-    vec3 key_sun = vec3(1.18, 1.00, 0.78) * ndl * 0.82;
+    // Kart voxels: darkened bevel on every voxel edge (var_e = 1 on the face-normal axis)
+    highp vec3 f = fract(var_q.xyz);
+    vec3 e = max(min(f, 1.0 - f), var_e);
+    float edge = (1.0 - smoothstep(0.035, 0.11, min(e.x, min(e.y, e.z)))) * kart;
 
-    // Cool sky/shadow bounce from the opposite side
-    vec3 fill_dir = normalize(vec3(-l.x, 0.35, -l.z));
-    float ndf = max(dot(n, fill_dir), 0.0);
-    vec3 fill_light = vec3(0.24, 0.30, 0.46) * ndf * 0.55;
+    float amp = mix(mix(0.08, 0.07, var_light.w), 0.07, kart) * (1.0 - emis) * (1.0 - water);
+    float shade = (1.0 + (hn - 0.5) * amp) * (1.0 - edge * 0.24 * (1.0 - emis));
+    vec3 lit = base.rgb * shade * min(tint.rgb, vec3(1.0)) * var_light.rgb;
 
-    // Hemisphere ambient (warm horizon sky, sandy ground bounce)
-    float hemi = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
-    vec3 ambient = mix(vec3(0.40, 0.34, 0.42), vec3(0.58, 0.56, 0.62), hemi);
+    // Water: rolling swell, travelling bands, twinkling sun glints, fresnel to the horizon colour
+    highp vec3 vp = var_position.xyz;
+    float dist = length(vp);
+    float swell = tri(w.x * 0.051 + t * 0.24) * tri(w.y * 0.043 - t * 0.175);
+    float band = step(0.93, fract((w.x * 0.6 + w.y * 0.35) * 0.25 + swell * 0.18 + t * 0.12));
+    float fr = 1.0 - max(dot(var_e, -vp) / max(dist, 0.001), 0.0);
+    lit *= 1.0 + swell * (water * 0.07 + lava * 0.2) - lava * 0.06;
+    lit = mix(lit, fog_color.rgb, fr * fr * fr * 0.55 * water);
 
-    // Crisp subtle specular sheen
-    vec3 h = normalize(l + view_dir);
-    float ndh = max(dot(n, h), 0.0);
-    float spec = pow(ndh, 32.0) * 0.14 * ndl;
+    // Lava: crust cells drifting over the glow; boost pads: travelling pulse
+    lit = mix(lit, vec3(0.32, 0.08, 0.04), step(0.8, hn) * 0.65 * lava);
+    lit *= 1.0 + 0.35 * var_mat.z * max(0.0, tri(t * 1.43 - (w.x + w.y) * 0.0875));
 
-    // Emissive rows (rows 14-15 -> GL v < 0.13) for lava, redstone, boost pads
-    float is_emissive = 1.0 - step(0.13, var_texcoord0.y);
+    // Sheen + kart rim (water: sun glints and bands instead)
+    lit += var_add * mix(1.0, band * 0.10 + step(0.975, hn) * 0.55, water);
 
-    vec3 lighting = ambient + key_sun + fill_light + vec3(spec);
-    lighting = mix(lighting, vec3(1.38, 1.32, 1.24), is_emissive);
+    // Soft highlight roll-off (bright ice / snow / sand no longer clip flat)
+    lit -= max(lit - vec3(0.82), vec3(0.0)) * (0.5 * (1.0 - emis));
 
     // Hit flash when tint.rgb > 1.0
-    vec3 flash = max(tint.rgb - vec3(1.0), vec3(0.0)) * 0.95;
-    vec3 lit = base.rgb * min(tint.rgb, vec3(1.0)) * lighting + flash;
+    lit += max(tint.rgb - vec3(1.0), vec3(0.0)) * 0.95;
 
-    // Horizon atmospheric fog
-    float dist = length(var_position.xyz);
-    float fog_start = fog_params.x;
-    float fog_end = max(fog_start + 1.0, fog_params.y);
-    float fog_t = clamp((dist - fog_start) / (fog_end - fog_start), 0.0, 1.0);
-    fog_t = fog_t * fog_t * fog_params.z;
-    lit = mix(lit, fog_color.rgb, fog_t * (1.0 - is_emissive * 0.65));
+    // Distance fog into the sky horizon
+    float fog_t = clamp((dist - fog_params.x) / max(1.0, fog_params.y - fog_params.x), 0.0, 1.0);
+    fog_t = fog_t * fog_t * (3.0 - 2.0 * fog_t) * fog_params.z;
+    lit = mix(lit, fog_color.rgb, fog_t * (1.0 - emis * 0.6));
 
     out_fragColor = vec4(lit, base.a * tint.w);
 }

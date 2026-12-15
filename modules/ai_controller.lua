@@ -1,5 +1,12 @@
--- 3 AI bot archetypes (Speedster, Rammer, Sniper) + Boss controller + soft rubber-banding.
+-- 3 AI bot archetypes (Speedster, Rammer, Sniper) + Boss controller.
+-- Pace / catch-up is a top-speed multiplier set by the race manager (kart.pace); this module
+-- only steers, drifts and decides when to use the held gadget.
+local weapons_db = require("data.weapons_db")
+
 local M = {}
+
+local LOOK_SHIFT = 14.0   -- m: how far the aim point may slide toward the checkpoint after next
+local PISTON_R = weapons_db.WEAPONS.piston.radius or 9.0
 
 local out_input = { steer = 0, throttle = 1, drift = false, drift_pressed = false, fire = false, fire_back = false }
 
@@ -104,6 +111,52 @@ local function derby_refuge(tiles, x, z)
     return 0, 0
 end
 
+-- Nearest live rivals around a kart: ahead (any distance in front), behind (+ lateral offset)
+local function scan_rivals(kart, all)
+    local fx, fz = math.sin(kart.yaw), math.cos(kart.yaw)
+    local ahead, behind, behind_lat, near = math.huge, math.huge, math.huge, math.huge
+    for i = 1, #all do
+        local o = all[i]
+        if o ~= kart and not o.eliminated and o.respawn_timer <= 0 then
+            local dx, dz = o.pos.x - kart.pos.x, o.pos.z - kart.pos.z
+            local d = math.sqrt(dx * dx + dz * dz)
+            local along = dx * fx + dz * fz
+            if d < near then near = d end
+            if along > 0 then
+                if d < ahead then ahead = d end
+            elseif d < behind then
+                behind, behind_lat = d, math.abs(dx * fz - dz * fx)
+            end
+        end
+    end
+    return ahead, behind, behind_lat, near
+end
+
+local GADGET_TIMEOUT = 9.0
+
+local function decide_fire(kart, all, dt, ctx)
+    kart.ai_hold = (kart.ai_hold or 0) + dt
+    if kart.ai_hold < (kart.ai_react or 0.6) then return false, false end
+    local w = kart.weapon
+    local timeout = kart.ai_hold > GADGET_TIMEOUT
+    if ctx.is_derby then return true, false end
+    local ahead, behind, behind_lat, near = scan_rivals(kart, all)
+    if w == "wall" or w == "lava" then
+        -- traps go behind: drop them when someone is right on our tail
+        return timeout or (behind < 26 and behind_lat < 4.5), false
+    elseif w == "piston" then
+        return timeout or near < PISTON_R * 0.85, false
+    elseif w == "torpedo" then
+        if ahead < 70 then return true, false end
+        if behind < 20 then return false, true end
+        return timeout, false
+    elseif w == "meteor" then
+        -- hits the leader: pointless while leading ourselves (it would pick the runner-up)
+        return (kart.rank or 1) > 1 or timeout, false
+    end
+    return true, false -- ender / drill: use right away
+end
+
 function M.compute_input(kart, all_karts, player_kart, ctx)
     out_input.steer = 0
     out_input.throttle = 1
@@ -151,11 +204,31 @@ function M.compute_input(kart, all_karts, player_kart, ctx)
         end
     else
         local cps = ctx.checkpoints
-        local nxt = (kart.cp_idx % #cps) + 1
+        local n_cp = #cps
+        local nxt = (kart.cp_idx % n_cp) + 1
         local cp = cps[nxt]
         -- Right perpendicular vector to checkpoint forward
         local rx, rz = -cp.fz, cp.fx
         local lat = kart.ai_offset or 0
+        -- Racing line: approaching a checkpoint, the aim point slides toward the one after it
+        -- (at most LOOK_SHIFT m, so the kart still passes inside the checkpoint radius)
+        local px, pz = cp.x + rx * lat, cp.z + rz * lat
+        local cp2 = cps[(nxt % n_cp) + 1]
+        local qx, qz = cp2.x - cp2.fz * lat, cp2.z + cp2.fx * lat
+        local dx0, dz0 = px - kart.pos.x, pz - kart.pos.z
+        local d0 = math.sqrt(dx0 * dx0 + dz0 * dz0)
+        local la = 8.0 + math.max(0, kart.speed) * 0.5
+        if d0 < la and not kart.is_player then -- (QA autopilot keeps its exact lane)
+            local w = math.min(0.6, (1 - d0 / la) * 0.9)
+            local sx, sz = qx - px, qz - pz
+            local sl = math.sqrt(sx * sx + sz * sz)
+            if sl > 0.01 then
+                local shift = math.min(sl, LOOK_SHIFT) * w
+                px, pz = px + sx / sl * shift, pz + sz / sl * shift
+            end
+        end
+        -- corner sharpness at the next checkpoint (0 straight .. 2 hairpin)
+        kart.ai_corner = 1 - (cp.fx * cp2.fx + cp.fz * cp2.fz)
 
         -- Archetype steering tweaks
         if kart.ai_role == "rammer" and player_kart and not player_kart.eliminated then
@@ -164,7 +237,7 @@ function M.compute_input(kart, all_karts, player_kart, ctx)
             if (dx * dx + dz * dz) < 180 then
                 tx, tz = player_kart.pos.x, player_kart.pos.z
             else
-                tx, tz = cp.x + rx * lat, cp.z + rz * lat
+                tx, tz = px, pz
             end
         elseif kart.ai_role == "boss" and kart.dash_t and player_kart and not player_kart.eliminated then
             -- Boss ram dash: charge straight at the player
@@ -183,10 +256,10 @@ function M.compute_input(kart, all_karts, player_kart, ctx)
             if best_box and not kart.weapon then
                 tx, tz = best_box.x, best_box.z
             else
-                tx, tz = cp.x + rx * lat, cp.z + rz * lat
+                tx, tz = px, pz
             end
         else
-            tx, tz = cp.x + rx * lat, cp.z + rz * lat
+            tx, tz = px, pz
         end
     end
 
@@ -199,37 +272,34 @@ function M.compute_input(kart, all_karts, player_kart, ctx)
     if avoid_steer then steer = avoid_steer end
     out_input.steer = steer
 
-    -- Speedster drifts around tight turns
-    if kart.ai_role == "speedster" and math.abs(err) > 0.45 and kart.speed > 18.0 then
-        out_input.drift = true
+    -- Drifting: speedsters slide every tight turn, snipers only real corners (turbo on exit)
+    if not ctx.is_derby and kart.speed > 18.0 and math.abs(err) > 0.45 then
+        if kart.ai_role == "speedster"
+            or (kart.ai_role == "sniper" and (kart.ai_corner or 0) > 0.45) then
+            out_input.drift = true
+        end
     end
 
-    -- Soft Rubber-Banding relative to player
-    local throttle = 0.94
-    if kart.is_player then
-        throttle = 1.0 -- QA autopilot / Pickaxe-Drill autopilot drive the player flat out
-    elseif ctx.is_intro then
-        throttle = 0.72 -- gentle pace for first 60s onboarding race!
-    elseif kart.ai_role == "boss" then
-        throttle = kart.windup_t and 0.45 or ((kart.boss_hits or 0) >= 2 and 1.0 or 0.98)
-    elseif player_kart and not ctx.is_derby then
-        local diff = kart.progress - player_kart.progress
-        if diff > 150 then -- > ~60m ahead
-            throttle = 0.88 -- -5% pace
-        elseif diff < -180 then
-            throttle = 1.06 -- +6% catchup
-        end
+    local throttle = 1.0
+    if kart.ai_role == "boss" then
+        throttle = kart.windup_t and 0.45 or 1.0
     end
     if derby_throttle then throttle = derby_throttle end
     out_input.throttle = throttle_force or math.min(1.0, throttle, throttle_cap)
 
-    -- Fire held gadget after a short natural delay
+    -- Held gadget: short reaction time, then wait for a useful moment (or give up and fire)
     if kart.weapon then
-        kart.ai_fire_delay = (kart.ai_fire_delay or (0.8 + math.random() * 1.4)) - (ctx.dt or 0.016)
-        if kart.ai_fire_delay <= 0 then
-            out_input.fire = true
-            kart.ai_fire_delay = nil
+        if kart.ai_wpn ~= kart.weapon then
+            kart.ai_wpn = kart.weapon
+            kart.ai_hold = 0
+            kart.ai_react = 0.5 + math.random() * 0.9
         end
+        local fire, back = decide_fire(kart, all_karts, ctx.dt or 0.016, ctx)
+        out_input.fire = fire
+        out_input.fire_back = back
+        if fire or back then kart.ai_wpn = nil end
+    else
+        kart.ai_wpn = nil
     end
 
     return out_input

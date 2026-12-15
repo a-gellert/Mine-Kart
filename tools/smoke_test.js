@@ -78,7 +78,10 @@ class CDP {
       } else if (msg.method === "Runtime.consoleAPICalled") {
         const text = (msg.params.args || []).map((a) => a.value ?? a.description ?? "").join(" ");
         this.logs.push(`[${msg.params.type}] ${text}`);
-        if (msg.params.type === "error" || /ERROR:(SCRIPT|GAMESYS|PHYSICS|RENDER|GRAPHICS|RESOURCE)/i.test(text)) {
+        // GameAnalytics ships only Android keys; the web debug bundle (full dependency list) logs a
+        // harmless missing-key error at boot. Release web builds do not include the extension.
+        const knownHarmless = /GAMEANALYTICS: No gameanalytics.game_key set/.test(text);
+        if (!knownHarmless && (msg.params.type === "error" || /ERROR:(SCRIPT|GAMESYS|PHYSICS|RENDER|GRAPHICS|RESOURCE)/i.test(text))) {
           this.errors.push(text);
         }
       } else if (msg.method === "Runtime.exceptionThrown") {
@@ -477,6 +480,7 @@ async function driveEvent(cdp, run, baseUrl, ev, opts = {}) {
     const evs = await cdp.eval("window.__bk ? window.__bk.events : []");
     return (evs || []).find((e) => e.kind === "finish");
   }, RACE_TIMEOUT_S * 1000, `${ev.id} finish`));
+  if (fin && opts.onFinish) await opts.onFinish(fin);
   const evs = (await cdp.eval("window.__bk ? window.__bk.events : []")) || [];
   const laps = evs.filter((e) => e.kind === "lap");
   const respawns = evs.filter((e) => e.kind === "respawn");
@@ -508,9 +512,15 @@ async function driveEvent(cdp, run, baseUrl, ev, opts = {}) {
     const want = start.laps + 1;
     run.check(fin.lap === want, `${ev.id}: finished on lap counter ${fin.lap}, expected ${want}`);
     run.check(laps.length === start.laps, `${ev.id}: ${laps.length} lap beacons, expected ${start.laps}`);
+    if (start.laps > 1) run.check(evs.some((e) => e.kind === "final_lap"), `${ev.id}: no FINAL LAP banner`);
+    summary.slipstreams = evs.filter((e) => e.kind === "slipstream").length;
   }
   const res = await run.step(`${ev.id}: results popup`, () => waitBeacon(cdp, "results", 0, 8000));
   if (res) run.check(res.rank === fin.rank, `${ev.id}: results rank ${res.rank} != finish rank ${fin.rank}`);
+  if (res && ev.mode === "cup") {
+    run.check(res.time > 0 && res.best > 0 && res.best <= res.time + 0.001,
+      `${ev.id}: results time ${res.time} / best ${res.best}`);
+  }
   await sleep(500);
   await run.shot(cdp, `full_${ev.id}_results.png`);
   const since = await beaconCount(cdp);
@@ -792,13 +802,15 @@ async function suiteGadgets(baseUrl, port) {
     const { cdp, close } = await launchChrome(port);
     try {
       await setViewport(cdp, 1280, 720);
-      await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1&bk_event=atoll&bk_incoming=torpedo" });
+      await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1&bk_event=atoll&bk_incoming=torpedo&bk_nohazards=1" }); // no roadside barrels/crates in the torpedo path
       await run.step("race_start", () => waitBeacon(cdp, "race_start", 0, 60000));
-      await waitCanvasVisible(cdp).catch(() => {});
       await run.step("go", () => waitBeacon(cdp, "go", 0, 20000));
+      // the portal loader overlay (remote Playgama Bridge v2) fades 2-3 s after GO; the QA torpedo
+      // launches 4 s (game time) after GO
+      await waitCanvasVisible(cdp, 10000).catch(() => {});
       const inc = await run.step("incoming torpedo warning", () => waitFor(async () => {
         const s = await gameState(cdp); return s && s.incoming === "torpedo" ? { dist: +s.incoming_dist.toFixed(1) } : null;
-      }, 4000, "state.incoming == torpedo"));
+      }, 10000, "state.incoming == torpedo"));
       if (inc) await run.shot(cdp, "gadgets_incoming_torpedo.png", { ground: SKY_COLORS });
       const hit = await run.step("torpedo hits -> blast + flash", () => waitFor(async () => {
         const s = await gameState(cdp);
@@ -997,7 +1009,161 @@ async function suiteLayout(baseUrl, port) {
   return run;
 }
 
-const SUITES = { quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers, audio: suiteAudio, gadgets: suiteGadgets, boss: suiteBoss, onboarding: suiteOnboarding, layout: suiteLayout };
+// Perf probe: real frames per second (requestAnimationFrame) and race seconds per real second,
+// in the garage, on the grid and while driving. --only atoll,canyon,... picks the tracks.
+async function suitePerf(baseUrl, port) {
+  const runs = [];
+  const tracks = ONLY.length ? ONLY : ["atoll"];
+  for (const tr of tracks) {
+    const run = new Run("perf_" + tr);
+    const { cdp, close } = await launchChrome(port);
+    try {
+      const [vw, vh] = (arg("vp", "1280x720")).split("x").map(Number);
+      await setViewport(cdp, vw, vh);
+      await cdp.send("Page.navigate", { url: baseUrl + `?bk_test=1&bk_event=${tr}` + (arg("extra", "") ? "&" + arg("extra", "") : "") });
+      await run.step("race_start", () => waitBeacon(cdp, "race_start", 0, 60000));
+      // grid: same camera every run (countdown), comparable between builds
+      await cdp.eval("window.__pg={n:0,t0:performance.now(),on:true};(function f(){if(!window.__pg.on)return;window.__pg.n++;requestAnimationFrame(f);})()");
+      await run.step("go", () => waitBeacon(cdp, "go", 0, 30000));
+      const g = await cdp.eval("(function(){var p=window.__pg;p.on=false;return {n:p.n,ms:performance.now()-p.t0};})()");
+      const gmsg = `grid: ${(g.n / (g.ms / 1000)).toFixed(1)} fps (${g.n} frames)`;
+      console.log("   " + gmsg);
+      (run.summaries = run.summaries || []).push(gmsg);
+      await key(cdp, "keyDown", "w", "KeyW", 87);
+      await sleep(1500);
+      const measure = async (label) => {
+        await cdp.eval("window.__pf={n:0,t0:performance.now(),on:true};(function f(){if(!window.__pf.on)return;window.__pf.n++;requestAnimationFrame(f);})()");
+        await cdp.send("Performance.enable").catch(() => {});
+        const pm = async () => Object.fromEntries(((await cdp.send("Performance.getMetrics").catch(() => ({ metrics: [] }))).metrics || []).map((m) => [m.name, m.value]));
+        const m0 = await pm();
+        const s0 = await gameState(cdp);
+        const t0 = Date.now();
+        await sleep(4000);
+        const r = await cdp.eval("(function(){var p=window.__pf;p.on=false;return {n:p.n,ms:performance.now()-p.t0};})()");
+        const s1 = await gameState(cdp);
+        const real = (Date.now() - t0) / 1000;
+        const fps = r.n / (r.ms / 1000);
+        const ratio = s0 && s1 ? (s1.time - s0.time) / real : 0;
+        const m1 = await pm();
+        const cpu = (k) => ((m1[k] || 0) - (m0[k] || 0)) / real;
+        const msg = `${label}: ${fps.toFixed(1)} fps, race ${ratio.toFixed(2)} s/s, speed ${s1 ? s1.speed.toFixed(1) : "?"}, main-thread script ${(cpu("ScriptDuration") * 100).toFixed(0)}% task ${(cpu("TaskDuration") * 100).toFixed(0)}%, 3D scale ${await cdp.eval("window.__bk_res")}`;
+        console.log("   " + msg);
+        (run.summaries = run.summaries || []).push(msg);
+      };
+      await measure("driving");
+      await run.shot(cdp, `perf_${tr}.png`);
+      await key(cdp, "keyUp", "w", "KeyW", 87);
+    } catch (e) {
+      run.failures.push("fatal: " + e.message);
+    } finally {
+      run.errors = cdp.errors;
+      run.beacons = [];
+      await close();
+    }
+    runs.push(run);
+  }
+  return runs;
+}
+
+// Debug probe for one scenario: polls window.__bk.state every 50 ms for N seconds after GO
+async function suiteProbe(baseUrl, port) {
+  const run = new Run("probe");
+  const { cdp, close } = await launchChrome(port);
+  try {
+    await setViewport(cdp, 1280, 720);
+    await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1&" + arg("extra", "bk_event=atoll") });
+    await run.step("race_start", () => waitBeacon(cdp, "race_start", 0, 60000));
+    console.log("   top element:", await cdp.eval("(function(){var e=document.elementFromPoint(innerWidth/2,innerHeight/2);if(!e)return 'none';var p=e;var chain=[];while(p&&chain.length<6){chain.push(p.tagName+'#'+(p.id||'')+'.'+(typeof p.className==='string'?p.className:''));p=p.parentElement;}return chain.join(' < ');})()"));
+    if (arg("js", "")) console.log("   js:", JSON.stringify(await cdp.eval(arg("js", ""))));
+    await run.step("go", () => waitBeacon(cdp, "go", 0, 30000));
+    const keys = arg("keys", "time,incoming,incoming_dist,flash,speed").split(",");
+    const t0 = Date.now();
+    let last = "";
+    while (Date.now() - t0 < +arg("secs", "4") * 1000) {
+      const s = await gameState(cdp);
+      const ov = await cdp.eval("!!document.getElementById('loading-overlay')");
+      const line = (s ? keys.map((k) => `${k}=${typeof s[k] === "number" ? s[k].toFixed(2) : s[k]}`).join(" ") : "no state") + ` overlay=${ov}`;
+      if (line !== last) console.log(`   +${Date.now() - t0}ms ${line}`);
+      last = line;
+      await sleep(50);
+    }
+  } catch (e) {
+    run.failures.push("fatal: " + e.message);
+  } finally {
+    run.errors = cdp.errors;
+    run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+    await close();
+  }
+  return run;
+}
+
+// Race logic: rocket start (pedal in the last 0.9 s of the countdown), WRONG WAY when
+// reversing against the track, then an autopilot race: FINISH outro -> results with time/best
+async function suiteRace(baseUrl, port) {
+  const runs = [];
+  {
+    const run = new Run("race:start");
+    const { cdp, close } = await launchChrome(port);
+    try {
+      await setViewport(cdp, 1280, 720);
+      await cdp.send("Page.navigate", { url: baseUrl + "?bk_test=1&bk_event=atoll&bk_nohazards=1" });
+      await run.step("race_start", () => waitBeacon(cdp, "race_start", 0, 60000));
+      await run.step("countdown window", () => waitFor(async () => {
+        const s = await gameState(cdp);
+        return s && s.countdown > 0.1 && s.countdown < 0.6 ? { cd: +s.countdown.toFixed(2) } : null;
+      }, 20000, "countdown in the rocket window"));
+      await key(cdp, "keyDown", "w", "KeyW", 87);
+      await run.step("rocket start", () => waitBeacon(cdp, "rocket_start", 0, 4000));
+      await sleep(1800);
+      await key(cdp, "keyUp", "w", "KeyW", 87);
+      await waitCanvasVisible(cdp, 10000).catch(() => {});
+      await key(cdp, "keyDown", "s", "KeyS", 83);
+      const ww = await run.step("wrong way banner", () => waitBeacon(cdp, "wrong_way", 0, 12000));
+      if (ww) {
+        await sleep(300);
+        await run.shot(cdp, "race_wrong_way.png", { ground: SKY_COLORS });
+      }
+      await key(cdp, "keyUp", "s", "KeyS", 83);
+      const st = await gameState(cdp);
+      run.check(st && st.banner === "wrong_way", `banner should still read WRONG WAY (got ${st && st.banner})`);
+    } catch (e) {
+      run.failures.push("fatal: " + e.message);
+    } finally {
+      run.errors = cdp.errors;
+      run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+      await close();
+    }
+    runs.push(run);
+  }
+  {
+    const run = new Run("race:finish");
+    const { cdp, close } = await launchChrome(port);
+    try {
+      await setViewport(cdp, 1280, 720);
+      let outroShot = false;
+      const s = await driveEvent(cdp, run, baseUrl, { id: "atoll", mode: "cup", track: "atoll" }, {
+        laps: 2, speed: 2,
+        onFinish: async () => {
+          const st = await gameState(cdp);
+          outroShot = !!(st && st.outro);
+          if (outroShot) await run.shot(cdp, "race_finish_outro.png", { ground: SKY_COLORS });
+        },
+      });
+      run.check(outroShot, "no finish outro after crossing the line (results came up at once)");
+      if (s) console.log(`  info finish rank=${s.rank} time=${s.gameTime} slipstreams=${s.slipstreams}`);
+    } catch (e) {
+      run.failures.push("fatal: " + e.message);
+    } finally {
+      run.errors = cdp.errors;
+      run.beacons = (await cdp.eval("window.__bk ? window.__bk.events : []").catch(() => [])) || [];
+      await close();
+    }
+    runs.push(run);
+  }
+  return runs;
+}
+
+const SUITES = { race: suiteRace, quick: suiteQuick, props: suiteProps, full: suiteFull, fx: suiteFx, markers: suiteMarkers, audio: suiteAudio, gadgets: suiteGadgets, boss: suiteBoss, onboarding: suiteOnboarding, layout: suiteLayout, perf: suitePerf, probe: suiteProbe };
 
 async function main() {
   if (!fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {
