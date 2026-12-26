@@ -1,0 +1,6 @@
+name: "track_snow"
+instances {
+  id: "track"
+  prototype: "/app/tracks/snow.go"
+}
+scale_along_z: 0

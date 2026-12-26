@@ -1,0 +1,4 @@
+sound: "/art/audio/engine.ogg"
+looping: 1
+group: "master"
+gain: 1.0

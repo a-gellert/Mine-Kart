@@ -1,0 +1,73 @@
+name: "pad"
+tags: "model"
+vertex_program: "/art/materials/pad.vp"
+fragment_program: "/art/materials/pad.fp"
+vertex_space: VERTEX_SPACE_LOCAL
+vertex_constants {
+  name: "mtx_view"
+  type: CONSTANT_TYPE_VIEW
+}
+vertex_constants {
+  name: "mtx_proj"
+  type: CONSTANT_TYPE_PROJECTION
+}
+vertex_constants {
+  name: "time"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0
+    y: 1
+    z: 0
+    w: 0
+  }
+}
+vertex_constants {
+  name: "sun_dir"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: -0.45
+    y: 0.78
+    z: 0.42
+    w: 0
+  }
+}
+vertex_constants {
+  name: "fog_color"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.7
+    y: 0.88
+    z: 1
+    w: 1
+  }
+}
+vertex_constants {
+  name: "fog_sun"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1
+    y: 0.95
+    z: 0.85
+    w: 1
+  }
+}
+vertex_constants {
+  name: "fog_params"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 60
+    y: 700
+    z: 0.9
+    w: 1.2
+  }
+}
+fragment_constants {
+  name: "time"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0
+    y: 1
+    z: 0
+    w: 0
+  }
+}

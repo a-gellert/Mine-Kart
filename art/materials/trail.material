@@ -1,0 +1,8 @@
+name: "trail"
+tags: "glow"
+vertex_program: "/art/materials/trail.vp"
+fragment_program: "/art/materials/trail.fp"
+vertex_constants {
+  name: "view_proj"
+  type: CONSTANT_TYPE_VIEWPROJ
+}

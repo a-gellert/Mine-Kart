@@ -1,0 +1,6 @@
+name: "track_beach"
+instances {
+  id: "track"
+  prototype: "/app/tracks/beach.go"
+}
+scale_along_z: 0

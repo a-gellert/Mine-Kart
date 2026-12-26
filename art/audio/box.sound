@@ -1,0 +1,4 @@
+sound: "/art/audio/box.ogg"
+looping: 0
+group: "master"
+gain: 1.0

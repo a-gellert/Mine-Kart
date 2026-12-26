@@ -1,0 +1,6 @@
+name: "track_mine"
+instances {
+  id: "track"
+  prototype: "/app/tracks/mine.go"
+}
+scale_along_z: 0

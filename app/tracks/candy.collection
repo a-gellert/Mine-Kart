@@ -1,0 +1,6 @@
+name: "track_candy"
+instances {
+  id: "track"
+  prototype: "/app/tracks/candy.go"
+}
+scale_along_z: 0

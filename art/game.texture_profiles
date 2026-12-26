@@ -1,0 +1,64 @@
+path_settings {
+  path: "/art/textures/**"
+  profile: "tiles"
+}
+path_settings {
+  path: "/art/tracks/**"
+  profile: "maps"
+}
+path_settings {
+  path: "/art/ui/icons.atlas"
+  profile: "icons"
+}
+path_settings {
+  path: "**"
+  profile: "plain"
+}
+profiles {
+  name: "tiles"
+  platforms {
+    os: OS_ID_GENERIC
+    formats {
+      format: TEXTURE_FORMAT_RGB
+      compressor: "BasisU"
+      compressor_preset: "BASISU_MEDIUM"
+    }
+    mipmaps: true
+  }
+}
+profiles {
+  name: "maps"
+  platforms {
+    os: OS_ID_GENERIC
+    formats {
+      format: TEXTURE_FORMAT_LUMINANCE
+      compressor: "Uncompressed"
+      compressor_preset: "UNCOMPRESSED"
+    }
+    mipmaps: false
+  }
+}
+profiles {
+  name: "plain"
+  platforms {
+    os: OS_ID_GENERIC
+    formats {
+      format: TEXTURE_FORMAT_RGBA
+      compressor: "Uncompressed"
+      compressor_preset: "UNCOMPRESSED"
+    }
+    mipmaps: false
+  }
+}
+profiles {
+  name: "icons"
+  platforms {
+    os: OS_ID_GENERIC
+    formats {
+      format: TEXTURE_FORMAT_RGBA
+      compressor: "BasisU"
+      compressor_preset: "BASISU_HIGH"
+    }
+    mipmaps: false
+  }
+}

@@ -1,52 +1,63 @@
-# Block Kart: Crash & Craft 3D
+# Лапы на руль (Turbo Paws)
 
-Arcade 3D voxel kart racer with vehicular combat, destructible tracks, and live $9 \times 7 \times 13$ voxel kart crafting, built with Defold 3D (Lua) for Poki, CrazyGames, and Yandex Games.
+Аркадные 3D-гонки на картах со зверями: дрифт с тремя ступенями искр, предметы, трюки на трамплинах, прокачка. Сделано на Defold 1.14, выходит в вебе: Яндекс Игры и другие площадки через Playgama Bridge, отдельная сборка для Poki. На русском игра называется «Лапы на руль», на остальных языках Turbo Paws.
 
-## Key Features
-- **Zero-Friction Start:** Launches directly onto the starting grid of Race 1 (*Tropical Atoll*) with an Item Box and rival kart right ahead.
-- **Voxel Craft ($9 \times 7 \times 13$, 9 voxels per Minecraft block face):** Indestructible central core + up to 36 functional blocks (`Wood`, `Stone`, `Obsidian`, `Slime`, `TNT`, `Blue Ice`, `Redstone`) with Mirror-X and 3 auto-build presets (`Speedster`, `Tank`, `Drifter`).
-- **Live Voxel Destruction & Comeback:** Armor voxels shatter into pooled 3D shards on impact, reducing total mass $M_{\text{total}}$ and boosting acceleration & handling dynamically.
-- **Raycast 3D Terrain Physics:** Static `.gltf` track meshes + `physics.raycast()` across `road`, `sand`, `ice`, `boost`, `lava`, `wall`, and `destructible` collision groups, plus 3-tier Drift Turbo and ramp tricks.
-- **3 Game Modes & 4 Biomes:**
-  - *Crash Cup* (3 laps, 8 karts) across *Tropical Atoll*, *Canyon Mine*, *Ice Peaks*, and *Lava Caldera*.
-  - *Voxel Derby* (6 karts, 25 independent collapsible floor tiles).
-  - *Boss Duel* (1v1 vs *Obsidian Bulldozer* every 4th race).
-- **7 Position-Weighted Gadgets:** Instant Wall, Lava Bucket, Piston Pulse, Creeper Torpedo, Ender Throw, Pickaxe-Drill, and Obsidian Meteor.
-- **Desktop & Mobile (Web/Android):** Keyboard (`WASD`/Arrows, `Shift`/`Space`, `E`/`F`/LMB), gamepad, and a multi-touch HUD with auto-throttle and swipe-down reverse fire; EN / RU / PT / TR localization.
+## Что внутри
 
-## Asset & Build Pipeline
+- 6 трасс по 3 круга, у каждой есть зеркальный вариант: пляж, джунгли, сладкая долина, снежный пик, шахта с лавой, ночной город.
+- 5 кубков в трёх классах скорости, быстрая гонка, заезд на время с призраком и медалями.
+- 8 гонщиков со своими приёмами, 8 картов, 12 красок, 7 следов за колёсами. Мотор, разгон, шины и турбо качаются до 5 уровня.
+- Задания, подарок за заход, магазин, таблица рекордов, 6 языков, клавиатура, геймпад и касания.
+
+## Сборка
+
 ```bash
-node tools/gen_assets.js        # models, tracks (tracks_generated.lua), palette, UI, SFX
-node tools/gen_entities.js      # kart collections, track / decor game objects
-node tools/gen_fx_entities.js   # FX & pickup game objects
-node tools/check_i18n.js        # EN / RU / PT / TR key parity
-node tools/build_web.js         # debug HTML5 bundle -> dist/html5 (Defold Bob)
-node tools/build_release.js --target poki     # release -> poki.zip (< 8 MB check)
-node tools/build_release.js --target bridge   # release -> web_bridge_release.zip
+python tools/kart/build.py bridge --zip     # turbo_paws_yandex.zip
+python tools/kart/build.py poki --zip       # turbo_paws_poki.zip
+python tools/kart/build.py bridge --debug   # отладочная, dist/web/bridge_debug
 ```
-`build_release.js` switches `game.project` to the portal template/SDK for the build and always restores it (`tools/build_poki.py` / `build_bridge.py` do the same when Python is available).
 
-Native Android/iOS builds link Unity Ads through DefVideoAds 4.21.1. See [`docs/UNITY_ADS.md`](docs/UNITY_ADS.md) for Game ID and placement setup, test mode, and the runtime API.
+Нужны Python 3, установленный Defold и интернет (библиотеки площадок). Другие ключи описаны в начале [build.py](tools/kart/build.py).
 
-GameAnalytics 5.0.0 is used for progression, resource and ad analytics. See [`docs/ANALYTICS.md`](docs/ANALYTICS.md) for the configured platform keys, the events sent automatically, and the safety wrapper API.
+В основной архив входит только пляж. Остальные пять трасс лежат рядом с `index.html`, в `packs/<трасса>.zip`: игра докачивает их, пока идёт гонка, поэтому первый запуск весит вдвое меньше.
 
-## Headless smoke tests (Chrome + CDP)
-The game publishes QA beacons to `window.__bk` (`modules/harness.lua`), so tests wait for game events instead of sleeping; they also work on release bundles.
+## Где что лежит
+
+| Папка | Что в ней |
+|---|---|
+| `src/sim` | правила гонки без движка: физика, соперники, предметы. Проверяются в LuaJIT |
+| `src/game`, `src/view` | сцена, камера, эффекты, загрузка трасс |
+| `src/ui` | меню, экран гонки, окна |
+| `src/data` | баланс, товары, языки. `src/data/gen` создаётся скриптами, руками не править |
+| `src/meta`, `src/platform` | сохранение, награды, реклама, покупки, звук |
+| `app` | коллекции и скрипты Defold |
+| `art` | модели, текстуры, свет, звук, картинки интерфейса |
+| `webres/web` | шаблоны страницы и настройки Playgama Bridge |
+| `tools/kart` | сборка, генераторы и проверки |
+| `store` | тексты, обложки и снимки для витрины |
+
+Модели, трассы, свет и иконки делает Blender 5.2 без окна по скриптам из `tools/kart/blender`. Готовые файлы уже в репозитории, Blender нужен, только если что-то менять:
+
 ```bash
-node tools/smoke_test.js                    # quick: start -> drive/fire -> pause -> garage ghost/place -> preset -> mobile
-node tools/smoke_test.js --suite full       # autopilot through every track & mode -> results -> garage
-node tools/smoke_test.js --suite props      # broken walls / collapsed bridge: colliders off, ravine detour
-node tools/smoke_test.js --suite fx         # drift tiers, turbo flame, fire shield
-node tools/smoke_test.js --suite markers    # shortcut arrows, meteor warning ring
-node tools/smoke_test.js --suite audio      # WAV clipping / loop seams, engine pitch, pause mute
-node tools/smoke_test.js --suite gadgets    # incoming torpedo banner, blast flash, roadside loot
-node tools/smoke_test.js --suite boss       # boss phases, ram dash, trophy -> RAM preset
-node tools/smoke_test.js --suite onboarding # first 60 s: instant race -> garage pulses -> race 2
-node tools/smoke_test.js --suite layout     # 16:9 / 21:9 / 4:3 / phone + safe area
-node tools/smoke_test.js --bundle "dist/html5_poki/Block Kart 3D" --block-sdk 1   # release, SDK blocked
+blender -b --factory-startup --python tools/kart/blender/build_karts.py     # карты и гонщики
+bash tools/kart/track.sh beach                                              # трасса и её свет, 2–4 минуты
+python tools/kart/tracks.py && python tools/kart/objects.py                 # файлы Defold для них
 ```
-Screenshots and `report_<suite>.json` go to `build/smoke`. QA URL flags: `bk_test`, `bk_event`, `bk_autopilot`, `bk_speed`, `bk_laps`, `bk_lane`, `bk_break`, `bk_give`, `bk_incoming`, `bk_boss_hits`, `bk_nopin`, `bk_solo`, `bk_nohazards`.
 
-See `docs/GAME_DESIGN.md` for full architecture, voxel specs, and balance formulas; `docs/MVP_PLAN.md` for the task log.
+## Проверки
 
-Store listing & ASO: `docs/aso/ASO_GOOGLE_PLAY.md` (40 locales, title/short/full + mid/low keywords) and `docs/aso/google_play_keywords.csv`.
+```bash
+luajit tools/kart/check_lua.lua        # синтаксис
+luajit tools/kart/check_lang.lua       # ключи всех языков
+luajit tools/kart/test_meta.lua        # монеты, кубки, покупки
+luajit tools/kart/test_race.lua beach  # гонки восьми соперников без картинки
+node tools/kart/play.js dist/web/bridge_debug dist/play   # сценарии в невидимом браузере, со снимками
+```
+
+## Выпуск
+
+Порядок действий для Яндекс Игр: [docs/RELEASE_YANDEX.md](docs/RELEASE_YANDEX.md). Источники звука и музыки: [art/audio/CREDITS.md](art/audio/CREDITS.md). Шрифт Rubik, лицензия OFL: [OFL-Rubik.txt](tools/kart/ui_src/OFL-Rubik.txt).
+
+## Прежний прототип
+
+До этой версии в репозитории был прототип Block Kart с рекламой Unity и аналитикой для Android. Последний коммит с ним: `762da34`. От него остались папки `release_build` со сборками для Android и `store_assets` с картинками для Google Play.

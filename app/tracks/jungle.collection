@@ -1,0 +1,6 @@
+name: "track_jungle"
+instances {
+  id: "track"
+  prototype: "/app/tracks/jungle.go"
+}
+scale_along_z: 0

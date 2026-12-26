@@ -1,0 +1,47 @@
+#version 140
+
+// Scenery: the final colour is in the vertices. texcoord0: bend in the wind, phase (0.9 and more = jumps for joy).
+in highp vec4 position;
+in mediump vec4 color;
+in mediump vec2 texcoord0;
+
+out mediump vec4 var_color;
+out mediump vec4 var_fog;
+
+uniform vs_uniforms
+{
+    highp mat4 mtx_view;
+    highp mat4 mtx_proj;
+    highp vec4 time;        // x: seconds, y: strength of the wind
+    mediump vec4 sun_dir;   // towards the sun
+    mediump vec4 fog_color; // horizon
+    mediump vec4 fog_sun;   // horizon on the side of the sun
+    highp vec4 fog_params;  // x: start, y: end, z: strongest, w: curve
+};
+#include "/art/materials/fog.glsl"
+
+void main()
+{
+    vec3 p = position.xyz;
+    var_color = color;
+    if (texcoord0.y < -0.5) {
+        // falling water: light streaks that run down
+        float flow = max(sin(p.y * 1.7 + time.x * 8.0 + sin(p.x * 1.9 + p.z * 1.3) * 2.5), 0.0);
+        var_color.rgb = mix(color.rgb, vec3(0.97, 1.0, 1.0), flow * 0.6);
+    } else if (texcoord0.x < -0.5) {
+        // running light: lava falls, ring lights, signs; texcoord0.y is the phase (0..0.9 = one turn)
+        var_color.rgb *= 0.84 + 0.3 * sin(time.x * 4.5 + texcoord0.y * 6.981);
+    } else if (texcoord0.y > 0.9) {
+        float h = fract(floor(p.x * 0.5) * 0.37 + floor(p.z * 0.5) * 0.71);
+        p.y += abs(sin(time.x * (4.5 + h * 2.0) + h * 20.0)) * 0.28;
+    } else {
+        float a = time.x * 1.7 + (p.x + p.z) * 0.12 + texcoord0.y * 6.0;
+        float b = (sin(a) + 0.4 * sin(a * 2.3 + 1.0)) * texcoord0.x * time.y;
+        p.x += b * 0.34;
+        p.z += b * 0.18;
+        p.y -= abs(b) * 0.05;
+    }
+    var_fog = haze(p, eye_of(mtx_view));
+    var_fog.a *= mix(0.55, 1.0, color.a); // what glows is seen further
+    gl_Position = mtx_proj * (mtx_view * vec4(p, 1.0));
+}

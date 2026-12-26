@@ -1,0 +1,6 @@
+mesh: "/art/models/karts/dragster.glb"
+name: "{{NAME}}"
+materials {
+  name: "default"
+  material: "/art/materials/kart.material"
+}

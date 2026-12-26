@@ -1,0 +1,6 @@
+mesh: "/art/models/items/fire.glb"
+name: "{{NAME}}"
+materials {
+  name: "default"
+  material: "/art/materials/flame.material"
+}

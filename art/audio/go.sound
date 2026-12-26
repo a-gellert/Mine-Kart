@@ -1,0 +1,4 @@
+sound: "/art/audio/go.ogg"
+looping: 0
+group: "master"
+gain: 1.0

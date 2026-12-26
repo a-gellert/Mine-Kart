@@ -1,0 +1,4 @@
+material: "/art/materials/trail.material"
+vertices: "/art/models/fx/trail.buffer"
+primitive_type: PRIMITIVE_TRIANGLES
+position_stream: "position"

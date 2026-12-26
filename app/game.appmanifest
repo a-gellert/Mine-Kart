@@ -1,0 +1,13 @@
+platforms:
+  wasm-web:
+    context:
+      excludeLibs: [record, profile, profilerext, profiler_remotery, profiler_js, font_richtext, record_script]
+      excludeSymbols: [ResourceTypeTileMap, ComponentTypeTileMap, ScriptLibTileMap, ProfilerBasic, ProfilerRemotery, ProfilerJS, ScriptRecord]
+      symbols: []
+      libs: [profile_null, profilerext_null, font_richtext_null]
+  wasm_pthread-web:
+    context:
+      excludeLibs: [record, profile, profilerext, profiler_remotery, profiler_js, font_richtext, record_script]
+      excludeSymbols: [ResourceTypeTileMap, ComponentTypeTileMap, ScriptLibTileMap, ProfilerBasic, ProfilerRemotery, ProfilerJS, ScriptRecord]
+      symbols: []
+      libs: [profile_null, profilerext_null, font_richtext_null]

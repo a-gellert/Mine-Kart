@@ -1,0 +1,21 @@
+-- created by tools/kart/gen_ui.js: borders of the pictures that stretch
+return {
+	panel = 44,
+	panel_white = 44,
+	card = 34,
+	card_on = 34,
+	plate = 35,
+	btn_main = 50,
+	btn_blue = 50,
+	btn_green = 50,
+	btn_pink = 50,
+	btn_red = 50,
+	btn_violet = 50,
+	btn_off = 50,
+	tab = 38,
+	tab_on = 38,
+	bar_bg = 19,
+	bar = 13,
+	white = 4,
+	soft = 32,
+}

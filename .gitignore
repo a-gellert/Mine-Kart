@@ -7,3 +7,4 @@ Thumbs.db
 /dist
 /void
 *.zip
+__pycache__/

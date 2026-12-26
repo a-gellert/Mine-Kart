@@ -1,0 +1,964 @@
+emitters {
+  id: "e45"
+  mode: PLAY_MODE_LOOP
+  duration: 1.0
+  space: EMISSION_SPACE_WORLD
+  position {
+    x: 0.66
+    y: 0.1
+    z: -0.95
+  }
+  rotation {
+    x: 0
+    y: 0
+    z: 0
+    w: 1
+  }
+  tile_source: "/art/fx/fx.atlas"
+  animation: "streak"
+  material: "/art/materials/particle.material"
+  blend_mode: BLEND_MODE_ADD
+  particle_orientation: PARTICLE_ORIENTATION_MOVEMENT_DIRECTION
+  inherit_velocity: 0.55
+  max_particle_count: 20
+  type: EMITTER_TYPE_CONE
+  start_delay: 0.0
+  properties {
+    key: EMITTER_KEY_SPAWN_RATE
+    points {
+      x: 0
+      y: 46
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_X
+    points {
+      x: 0
+      y: 0.25
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_Y
+    points {
+      x: 0
+      y: 0.4
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_Z
+    points {
+      x: 0
+      y: 0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_LIFE_TIME
+    points {
+      x: 0
+      y: 0.24
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.08399999999999999
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_SPEED
+    points {
+      x: 0
+      y: 6.5
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 2.9250000000000003
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_SIZE
+    points {
+      x: 0
+      y: 0.62
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.186
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_RED
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_GREEN
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_BLUE
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_ALPHA
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_ROTATION
+    points {
+      x: 0
+      y: 0.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  particle_properties {
+    key: PARTICLE_KEY_SCALE
+    points {
+      x: 0
+      y: 1
+      t_x: 0.7809
+      t_y: -0.6247
+    }
+    points {
+      x: 1
+      y: 0.2
+      t_x: 0.7809
+      t_y: -0.6247
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_RED
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_GREEN
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_BLUE
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_ALPHA
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 0.6
+      y: 1
+      t_x: 0.7071
+      t_y: -0.7071
+    }
+    points {
+      x: 1
+      y: 0
+      t_x: 0.3714
+      t_y: -0.9285
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_ROTATION
+    points {
+      x: 0
+      y: 0.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  modifiers {
+    type: MODIFIER_TYPE_ACCELERATION
+    rotation {
+      z: 1.0
+      w: 0.0
+    }
+    properties {
+      key: MODIFIER_KEY_MAGNITUDE
+      points {
+        x: 0.0
+        y: 10
+        t_x: 1.0
+        t_y: 0.0
+      }
+    }
+  }
+}
+emitters {
+  id: "e46"
+  mode: PLAY_MODE_LOOP
+  duration: 1.0
+  space: EMISSION_SPACE_WORLD
+  position {
+    x: -0.66
+    y: 0.1
+    z: -0.95
+  }
+  rotation {
+    x: 0
+    y: 0
+    z: 0
+    w: 1
+  }
+  tile_source: "/art/fx/fx.atlas"
+  animation: "streak"
+  material: "/art/materials/particle.material"
+  blend_mode: BLEND_MODE_ADD
+  particle_orientation: PARTICLE_ORIENTATION_MOVEMENT_DIRECTION
+  inherit_velocity: 0.55
+  max_particle_count: 20
+  type: EMITTER_TYPE_CONE
+  start_delay: 0.0
+  properties {
+    key: EMITTER_KEY_SPAWN_RATE
+    points {
+      x: 0
+      y: 46
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_X
+    points {
+      x: 0
+      y: 0.25
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_Y
+    points {
+      x: 0
+      y: 0.4
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_Z
+    points {
+      x: 0
+      y: 0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_LIFE_TIME
+    points {
+      x: 0
+      y: 0.24
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.08399999999999999
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_SPEED
+    points {
+      x: 0
+      y: 6.5
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 2.9250000000000003
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_SIZE
+    points {
+      x: 0
+      y: 0.62
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.186
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_RED
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_GREEN
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_BLUE
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_ALPHA
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_ROTATION
+    points {
+      x: 0
+      y: 0.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  particle_properties {
+    key: PARTICLE_KEY_SCALE
+    points {
+      x: 0
+      y: 1
+      t_x: 0.7809
+      t_y: -0.6247
+    }
+    points {
+      x: 1
+      y: 0.2
+      t_x: 0.7809
+      t_y: -0.6247
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_RED
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_GREEN
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_BLUE
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_ALPHA
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 0.6
+      y: 1
+      t_x: 0.7071
+      t_y: -0.7071
+    }
+    points {
+      x: 1
+      y: 0
+      t_x: 0.3714
+      t_y: -0.9285
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_ROTATION
+    points {
+      x: 0
+      y: 0.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  modifiers {
+    type: MODIFIER_TYPE_ACCELERATION
+    rotation {
+      z: 1.0
+      w: 0.0
+    }
+    properties {
+      key: MODIFIER_KEY_MAGNITUDE
+      points {
+        x: 0.0
+        y: 10
+        t_x: 1.0
+        t_y: 0.0
+      }
+    }
+  }
+}
+emitters {
+  id: "e47"
+  mode: PLAY_MODE_LOOP
+  duration: 1.0
+  space: EMISSION_SPACE_WORLD
+  position {
+    x: 0.66
+    y: 0.16
+    z: -0.95
+  }
+  rotation {
+    x: 0
+    y: 0
+    z: 0
+    w: 1
+  }
+  tile_source: "/art/fx/fx.atlas"
+  animation: "soft"
+  material: "/art/materials/particle.material"
+  blend_mode: BLEND_MODE_ADD
+  particle_orientation: PARTICLE_ORIENTATION_DEFAULT
+  inherit_velocity: 0.9
+  max_particle_count: 8
+  type: EMITTER_TYPE_SPHERE
+  start_delay: 0.0
+  properties {
+    key: EMITTER_KEY_SPAWN_RATE
+    points {
+      x: 0
+      y: 26
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_X
+    points {
+      x: 0
+      y: 0.12
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_Y
+    points {
+      x: 0
+      y: 0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_Z
+    points {
+      x: 0
+      y: 0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_LIFE_TIME
+    points {
+      x: 0
+      y: 0.14
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.049
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_SPEED
+    points {
+      x: 0
+      y: 0.6
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.27
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_SIZE
+    points {
+      x: 0
+      y: 0.95
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.285
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_RED
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_GREEN
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_BLUE
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_ALPHA
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_ROTATION
+    points {
+      x: 0
+      y: 0.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 180.0
+  }
+  particle_properties {
+    key: PARTICLE_KEY_SCALE
+    points {
+      x: 0
+      y: 1
+      t_x: 0.7809
+      t_y: -0.6247
+    }
+    points {
+      x: 1
+      y: 0.2
+      t_x: 0.7809
+      t_y: -0.6247
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_RED
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_GREEN
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_BLUE
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_ALPHA
+    points {
+      x: 0
+      y: 0.75
+      t_x: 0.8000
+      t_y: -0.6000
+    }
+    points {
+      x: 1
+      y: 0
+      t_x: 0.8000
+      t_y: -0.6000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_ROTATION
+    points {
+      x: 0
+      y: 0.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+}
+emitters {
+  id: "e48"
+  mode: PLAY_MODE_LOOP
+  duration: 1.0
+  space: EMISSION_SPACE_WORLD
+  position {
+    x: -0.66
+    y: 0.16
+    z: -0.95
+  }
+  rotation {
+    x: 0
+    y: 0
+    z: 0
+    w: 1
+  }
+  tile_source: "/art/fx/fx.atlas"
+  animation: "soft"
+  material: "/art/materials/particle.material"
+  blend_mode: BLEND_MODE_ADD
+  particle_orientation: PARTICLE_ORIENTATION_DEFAULT
+  inherit_velocity: 0.9
+  max_particle_count: 8
+  type: EMITTER_TYPE_SPHERE
+  start_delay: 0.0
+  properties {
+    key: EMITTER_KEY_SPAWN_RATE
+    points {
+      x: 0
+      y: 26
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_X
+    points {
+      x: 0
+      y: 0.12
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_Y
+    points {
+      x: 0
+      y: 0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_Z
+    points {
+      x: 0
+      y: 0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_LIFE_TIME
+    points {
+      x: 0
+      y: 0.14
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.049
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_SPEED
+    points {
+      x: 0
+      y: 0.6
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.27
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_SIZE
+    points {
+      x: 0
+      y: 0.95
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.285
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_RED
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_GREEN
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_BLUE
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_ALPHA
+    points {
+      x: 0
+      y: 1.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 0.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_ROTATION
+    points {
+      x: 0
+      y: 0.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    spread: 180.0
+  }
+  particle_properties {
+    key: PARTICLE_KEY_SCALE
+    points {
+      x: 0
+      y: 1
+      t_x: 0.7809
+      t_y: -0.6247
+    }
+    points {
+      x: 1
+      y: 0.2
+      t_x: 0.7809
+      t_y: -0.6247
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_RED
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_GREEN
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_BLUE
+    points {
+      x: 0
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+    points {
+      x: 1
+      y: 1
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_ALPHA
+    points {
+      x: 0
+      y: 0.75
+      t_x: 0.8000
+      t_y: -0.6000
+    }
+    points {
+      x: 1
+      y: 0
+      t_x: 0.8000
+      t_y: -0.6000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_ROTATION
+    points {
+      x: 0
+      y: 0.0
+      t_x: 1.0000
+      t_y: 0.0000
+    }
+  }
+}

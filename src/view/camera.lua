@@ -1,0 +1,61 @@
+-- Camera behind the kart: swings behind it, backs off and widens with speed, shakes.
+local M = {}
+local v3 = vmath.vector3
+local rot_x, rot_y, rot_z = vmath.quat_rotation_x, vmath.quat_rotation_y, vmath.quat_rotation_z
+local sin, cos, exp, max, min, pi, atan2, sqrt = math.sin, math.cos, math.exp, math.max, math.min, math.pi, math.atan2, math.sqrt
+local CAM, URL = "/camera", "/camera#camera"
+local function wrap(a) return (a + pi) % (2 * pi) - pi end
+
+local s = { yaw = 0, fov = 1.0, trauma = 0, t = 0, y = 0, kick = 0, roll = 0 }
+M.state = s
+M.shake_on = true
+
+function M.reset(k) s.yaw, s.y, s.trauma, s.fov, s.back, s.kick, s.roll = k.yaw, k.y, 0, 1.0, false, 0, 0  end
+function M.shake(v) s.trauma = min(1, s.trauma + v) end
+function M.punch(v) s.kick = max(s.kick, v) end
+
+local function set_fov(f)
+	-- on a narrow window the horizontal angle is what matters
+	local w, h = window.get_size()
+	local a = w / max(h, 1)
+	if a < 1.5 then f = 2 * math.atan(math.tan(f / 2) * min(1.5 / a, 2.0)) end
+	go.set(URL, "fov", f)
+end
+
+function M.place(x, y, z, yaw, pitch, fov)
+	go.set_position(v3(x, y, z), CAM)
+	go.set_rotation(rot_y(yaw + pi) * rot_x(pitch), CAM)
+	set_fov(fov or 1.0)
+	s.x, s.yy, s.z, s.look = x, y, z, yaw
+end
+
+--- vk: view of the kart (x, y, z, yaw), k: its state
+function M.follow(vk, k, dt, back)
+	s.t = s.t + dt
+	local target = k.yaw - k.slip * 0.30
+	if k.stun > 0 then target = s.yaw end
+	s.yaw = wrap(s.yaw + wrap(target - s.yaw) * (1 - exp(-dt * (k.drift ~= 0 and 5.0 or 7.5))))
+	s.y = s.y + (vk.y - s.y) * (1 - exp(-dt * (k.ground and 14 or 7)))
+	local fast = max(0, min(1.25, k.v / k.ph.vmax))
+	local boost = (k.boost > 0 or k.rocket > 0) and 1 or 0
+	s.kick = max(0, s.kick - dt * 2.2)
+	local fov = 0.92 + 0.10 * fast + 0.17 * boost + s.kick * 0.10
+	s.fov = s.fov + (fov - s.fov) * (1 - exp(-dt * (boost > 0 and 9 or 3.5)))
+	local d, h = 5.7 - 0.5 * boost, 2.55
+	local yaw = s.yaw
+	if back then yaw = yaw + pi end
+	local x, z = vk.x - sin(yaw) * d, vk.z - cos(yaw) * d
+	local y = s.y + h - vk.pitch * d * 0.75 * (back and -1 or 1)
+	local tr = M.shake_on and s.trauma ^ 2 or 0
+	s.trauma = max(0, s.trauma - dt * 1.7)
+	x, y = x + sin(s.t * 71) * 0.32 * tr, y + sin(s.t * 83 + 2) * 0.30 * tr
+	s.roll = s.roll + ((-k.st * 0.018 - k.drift * 0.022) - s.roll) * (1 - exp(-dt * 6))
+	local tx, ty, tz = vk.x + sin(yaw) * 3.2, s.y + 1.15 + vk.pitch * 2.0 * (back and -1 or 1), vk.z + cos(yaw) * 3.2
+	local dx, dy, dz = tx - x, ty - y, tz - z
+	go.set_position(v3(x, y, z), CAM)
+	go.set_rotation(rot_y(atan2(dx, dz) + pi) * rot_x(atan2(dy, sqrt(dx * dx + dz * dz))) * rot_z(s.roll + sin(s.t * 60 + 1) * 0.03 * tr), CAM)
+	set_fov(s.fov)
+	s.x, s.yy, s.z, s.look = x, y, z, yaw
+end
+
+return M

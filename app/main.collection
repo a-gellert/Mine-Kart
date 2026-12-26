@@ -1,0 +1,26 @@
+name: "main"
+instances {
+  id: "main"
+  prototype: "/app/main.go"
+}
+instances {
+  id: "camera"
+  prototype: "/app/camera.go"
+}
+instances {
+  id: "tracks"
+  prototype: "/app/tracks.go"
+}
+instances {
+  id: "objects"
+  prototype: "/app/objects.go"
+}
+instances {
+  id: "fx"
+  prototype: "/app/fx.go"
+}
+instances {
+  id: "audio"
+  prototype: "/app/audio.go"
+}
+scale_along_z: 0

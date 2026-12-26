@@ -1,0 +1,6 @@
+mesh: "/art/tracks/mine/props.glb"
+name: "{{NAME}}"
+materials {
+  name: "default"
+  material: "/art/materials/props.material"
+}

@@ -1,0 +1,25 @@
+#version 140
+
+// A soft spot under everything that moves: a square of 1 x 1 lying on the ground.
+in highp vec4 position;
+in mediump vec2 texcoord0;
+in highp mat4 mtx_world;
+in mediump vec4 tint;
+
+out mediump vec2 var_uv;
+out mediump vec4 var_tint;
+
+uniform vs_uniforms
+{
+    highp mat4 mtx_view;
+    highp mat4 mtx_proj;
+};
+
+void main()
+{
+    var_uv = texcoord0 * 2.0 - 1.0;
+    var_tint = tint;
+    vec4 p = mtx_view * (mtx_world * vec4(position.xyz, 1.0));
+    p.xyz *= 0.997; // a little closer to the eye than the ground
+    gl_Position = mtx_proj * p;
+}

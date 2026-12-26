@@ -1,0 +1,45 @@
+images {
+  image: "/art/fx/bit.png"
+}
+images {
+  image: "/art/fx/bolt.png"
+}
+images {
+  image: "/art/fx/dot.png"
+}
+images {
+  image: "/art/fx/drop.png"
+}
+images {
+  image: "/art/fx/flame.png"
+}
+images {
+  image: "/art/fx/flash.png"
+}
+images {
+  image: "/art/fx/heart.png"
+}
+images {
+  image: "/art/fx/leaf.png"
+}
+images {
+  image: "/art/fx/puff.png"
+}
+images {
+  image: "/art/fx/ring.png"
+}
+images {
+  image: "/art/fx/snow.png"
+}
+images {
+  image: "/art/fx/soft.png"
+}
+images {
+  image: "/art/fx/star.png"
+}
+images {
+  image: "/art/fx/streak.png"
+}
+margin: 2
+extrude_borders: 2
+inner_padding: 1

@@ -1,0 +1,6 @@
+mesh: "/art/models/kits/engine0.glb"
+name: "{{NAME}}"
+materials {
+  name: "default"
+  material: "/art/materials/kart.material"
+}

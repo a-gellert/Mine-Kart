@@ -1,0 +1,198 @@
+images {
+  image: "/art/ui/ui/panel.png"
+}
+images {
+  image: "/art/ui/ui/panel_white.png"
+}
+images {
+  image: "/art/ui/ui/card.png"
+}
+images {
+  image: "/art/ui/ui/card_on.png"
+}
+images {
+  image: "/art/ui/ui/plate.png"
+}
+images {
+  image: "/art/ui/ui/slot.png"
+}
+images {
+  image: "/art/ui/ui/slot_on.png"
+}
+images {
+  image: "/art/ui/ui/btn_main.png"
+}
+images {
+  image: "/art/ui/ui/btn_blue.png"
+}
+images {
+  image: "/art/ui/ui/btn_green.png"
+}
+images {
+  image: "/art/ui/ui/btn_pink.png"
+}
+images {
+  image: "/art/ui/ui/btn_red.png"
+}
+images {
+  image: "/art/ui/ui/btn_violet.png"
+}
+images {
+  image: "/art/ui/ui/btn_off.png"
+}
+images {
+  image: "/art/ui/ui/tab.png"
+}
+images {
+  image: "/art/ui/ui/tab_on.png"
+}
+images {
+  image: "/art/ui/ui/bar_bg.png"
+}
+images {
+  image: "/art/ui/ui/bar.png"
+}
+images {
+  image: "/art/ui/ui/pip.png"
+}
+images {
+  image: "/art/ui/ui/white.png"
+}
+images {
+  image: "/art/ui/ui/round.png"
+}
+images {
+  image: "/art/ui/ui/soft.png"
+}
+images {
+  image: "/art/ui/ui/ring.png"
+}
+images {
+  image: "/art/ui/ui/glow.png"
+}
+images {
+  image: "/art/ui/ui/fade_b.png"
+}
+images {
+  image: "/art/ui/ui/fade_l.png"
+}
+images {
+  image: "/art/ui/ui/rays.png"
+}
+images {
+  image: "/art/ui/ui/speed.png"
+}
+images {
+  image: "/art/ui/ui/vign.png"
+}
+images {
+  image: "/art/ui/ui/ribbon.png"
+}
+images {
+  image: "/art/ui/ui/check_bg.png"
+}
+images {
+  image: "/art/ui/ui/pad_left.png"
+}
+images {
+  image: "/art/ui/ui/pad_right.png"
+}
+images {
+  image: "/art/ui/ui/pad_drift.png"
+}
+images {
+  image: "/art/ui/ui/pad_brake.png"
+}
+images {
+  image: "/art/ui/ui/pad_ring.png"
+}
+images {
+  image: "/art/ui/ui/pad_cap.png"
+}
+images {
+  image: "/art/ui/ui/s_gear.png"
+}
+images {
+  image: "/art/ui/ui/s_play.png"
+}
+images {
+  image: "/art/ui/ui/s_pause.png"
+}
+images {
+  image: "/art/ui/ui/s_back.png"
+}
+images {
+  image: "/art/ui/ui/s_next.png"
+}
+images {
+  image: "/art/ui/ui/s_close.png"
+}
+images {
+  image: "/art/ui/ui/s_check.png"
+}
+images {
+  image: "/art/ui/ui/s_plus.png"
+}
+images {
+  image: "/art/ui/ui/s_home.png"
+}
+images {
+  image: "/art/ui/ui/s_retry.png"
+}
+images {
+  image: "/art/ui/ui/s_lock.png"
+}
+images {
+  image: "/art/ui/ui/s_cart.png"
+}
+images {
+  image: "/art/ui/ui/s_list.png"
+}
+images {
+  image: "/art/ui/ui/s_flag.png"
+}
+images {
+  image: "/art/ui/ui/s_clock.png"
+}
+images {
+  image: "/art/ui/ui/s_up.png"
+}
+images {
+  image: "/art/ui/ui/s_sound.png"
+}
+images {
+  image: "/art/ui/ui/s_music.png"
+}
+images {
+  image: "/art/ui/ui/s_bolt.png"
+}
+images {
+  image: "/art/ui/ui/s_brush.png"
+}
+images {
+  image: "/art/ui/ui/s_person.png"
+}
+images {
+  image: "/art/ui/ui/s_wheel.png"
+}
+images {
+  image: "/art/ui/ui/s_mirror.png"
+}
+images {
+  image: "/art/ui/ui/s_trophy.png"
+}
+images {
+  image: "/art/ui/ui/pointer.png"
+}
+images {
+  image: "/art/ui/ui/chevron.png"
+}
+images {
+  image: "/art/ui/ui/logo_ru.png"
+}
+images {
+  image: "/art/ui/ui/logo_en.png"
+}
+margin: 0
+extrude_borders: 2
+inner_padding: 1

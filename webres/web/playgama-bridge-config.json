@@ -1,0 +1,77 @@
+{
+  "$schema": "https://bridge.playgama.com/v2/stable/schema.json",
+  "device": {
+    "useBuiltInOrientationPopup": false,
+    "supportedOrientations": [
+      "landscape"
+    ]
+  },
+  "platforms": {
+    "yandex": {
+      "useSignedData": false,
+      "sendAnalyticsEvents": true
+    },
+    "crazy_games": {
+      "isSandbox": false,
+      "useUserToken": false
+    },
+    "vk": {
+      "sendAnalyticsEvents": true
+    },
+    "game_distribution": {
+      "gameId": ""
+    },
+    "poki": {}
+  },
+  "advertisement": {
+    "banner": {},
+    "interstitial": {
+      "preloadOnStart": true
+    },
+    "rewarded": {
+      "preloadOnStart": true
+    },
+    "useBuiltInErrorPopup": false
+  },
+  "leaderboards": [
+    {
+      "id": "stars",
+      "isMain": true,
+      "yandex": "stars"
+    }
+  ],
+  "sendAnalyticsEvents": true,
+  "disableLoadingLogo": true,
+  "payments": [
+    {
+      "id": "starter",
+      "yandex": {
+        "id": "starter"
+      }
+    },
+    {
+      "id": "noads",
+      "yandex": {
+        "id": "noads"
+      }
+    },
+    {
+      "id": "coins_s",
+      "yandex": {
+        "id": "coins_s"
+      }
+    },
+    {
+      "id": "coins_m",
+      "yandex": {
+        "id": "coins_m"
+      }
+    },
+    {
+      "id": "coins_l",
+      "yandex": {
+        "id": "coins_l"
+      }
+    }
+  ]
+}

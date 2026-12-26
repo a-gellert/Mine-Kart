@@ -1,0 +1,201 @@
+-- The only interface component: rebuilds the layers when the state changes and hands out the input.
+local K = require("src.ui.kit")
+local V = require("src.ui.view")
+local packs = require("src.view.packs")
+local app = require("src.app")
+local hud = require("src.ui.hud")
+local menus = require("src.ui.menus")
+local popups = require("src.ui.popups")
+local audio = require("src.platform.audio")
+local scene = require("src.game.scene")
+
+local shown = {}
+
+local function report() K.report() hud.report() end
+
+local function rebuild(all)
+	K.min_text = app.touch and V.win_h / (app.dpr or 1) < 620 and 28 or 0
+	if all then shown = { curtain = shown.curtain, cloth = shown.cloth } end
+	local other = app.screen ~= shown.screen
+	if other or app.page ~= shown.page or app.dirty or app.rev ~= shown.rev then
+		if other then K.close("result") K.close("tip") if shown.screen == "race" then hud.close() end end
+		if app.screen == "menu" then menus.build(app.page) else K.close("menu") end
+		if app.screen == "race" and (other or app.rev ~= shown.rev) then hud.build() end
+		if app.screen == "result" then popups.result() elseif app.screen == "podium" then popups.podium() end
+		shown.screen, shown.page, shown.rev, shown.popup = app.screen, app.page, app.rev, false
+	end
+	if app.popup ~= shown.popup or app.popup_dirty then
+		shown.popup = app.popup
+		K.close("popup")
+		if app.popup and popups[app.popup] then popups[app.popup]() end
+	end
+	app.dirty, app.popup_dirty = nil, nil
+	if app.toast and app.toast.up then popups.toast(app.toast, true) end -- its place depends on the page
+	if app.gate then popups.portrait() end
+	local top = K.groups.curtain
+	if top then gui.move_above(top.node, nil) end
+	report()
+end
+
+function init(self)
+	msg.post(".", "acquire_input_focus")
+	local w, h = window.get_size()
+	V.update(w, h)
+	K.init()
+	K.click = function(b) audio.play(b.name == "back" and "back" or "click") end
+	K.deny = function() audio.play("deny") end
+end
+
+local hot, mx, my = {}, 0, 0
+
+function update(self, dt)
+	local w, h = window.get_size()
+	local resized = V.update(w, h)
+	local gate = app.touch and V.portrait() or nil
+	if gate ~= app.gate then
+		app.gate = gate
+		if gate then app.send("gate") popups.portrait() else K.close("gate") end
+	end
+	if resized then
+		K.layout()
+		rebuild(true)
+	elseif app.screen ~= shown.screen or app.rev ~= shown.rev or app.page ~= shown.page or app.popup ~= shown.popup or app.dirty or app.popup_dirty then rebuild() end
+	if app.photo ~= shown.photo then shown.photo = app.photo gui.set_enabled(K.root, not app.photo) end
+	if app.screen == "race" then hud.tick(dt) elseif app.screen == "menu" then menus.tick(dt) end
+	-- the curtain between the scenes: a wall of squares
+	if app.curtain ~= shown.curtain then
+		shown.curtain = app.curtain
+		if app.curtain then
+			local g = K.open("curtain")
+			g.modal = true
+			shown.cloth = K.box(V.w / 2, V.h / 2, V.w * 3, V.h * 3, "white", K.hex("1c63d8"), { a = 0 })
+			gui.animate(shown.cloth, "color.w", 1, gui.EASING_OUTQUAD, 0.16)
+			if app.curtain ~= true then
+				local n = K.text(V.w / 2, V.h / 2, app.curtain, 88, K.C.white, { w = V.w * 0.8 })
+				K.pop(n, 0.5, 0.25)
+				local q = K.icon(V.w / 2, V.h / 2 - 150, 110, "s_wheel")
+				gui.animate(q, "euler.z", -360, gui.EASING_LINEAR, 0.9, 0, nil, gui.PLAYBACK_LOOP_FORWARD)
+				shown.percent = K.text(V.w / 2, V.h / 2 + 100, "", 48, K.C.white, {})
+			end
+		else
+			K.close("curtain")
+			K.open("curtain").passive = true
+			local n = K.box(V.w / 2, V.h / 2, V.w * 3, V.h * 3, "white", K.hex("1c63d8"))
+			gui.animate(n, "color.w", 0, gui.EASING_INQUAD, 0.35, 0.02, function() if not app.curtain then K.close("curtain") end end)
+			shown.cloth, shown.percent = nil, nil
+		end
+	end
+	if shown.percent and packs.progress then gui.set_text(shown.percent, math.floor(packs.progress * 100) .. "%") end
+	-- the hint waits while there is a window
+	local tip = K.groups.tip
+	if tip then gui.set_enabled(tip.node, not (app.popup or app.gate)) end
+	if app.toast then
+		local o = app.toast
+		if not o.up then o.up, o.t = true, 0 popups.toast(o) end
+		o.t = o.t + dt
+		if o.t > 2.3 then app.toast = nil K.close("toast") end
+	end
+end
+
+local function racing() return app.screen == "race" and not app.popup and not app.gate end
+
+local KEYS = {}
+for _, n in ipairs({ "gas", "brake", "left", "right", "drift", "item", "back" }) do KEYS[hash(n)] = n end
+local TOUCH, MULTI, PAUSE, ESC, ENTER = hash("touch"), hash("multi"), hash("pause"), hash("esc"), hash("enter")
+local WUP, WDN = hash("wheel_up"), hash("wheel_down")
+local GPL, GPR, GPU, GPD, GPA, GPB = hash("gp_left"), hash("gp_right"), hash("gp_up"), hash("gp_down"), hash("gp_a"), hash("gp_b")
+
+local function keyboard()
+	if app.touch then app.touch = false app.rev = (app.rev or 0) + 1 end
+end
+
+local MAIN = { "resume", "next", "ok", "gift_take", "cups" }
+local function confirm()
+	local g = K.order[#K.order]
+	for i = #K.order, 1, -1 do
+		g = K.order[i]
+		if not g.passive then
+			for _, want in ipairs(MAIN) do
+				for _, b in ipairs(g.buttons) do if b.name == want and not b.off then audio.play("click") b.fn() return end end
+			end
+			if g.modal then return end
+		end
+	end
+end
+local function escape()
+	if app.screen == "race" then
+		if app.popup == "pause" then app.send("resume") elseif app.popup then app.send("popup") else app.send("pause") end
+	elseif app.popup then if app.popup ~= "unlock" then app.send("popup") end
+	elseif app.screen == "menu" and app.page ~= "home" then app.send("page", "home") end
+end
+
+function on_input(self, id, a)
+	if id == MULTI then
+		if not app.touch then app.touch = true hud.release_all() app.rev = (app.rev or 0) + 1 end
+		for _, p in ipairs(a.touch) do
+			local x, y = V.point(p.x, p.y)
+			local phase = p.pressed and "down" or p.released and "up" or "move"
+			local key = p.id
+			if phase == "down" then
+				app.woke = true
+				if K.pointer("down", x, y) then hot[key] = "ui"
+				elseif racing() then hot[key] = "race" hud.touch(key, "down", x, y)
+				else hot[key] = "spin" end
+			elseif hot[key] == "ui" then K.pointer(phase, x, y)
+			elseif hot[key] == "race" then hud.touch(key, phase, x, y)
+			elseif hot[key] == "spin" and phase == "move" then app.send("spin", (p.dx or 0) * 0.006) end
+			if phase == "up" then hot[key] = nil end
+		end
+		return true
+	end
+	if app.touch and (id == TOUCH or id == nil) then return true end
+	local x, y = V.point(a.x or 0, a.y or 0)
+	if id == nil then
+		mx, my = x, y
+		if hot.mouse == "ui" then K.pointer("move", x, y)
+		elseif hot.mouse == "spin" then app.send("spin", (a.dx or 0) * 0.005) end
+		return true
+	end
+	if id == TOUCH then
+		if a.pressed then
+			app.woke = true
+			hot.mouse = K.pointer("down", x, y) and "ui" or "spin"
+			if racing() then scene.skip() end
+		elseif a.released then
+			if hot.mouse == "ui" then K.pointer("up", x, y) end
+			hot.mouse = nil
+		end
+		return true
+	end
+	if id == WUP or id == WDN then
+		if a.value and a.value > 0 and (a.pressed or a.repeated) then K.wheel(mx, my, id == WUP and -1 or 1) end
+		return true
+	end
+	if id == PAUSE or id == ESC then if a.pressed then keyboard() escape() end return true end
+	if id == ENTER or id == GPA then
+		if a.pressed and not racing() then confirm() return true end
+		if id == ENTER then return true end
+	end
+	if id == GPB and a.pressed and not racing() then escape() return true end
+	local c = app.ctl
+	if id == GPL or id == GPR then
+		if a.pressed then keyboard() end
+		c.axis = a.released and 0 or (a.value or 0) * (id == GPL and -1 or 1)
+		return true
+	elseif id == GPA then
+		c.gas = not a.released
+		return true
+	elseif id == GPU then c.gas_up = not a.released return true end
+	local n = KEYS[id]
+	if n then
+		if a.pressed then
+			app.woke = true
+			keyboard()
+			if racing() then
+				if n == "gas" or n == "drift" then scene.skip() end
+				c[n] = true
+			end
+		elseif a.released then c[n] = false end
+		return true
+	end
+end

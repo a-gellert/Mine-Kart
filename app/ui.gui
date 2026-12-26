@@ -1,0 +1,16 @@
+script: "/app/ui.gui_script"
+fonts {
+  name: "main"
+  font: "/art/fonts/main.font"
+}
+textures {
+  name: "ui"
+  texture: "/art/ui/ui.atlas"
+}
+textures {
+  name: "icons"
+  texture: "/art/ui/icons.atlas"
+}
+material: "/builtins/materials/gui.material"
+adjust_reference: ADJUST_REFERENCE_DISABLED
+max_nodes: 1536

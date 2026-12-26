@@ -1,0 +1,6 @@
+name: "track_neon"
+instances {
+  id: "track"
+  prototype: "/app/tracks/neon.go"
+}
+scale_along_z: 0

@@ -1,0 +1,172 @@
+key_trigger {
+  input: KEY_W
+  action: "gas"
+}
+key_trigger {
+  input: KEY_UP
+  action: "gas"
+}
+key_trigger {
+  input: KEY_S
+  action: "brake"
+}
+key_trigger {
+  input: KEY_DOWN
+  action: "brake"
+}
+key_trigger {
+  input: KEY_A
+  action: "left"
+}
+key_trigger {
+  input: KEY_LEFT
+  action: "left"
+}
+key_trigger {
+  input: KEY_D
+  action: "right"
+}
+key_trigger {
+  input: KEY_RIGHT
+  action: "right"
+}
+key_trigger {
+  input: KEY_SPACE
+  action: "drift"
+}
+key_trigger {
+  input: KEY_LSHIFT
+  action: "drift"
+}
+key_trigger {
+  input: KEY_RSHIFT
+  action: "drift"
+}
+key_trigger {
+  input: KEY_E
+  action: "item"
+}
+key_trigger {
+  input: KEY_F
+  action: "item"
+}
+key_trigger {
+  input: KEY_LCTRL
+  action: "item"
+}
+key_trigger {
+  input: KEY_RCTRL
+  action: "item"
+}
+key_trigger {
+  input: KEY_X
+  action: "item"
+}
+key_trigger {
+  input: KEY_Q
+  action: "back"
+}
+key_trigger {
+  input: KEY_C
+  action: "back"
+}
+key_trigger {
+  input: KEY_ESC
+  action: "pause"
+}
+key_trigger {
+  input: KEY_P
+  action: "pause"
+}
+key_trigger {
+  input: KEY_ENTER
+  action: "enter"
+}
+key_trigger {
+  input: KEY_BACK
+  action: "esc"
+}
+mouse_trigger {
+  input: MOUSE_BUTTON_1
+  action: "touch"
+}
+mouse_trigger {
+  input: MOUSE_WHEEL_UP
+  action: "wheel_up"
+}
+mouse_trigger {
+  input: MOUSE_WHEEL_DOWN
+  action: "wheel_down"
+}
+touch_trigger {
+  input: TOUCH_MULTI
+  action: "multi"
+}
+gamepad_trigger {
+  input: GAMEPAD_LSTICK_LEFT
+  action: "gp_left"
+}
+gamepad_trigger {
+  input: GAMEPAD_LSTICK_RIGHT
+  action: "gp_right"
+}
+gamepad_trigger {
+  input: GAMEPAD_LPAD_LEFT
+  action: "gp_left"
+}
+gamepad_trigger {
+  input: GAMEPAD_LPAD_RIGHT
+  action: "gp_right"
+}
+gamepad_trigger {
+  input: GAMEPAD_LPAD_UP
+  action: "gp_up"
+}
+gamepad_trigger {
+  input: GAMEPAD_LPAD_DOWN
+  action: "gp_down"
+}
+gamepad_trigger {
+  input: GAMEPAD_LSTICK_UP
+  action: "gp_up"
+}
+gamepad_trigger {
+  input: GAMEPAD_LSTICK_DOWN
+  action: "gp_down"
+}
+gamepad_trigger {
+  input: GAMEPAD_RTRIGGER
+  action: "gas"
+}
+gamepad_trigger {
+  input: GAMEPAD_LTRIGGER
+  action: "brake"
+}
+gamepad_trigger {
+  input: GAMEPAD_RPAD_DOWN
+  action: "gp_a"
+}
+gamepad_trigger {
+  input: GAMEPAD_RPAD_RIGHT
+  action: "gp_b"
+}
+gamepad_trigger {
+  input: GAMEPAD_RSHOULDER
+  action: "drift"
+}
+gamepad_trigger {
+  input: GAMEPAD_LSHOULDER
+  action: "item"
+}
+gamepad_trigger {
+  input: GAMEPAD_RPAD_LEFT
+  action: "item"
+}
+gamepad_trigger {
+  input: GAMEPAD_RPAD_UP
+  action: "back"
+}
+gamepad_trigger {
+  input: GAMEPAD_START
+  action: "pause"
+}

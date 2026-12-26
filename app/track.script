@@ -1,0 +1,13 @@
+-- The hand of the world inside the collection of a track: properties can only be changed from the same collection.
+local LIGHT, SPEED = hash("light"), hash("speed")
+
+function init(self) msg.post("main:/main", "track_ready") end
+
+function on_message(self, id, m)
+	if id == LIGHT then
+		for _, part in ipairs(m.parts) do
+			local ok, err = pcall(go.set, "#" .. part, "texture2", m.light)
+			if not ok then print("ERROR: light of " .. part .. ": " .. tostring(err)) end
+		end
+	elseif id == SPEED then go.set("#music", "speed", m.v) end
+end

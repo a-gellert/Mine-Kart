@@ -1,0 +1,141 @@
+images {
+  image: "/art/ui/icons/d_bull.png"
+}
+images {
+  image: "/art/ui/icons/d_cat.png"
+}
+images {
+  image: "/art/ui/icons/d_fox.png"
+}
+images {
+  image: "/art/ui/icons/d_frog.png"
+}
+images {
+  image: "/art/ui/icons/d_panda.png"
+}
+images {
+  image: "/art/ui/icons/d_penguin.png"
+}
+images {
+  image: "/art/ui/icons/d_robot.png"
+}
+images {
+  image: "/art/ui/icons/d_shark.png"
+}
+images {
+  image: "/art/ui/icons/i_ad.png"
+}
+images {
+  image: "/art/ui/icons/i_bomb.png"
+}
+images {
+  image: "/art/ui/icons/i_bubble.png"
+}
+images {
+  image: "/art/ui/icons/i_coconut.png"
+}
+images {
+  image: "/art/ui/icons/i_coin.png"
+}
+images {
+  image: "/art/ui/icons/i_coins_1.png"
+}
+images {
+  image: "/art/ui/icons/i_coins_2.png"
+}
+images {
+  image: "/art/ui/icons/i_coins_3.png"
+}
+images {
+  image: "/art/ui/icons/i_crab.png"
+}
+images {
+  image: "/art/ui/icons/i_cup_1.png"
+}
+images {
+  image: "/art/ui/icons/i_cup_2.png"
+}
+images {
+  image: "/art/ui/icons/i_cup_3.png"
+}
+images {
+  image: "/art/ui/icons/i_cup_4.png"
+}
+images {
+  image: "/art/ui/icons/i_cup_5.png"
+}
+images {
+  image: "/art/ui/icons/i_gift.png"
+}
+images {
+  image: "/art/ui/icons/i_gull.png"
+}
+images {
+  image: "/art/ui/icons/i_nitro.png"
+}
+images {
+  image: "/art/ui/icons/i_nitro3.png"
+}
+images {
+  image: "/art/ui/icons/i_noads.png"
+}
+images {
+  image: "/art/ui/icons/i_rocket.png"
+}
+images {
+  image: "/art/ui/icons/i_slime.png"
+}
+images {
+  image: "/art/ui/icons/i_sp_bull.png"
+}
+images {
+  image: "/art/ui/icons/i_sp_cat.png"
+}
+images {
+  image: "/art/ui/icons/i_sp_fox.png"
+}
+images {
+  image: "/art/ui/icons/i_sp_frog.png"
+}
+images {
+  image: "/art/ui/icons/i_sp_penguin.png"
+}
+images {
+  image: "/art/ui/icons/i_sp_robot.png"
+}
+images {
+  image: "/art/ui/icons/i_sp_shark.png"
+}
+images {
+  image: "/art/ui/icons/i_star.png"
+}
+images {
+  image: "/art/ui/icons/i_storm.png"
+}
+images {
+  image: "/art/ui/icons/k_bath.png"
+}
+images {
+  image: "/art/ui/icons/k_bee.png"
+}
+images {
+  image: "/art/ui/icons/k_buggy.png"
+}
+images {
+  image: "/art/ui/icons/k_coco.png"
+}
+images {
+  image: "/art/ui/icons/k_dragster.png"
+}
+images {
+  image: "/art/ui/icons/k_hotrod.png"
+}
+images {
+  image: "/art/ui/icons/k_truck.png"
+}
+images {
+  image: "/art/ui/icons/k_ufo.png"
+}
+margin: 0
+extrude_borders: 2
+inner_padding: 1

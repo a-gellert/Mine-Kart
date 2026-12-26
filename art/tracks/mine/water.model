@@ -1,0 +1,14 @@
+mesh: "/art/models/fx/water.glb"
+name: "{{NAME}}"
+materials {
+  name: "default"
+  material: "/art/materials/lava.material"
+  textures {
+    sampler: "waves"
+    texture: "/art/textures/t_waves.png"
+  }
+  textures {
+    sampler: "depth_map"
+    texture: "/art/tracks/mine/depth.png"
+  }
+}
