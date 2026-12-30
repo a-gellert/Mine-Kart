@@ -6,4 +6,8 @@ return {
 	snow = require("src.data.gen.track_snow"),
 	mine = require("src.data.gen.track_mine"),
 	neon = require("src.data.gen.track_neon"),
+	desert = require("src.data.gen.track_desert"),
+	farm = require("src.data.gen.track_farm"),
+	castle = require("src.data.gen.track_castle"),
+	sky = require("src.data.gen.track_sky"),
 }

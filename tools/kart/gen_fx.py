@@ -228,6 +228,10 @@ FX = {
     # the air of the places, hangs before the camera
     "air_snow": [E("dot", 90, 3.2, 2.6, 0.075, shape="BOX", dims=(26, 0.5, 22), loop=True, pos=(0, 8, -12), rot=(0, 0, 1, 0), color=W, alpha=((0, 0), (0.1, 0.9), (0.9, 0.9), (1, 0)), scale=((0, 1), (1, 1)), inherit=0.65)],
     "air_leaf": [E("leaf", 7, 3.4, 1.7, 0.20, shape="BOX", dims=(24, 0.5, 20), loop=True, pos=(0, 7, -13), rot=(0, 0, 1, 0), color=(0.75, 0.95, 0.35), color2=(0.95, 0.8, 0.3), spin=160, scale=((0, 1), (1, 1)), alpha=((0, 0), (0.1, 1), (0.9, 1), (1, 0)), inherit=0.65)],
+    "air_autumn": [E("leaf", 13, 3.4, 1.9, 0.22, shape="BOX", dims=(24, 0.5, 20), loop=True, pos=(0, 7, -13), rot=(0, 0, 1, 0), color=(1.0, 0.62, 0.18), color2=(0.92, 0.26, 0.14), spin=170, scale=((0, 1), (1, 1)), alpha=((0, 0), (0.1, 1), (0.9, 1), (1, 0)), inherit=0.6)],
+    "air_petal": [E("leaf", 13, 3.6, 1.3, 0.17, shape="BOX", dims=(24, 0.5, 20), loop=True, pos=(0, 7, -13), rot=(0, 0, 1, 0), color=(1.0, 0.72, 0.90), color2=(1.0, 0.95, 0.98), spin=140, scale=((0, 1), (1, 1)), alpha=((0, 0), (0.1, 1), (0.9, 1), (1, 0)), inherit=0.6)],
+    "air_sand": [E("dot", 40, 2.6, 1.2, 0.07, shape="BOX", dims=(26, 5, 22), loop=True, pos=(0, 2, -12), color=(1.0, 0.86, 0.56), color2=(1.0, 0.95, 0.75), scale=((0, 1), (1, 1)), alpha=((0, 0), (0.2, 0.8), (0.8, 0.8), (1, 0)), inherit=0.6)],
+    "air_wisp": [E("soft", 26, 3.0, 1.0, 0.17, shape="BOX", dims=(24, 1, 20), loop=True, pos=(0, -1.2, -12), color=(0.45, 1.0, 0.45), color2=(0.75, 0.50, 1.0), add=True, scale=((0, 0.5), (0.5, 1), (1, 0.4)), alpha=((0, 0), (0.25, 1), (1, 0)), inherit=0.6)],
     "air_ember": [E("soft", 34, 2.6, 1.9, 0.13, shape="BOX", dims=(24, 0.5, 20), loop=True, pos=(0, -1.5, -12), color=(1, 0.75, 0.25), color2=(1, 0.25, 0.05), add=True, scale=((0, 1), (1, 0.4)), alpha=((0, 0), (0.15, 1), (1, 0)), inherit=0.65)],
     "air_sugar": [E("star", 11, 2.8, 1.0, 0.15, shape="BOX", dims=(24, 6, 20), loop=True, pos=(0, 3, -12), color=(1, 0.8, 0.95), color2=(1, 1, 0.7), spin=120, add=True, scale=((0, 0.2), (0.5, 1), (1, 0.2)), alpha=((0, 0), (0.3, 1), (1, 0)), inherit=0.65)],
 }

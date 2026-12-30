@@ -122,8 +122,16 @@ MUSIC = {
     "music_snow": ("black-diamond/Black Diamond.mp3", 16 * 240 / 143, 32 * 240 / 143),
     "music_mine": ("unchained-destiny-rock/unchained_destiny_loop.wav", 0, None),
     "music_neon": ("neon-sign-circuit/neon_sign_circuit_climax_bpm160_0.ogg", 0, 40 * 240 / 160),
+    "music_desert": ("king-crumble/kingcrumble_0.mp3", 32.0, 32 * 240 / 120),
+    "music_castle": ("spooky-action-loop-hallow-quest/x/Hallow Quest_2.ogg", 0, None),
+    "music_farm": ("gone-fishin/gone_fishin_by_memoraphile_CC0_0.mp3", 0, 24 * 240 / 107),
+    "music_sky": ("blossom-mountainremake/blossom_mountain_climax_remake_bpm155_0.ogg", 0, 40 * 240 / 155),
 }
 TITLES = {  # названия для CREDITS
+    "king-crumble": "King Crumble",
+    "spooky-action-loop-hallow-quest": "Hallow Quest (Spooky Action Loop)",
+    "gone-fishin": "Gone Fishin'",
+    "blossom-mountainremake": "Blossom Mountain (remake, climax)",
     "feel-good-island-loop": "Feel Good Island (петля; оригинал Brandon Morris)", "sky-blue-street": "Sky Blue Street",
     "bamboo-blitz": "Bamboo Blitz", "a-respectable-amount-of-bounce": "A Respectable Amount of Bounce", "black-diamond": "Black Diamond",
     "unchained-destiny-rock": "Unchained Destiny", "neon-sign-circuit": "Neon Sign Circuit (climax)",
@@ -383,6 +391,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp, cf.ProcessPoolExecutor(6) as ex:
         for j in cf.as_completed([ex.submit(build, n, tmp) for n in names]):
             print(j.result(), flush=True)
-    credits()
+    if not ONLY:
+        credits()  # по части файлов таблицу не пересобрать: строки дописываются руками
     size = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".ogg"))
     print(len(names), "files,", size, "bytes total")

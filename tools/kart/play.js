@@ -17,7 +17,7 @@ const race = (track, mirror = false) => `${c(`go quick ${track} ${mirror}`)};${c
 const finish = `${c('skip 200')};${until(`${G}.popup=='unlock'||${G}.screen=='result'`, 25)}`;
 const menu = `${c('go leave')};${calm}`;
 const PC = ['--size=1280x720'], PHONE = ['--size=844x390', '--touch=1', '--dpr=2'], FAKE = '--platform=1';
-const TRACKS = ['beach', 'jungle', 'candy', 'snow', 'mine', 'neon'];
+const TRACKS = ['beach', 'jungle', 'candy', 'snow', 'mine', 'neon'], NEW = ['desert', 'farm', 'castle', 'sky'];
 
 const S = {
   first: [[...PC, '--lang=ru'], [start, `expect:${G}.screen=='race'`, 'shot:start', 'keydown:ArrowUp', until(`${G}.t>4`), `expect:${G}.v>18`, 'shot:drive',
@@ -25,7 +25,7 @@ const S = {
     'hide', 'wait:0.8', `expect:${G}.popup=='pause'`, 'show', 'tap:resume', 'keyup:ArrowUp', finish, 'wait:2.5', 'shot:result', `expect:${G}.races==1&&${G}.coins>0`,
     'tap:next', calm, 'wait:0.8', `expect:${G}.screen=='menu'`, 'shot:menu', `expect:window.__log.indexOf('game_ready')>=0`]],
   drive: [[...PC], [start, until(`${G}.phase=='race'`), c('wait at 205', 'auto 0'), until(`${G}.dist>190`), 'keydown:ArrowUp', 'keydown:ArrowLeft', 'keydown:Space', 'wait:0.45', `expect:${G}.drift==-1`, 'shot:drift', 'keyup:Space', 'keyup:ArrowLeft',
-    c('item rocket'), 'wait:0.3', `expect:${G}.item=='rocket'`, 'shot:item', 'key:KeyE', 'wait:0.3', `expect:${G}.item==''`, 'shot:rocket', 'keyup:ArrowUp']],
+    c('item rocket'), until(`${G}.item=='rocket'`, 3), `expect:${G}.item=='rocket'`, 'shot:item', 'key:KeyE', until(`${G}.item==''`, 3), `expect:${G}.item==''`, 'shot:rocket', 'keyup:ArrowUp']],
   touch: [[...PHONE], [start, `expect:${G}.touch`, until(`${G}.t>3`), `expect:${G}.v>18`, c('wait at 205', 'auto 0'), until(`${G}.dist>190`), 'down:1,54,325', 'down:2,780,319', 'wait:0.45', `expect:${G}.drift==-1`, 'shot:drift', 'up:2', 'up:1',
     c('item rocket'), 'wait:0.3', 'down:3,782,220', 'wait:0.2', 'up:3', 'wait:0.3', `expect:${G}.item==''`, 'shot:item', 'size:390,844', 'wait:0.8', `expect:${G}.paused`, 'shot:portrait', 'size:844,390', 'wait:0.6', 'shot:back']],
   cup: [[...PC, FAKE], [start, menu, c('go popup'), c('go cup 1 1'), calm, 'shot:race1', finish, 'wait:2.5', 'shot:table', 'tap:next', calm, 'wait:1', until(`${G}.track=='jungle'&&${G}.screen=='race'`), calm, finish, 'wait:2', 'tap:next', 'wait:1', until(`${G}.track=='candy'&&${G}.screen=='race'`, 40), calm,
@@ -37,12 +37,15 @@ const S = {
   garage: [[...PC, FAKE], [start, menu, c('go popup', 'coins 9000', 'go page garage'), 'wait:0.8', 'shot:karts', c('go pick kart coco'), 'wait:0.5', 'shot:look', c('go buy kart coco'), 'wait:0.6', `expect:${G}.kart=='coco'&&${G}.coins==7800`, c('go tab up'), 'wait:0.5', c('go upgrade engine'), 'wait:0.4', `expect:${G}.coins<7800`, 'shot:up',
     c('go tab driver'), 'wait:0.6', 'shot:drivers', c('go tab paint'), 'wait:0.6', c('go pick paint bubble'), 'wait:0.4', 'shot:paint', c('go tab trail'), 'wait:0.6', c('go pick trail rainbow'), 'wait:0.5', 'shot:trail', c('go try dragster'), 'wait:1.5', calm, `expect:${G}.screen=='race'`, 'wait:3', 'shot:try']],
   // мастерская: снять, поставить, вернуть; гонка на том, что собрано
-  build: [[...PC, FAKE], [start, menu, c('go popup', 'blocks 20', 'go page build'), 'wait:1.2', `expect:${G}.blocks>20`, 'shot:open', c('go tool clear'), 'wait:0.4', c('go tool stock'), 'wait:0.6', 'shot:reset', c('go block motor'), 'wait:0.3', 'shot:motor', 'tap:drive', 'wait:1', until(`${G}.screen=='race'`), calm, until(`${G}.phase=='race'`), c('auto 1', 'skip 5', [1, 2, 3, 4, 5, 6, 7, 8].map(n => `strike ${n} flip`).join('|')), 'wait:0.4', 'shot:blocks', `expect:${G}.lost>0`]],
+  build: [[...PC, FAKE], [start, menu, c('go popup', 'blocks 20', 'go page build'), 'wait:1.2', `expect:${G}.blocks>20`, 'shot:open', c('go tool clear'), 'wait:0.4', c('go tool stock'), 'wait:0.6', 'shot:reset', c('go block motor'), 'wait:0.3', 'shot:motor', 'tap:drive', 'wait:1', until(`${G}.screen=='race'`), calm, until(`${G}.phase=='race'`), c('auto 1', 'skip 5', [1, 2, 3, 4, 5, 6, 7, 8].map(n => `strike ${n} flip`).join('|')), until(`${G}.lost>0`, 3), 'shot:blocks', `expect:${G}.lost>0`]],
   // щит на соперниках в конце одной гонки не должен ломать следующую
   again: [[...PC], [start, menu, ...['beach', 'candy', 'beach'].map(t => `${race(t)};${until(`${G}.phase=='race'`)};${c('auto 1|skip 3|foe 1 bubble|foe 2 bubble|foe 3 bubble')};wait:0.6`), 'shot:end']],
   inflate: [[...PC, '--query=inflate=1&img=1'], [start, menu, race('mine'), 'wait:1', 'shot:mine', `expect:${G}.track=='mine'`]],
   trial: [[...PC], [start, menu, c('go trial beach false'), calm, finish, 'wait:2.5', 'shot:first', until(`${G}.record>60`, 5), 'tap:again', 'wait:1', calm, until(`${G}.ghost`, 5), c('skip 3'), 'wait:0.8', 'shot:ghost']],
   tracks: [[...PC], [start, ...TRACKS.map((t, i) => `${race(t, i % 2 === 1)};${c('skip 25')};wait:0.6;shot:${t};${c('wait glide')};wait:0.3;shot:${t}_air;${finish};wait:0.5;expect:${G}.track=='${t}'`)]],
+  tracks2: [[...PC], [start, ...NEW.map((t, i) => `${race(t, i % 2 === 1)};${c('skip 25')};wait:0.6;shot:${t};${c('wait glide')};wait:0.3;shot:${t}_air;${finish};wait:0.5;expect:${G}.track=='${t}'`)]],
+  pages: [[...PC, FAKE], [start, menu, c('go popup', 'stars 1', 'go page cups'), 'wait:0.8', 'shot:cups', c('go page quick'), 'wait:0.8', 'shot:quick', c('go mirror true'), 'wait:0.6', 'shot:mirror', c('go page trial'), 'wait:0.8', 'shot:trial', c('stars 0', 'go page quick'), 'wait:0.6', 'shot:locked']],
+  pages_phone: [[...PHONE, FAKE], [start, menu, c('go popup', 'stars 1', 'go page cups'), 'wait:0.8', 'shot:cups', c('go page quick'), 'wait:0.8', 'shot:quick', c('go page trial'), 'wait:0.8', 'shot:trial']],
   nopack: [[...PC, '--cfg=packs.url=nowhere/'], [start, c('go quick snow false'), 'wait:7', until(`${G}.screen=='menu'`, 20), calm, 'wait:0.5', 'shot:sorry', `expect:${G}.track=='beach'`]],
 };
 for (const l of ['ru', 'en', 'tr', 'es', 'pt', 'de']) {

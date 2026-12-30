@@ -2,7 +2,7 @@
 Turbo Paws: kart de blocos
 
 ## Resumo
-Monte um kart com blocos e corra: drift, foguetes, 6 pistas e 5 copas
+Monte um kart com blocos e corra: drift, foguetes, 10 pistas e 7 copas
 
 ## SEO
 Corridas com karts que você mesmo monta. Na oficina há 19 tipos de blocos: tábuas, motores, gosma, dinamite. Drift com faíscas, itens na pista, oito bichos ao volante, copas e contra o tempo. No computador e no celular.
@@ -18,7 +18,7 @@ Quem dirige são os bichos. A raposa deixa a estrada em chamas, o sapo pula e jo
 
 Nas curvas, segure o drift. Primeiro saem faíscas azuis, depois laranja, depois rosa. Quanto mais você segura, mais forte é a arrancada. Nas rampas dá para fazer manobras, e manobra também dá turbo.
 
-São seis pistas: uma baía com tubarão, um templo na selva, um vale de doces, um pico nevado, uma mina com lava e uma cidade à noite. Nas copas mais avançadas algumas pistas são espelhadas, e aquela curva conhecida aparece do outro lado.
+São dez pistas: uma baía com tubarão, um templo na selva, um vale de doces, um pico nevado, uma mina com lava, uma cidade à noite, um deserto, uma fazenda no outono, um castelo assombrado e ilhas nas nuvens. No deserto a estrada passa por dentro de uma pirâmide, na fazenda passa pelo celeiro, e o arco-íris entre as ilhas não tem mureta, então dá para cair. Nas copas mais avançadas algumas pistas são espelhadas, e aquela curva conhecida aparece do outro lado.
 
 As corridas dão moedas. Com elas você compra blocos, karts e pilotos, pinta a carroceria, troca o rastro e melhora motor, arrancada, pneus e turbo.
 

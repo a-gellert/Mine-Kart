@@ -362,14 +362,15 @@ def build(tid, draft=False, plan=None, size=2048, stats=False):
     th = mod.THEME
     sc = reset(**th["light"])
     b = Builder(tid, th)
-    rb = Ribbon(mod.POINTS, True, th.get("scale", 1.0), th.get("shoulder", 5.0), th.get("bank", 1.0))
+    rb = Ribbon(mod.POINTS, True, th.get("scale", 1.0), th.get("shoulder", 5.0), th.get("bank", 1.0), rmin=th.get("rmin", 0))
     b.r, b.all = rb, [rb]
     mod.shape(b)
     x0, x1, z0, z1 = rb.x.min(), rb.x.max(), rb.z.min(), rb.z.max()
     w = max(x1 - x0, z1 - z0) + 2 * th.get("margin", 62)
     b.box = BL.box_of((x0 + x1) / 2 - w / 2, (z0 + z1) / 2 - w / 2, w)
     w = b.box[2]
-    print("track %s: %.0f m, box %.0f m, tightest radius %.0f m" % (tid, rb.length, w, 1 / np.abs(rb.curv).max()), flush=True)
+    k = int(np.abs(rb.curv).argmax())
+    print("track %s: %.0f m, box %.0f m, tightest radius %.0f m at x %.0f z %.0f" % (tid, rb.length, w, 1 / abs(rb.curv[k]), rb.x[k], rb.z[k]), flush=True)
     if plan:
         return draw_plan(b, plan)
     b.land = BL.BlockLand(b.all, lambda x, z, d, ins: mod.relief(b, x, z, d, ins), th.get("blend", 16), th.get("block", 1.0))

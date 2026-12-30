@@ -51,6 +51,9 @@ max_count = 400
 max_emitter_count = 1000
 max_particle_count = 3072
 
+[collection_proxy]
+max_count = 16
+
 [factory]
 max_count = 64
 

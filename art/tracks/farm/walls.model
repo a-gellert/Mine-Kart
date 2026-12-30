@@ -1,0 +1,18 @@
+mesh: "/art/tracks/farm/walls.glb"
+name: "{{NAME}}"
+materials {
+  name: "default"
+  material: "/art/materials/cliff.material"
+  textures {
+    sampler: "side_a"
+    texture: "/art/textures/s_straw.png"
+  }
+  textures {
+    sampler: "side_b"
+    texture: "/art/textures/s_soil.png"
+  }
+  textures {
+    sampler: "below"
+    texture: "/art/textures/d_farm.png"
+  }
+}

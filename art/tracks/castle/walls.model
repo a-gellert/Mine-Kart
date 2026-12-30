@@ -1,0 +1,18 @@
+mesh: "/art/tracks/castle/walls.glb"
+name: "{{NAME}}"
+materials {
+  name: "default"
+  material: "/art/materials/cliff.material"
+  textures {
+    sampler: "side_a"
+    texture: "/art/textures/s_gloom.png"
+  }
+  textures {
+    sampler: "side_b"
+    texture: "/art/textures/s_darkrock.png"
+  }
+  textures {
+    sampler: "below"
+    texture: "/art/textures/d_castle.png"
+  }
+}

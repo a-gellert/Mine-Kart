@@ -119,6 +119,12 @@ images {
   image: "/art/ui/icons/i_cup_5.png"
 }
 images {
+  image: "/art/ui/icons/i_cup_6.png"
+}
+images {
+  image: "/art/ui/icons/i_cup_7.png"
+}
+images {
   image: "/art/ui/icons/i_gift.png"
 }
 images {

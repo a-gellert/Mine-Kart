@@ -56,13 +56,13 @@ const SHOTS = {
   pc: ['1920x1080', [], [
     c('look fox buggy 3', 'go page build'), 'wait:1.6', 'shot:1_build',
     race('beach'), c('skip 5', 'at 70 -1|pack 7 -2.6 11 -1 16 -3 -5 -3.4 22 0.5 28 -2 -9 -2|item rocket|nitro 1|speed 0.12'), 'wait:1.6', 'shot:2_race',
-    c('look cat ufo 3'), race('neon'), c('skip 16', SLOW, 'wait drift 2', 'item nitro'), 'wait:1.3', 'shot:4_neon',
-    c('look penguin bath 3'), race('candy'), c('skip 3', SLOW, 'wait drift 1', 'item bomb'), 'wait:1.3', 'shot:5_drift',
+    c('look cat ufo 3'), race('sky'), c('skip 6', 'at 185 -1|pack 8 -2.6 13 1 19 -3 -6 -3.4 26 0.5 32 -2 -9 -2|item nitro|nitro 1|speed 0.12'), 'wait:1.6', 'shot:4_sky',
+    c('look penguin bath 3'), race('farm'), c('skip 3', SLOW, 'wait drift 1', 'item bomb|pack 9 -2 13 1.4 18 -1 24 2 30 0 36 -2 42 0'), 'wait:1.3', 'shot:5_drift',
     c('speed 1', 'go leave'), calm, c('look shark truck 3', 'go page garage', 'go tab kart'), 'wait:1.4', 'shot:7_garage',
     c('look fox buggy 3', 'podium frog panda'), 'wait:4', 'shot:8_podium']],
   phone: ['960x540', ['--touch=1', '--dpr=2'], [
     c('look bull hotrod 3'), race('mine'), c('skip 4', SLOW, 'wait drift 1', 'item nitro3 3'), 'wait:1.3', 'shot:1_mine',
-    c('look frog coco 3'), race('jungle'), c('skip 5', 'speed 0.3', 'wait boost', 'item coconut'), 'wait:1.2', 'shot:2_jungle',
+    c('look frog coco 3'), race('castle'), c('skip 12', 'at 470 0', 'speed 0.3', 'nitro 1', 'item coconut'), 'wait:1.2', 'shot:2_castle',
     c('speed 1', 'go leave'), calm, c('go page build'), 'wait:1.4', 'shot:3_build']],
 };
 SHOTS.play = ['960x540', ['--touch=1', '--dpr=2'], SHOTS.pc[2]];

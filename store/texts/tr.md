@@ -2,7 +2,7 @@
 Turbo Paws: Bloklardan Kart
 
 ## Kısa açıklama
-Bloklardan kart kur ve yarış: drift, roket, 6 pist ve 5 kupa
+Bloklardan kart kur ve yarış: drift, roket, 10 pist ve 7 kupa
 
 ## SEO
 Kendi kurduğun kartla yarış. Atölyede 19 çeşit blok var: tahta, motor, balçık, dinamit. Kıvılcımlı drift, pistte eşyalar, sekiz hayvan sürücü, kupalar ve zamana karşı yarış. Bilgisayarda ve telefonda.
@@ -18,7 +18,7 @@ Direksiyonda hayvanlar var. Tilki geçtiği yolu ateşe verir, kurbağa zıplay�
 
 Virajda drifti basılı tut. Tekerlerden önce mavi, sonra turuncu, sonra pembe kıvılcım çıkar. Ne kadar uzun tutarsan o kadar sert fırlarsın. Rampalarda hareket yapabilirsin, o da hız verir.
 
-Altı pist var: köpekbalığı koyu, orman tapınağı, tatlı vadisi, karlı zirve, lavlı maden ve gece şehri. İleri kupalarda bazı pistler aynadan yansımış gibidir, bildiğin viraj öbür yandan gelir.
+On pist var: köpekbalığı koyu, orman tapınağı, tatlı vadisi, karlı zirve, lavlı maden, gece şehri, çöl, sonbahar çiftliği, hayaletli kale ve bulutlardaki adalar. Çölde yol piramidin içinden, çiftlikte ahırın içinden geçer. Adaların arasındaki gökkuşağının kenarı yoktur, dikkat et, düşersin. İleri kupalarda bazı pistler aynadan yansımış gibidir, bildiğin viraj öbür yandan gelir.
 
 Yarışlar altın kazandırır. Altınla blok, kart ve sürücü alır, kaportayı boyar, teker izini değiştirir, motoru, kalkışı, lastikleri ve turboyu geliştirirsin.
 

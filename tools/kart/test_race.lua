@@ -6,7 +6,7 @@ local karts = require("src.data.karts_db")
 local drivers = require("src.data.drivers_db")
 
 local ids = arg[1] and arg[1] ~= "all" and { arg[1] } or {}
-if #ids == 0 then for _, id in ipairs({ "beach", "jungle", "candy", "snow", "mine", "neon" }) do if io.open("src/data/gen/track_" .. id .. ".lua") then ids[#ids + 1] = id end end end
+if #ids == 0 then for _, id in ipairs(require("src.data.cups_db").tracks) do if io.open("src/data/gen/track_" .. id .. ".lua") then ids[#ids + 1] = id end end end
 local seeds = tonumber(arg[2]) or 3
 local bad = 0
 local function check(ok, text) if not ok then bad = bad + 1 print("FAIL " .. text) end end

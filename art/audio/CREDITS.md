@@ -9,7 +9,11 @@
 | A Respectable Amount of Bounce | https://opengameart.org/content/a-respectable-amount-of-bounce | Some Weirdo | CC0 1.0 | music_candy |
 | Bamboo Blitz | https://opengameart.org/content/bamboo-blitz | Tsorthan Grove | CC0 1.0 | music_jungle |
 | Black Diamond | https://opengameart.org/content/black-diamond | Joth | CC0 1.0 | music_snow |
+| Blossom Mountain (remake, climax) | https://opengameart.org/content/blossom-mountainremake | MintoDog | CC0 1.0 | music_sky |
 | Feel Good Island (петля; оригинал Brandon Morris) | https://opengameart.org/content/feel-good-island-loop | AntumDeluge | CC0 1.0 | music_menu |
+| Gone Fishin' | https://opengameart.org/content/gone-fishin | You're Perfect Studio (Memoraphile) | CC0 1.0 | music_farm |
+| Hallow Quest (Spooky Action Loop) | https://opengameart.org/content/spooky-action-loop-hallow-quest | Zane Little Music | CC0 1.0 | music_castle |
+| King Crumble | https://opengameart.org/content/king-crumble | iamoneabe | CC0 1.0 | music_desert |
 | Neon Sign Circuit (climax) | https://opengameart.org/content/neon-sign-circuit | MintoDog | CC0 1.0 | music_neon |
 | Sky Blue Street | https://opengameart.org/content/sky-blue-street | MintoDog | CC0 1.0 | music_beach |
 | Unchained Destiny | https://opengameart.org/content/unchained-destiny-rock | nene | CC0 1.0 | music_mine |

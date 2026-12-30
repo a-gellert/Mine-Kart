@@ -130,33 +130,41 @@ local function tracks(mode)
 	local W, H = V.w, V.h
 	K.box(W / 2, H / 2, W * 1.1, H * 1.1, "white", K.hex(mode == "trial" and "4a1a9c" or "0b3a8c", 0.55))
 	top("home", tr(mode == "trial" and "m_trial" or "m_quick"))
-	local mirror = app.mirror and P.cup_open(3) or false
+	local mirror = app.mirror and P.mirror_open() or false
 	if mode == "quick" then classes(H - 216) end
 	local mx = mode == "quick" and W - 150 or W / 2
-	if P.cup_open(3) then
+	if P.mirror_open() then
 		K.button({ id = "mirror", x = mode == "quick" and W - 190 or W / 2, y = H - 216, w = 300, h = 88, img = mirror and "tab_on" or "tab", icon = "s_mirror", isize = 50, text = tr("mirror"), size = 34, on = send("mirror", not mirror) })
 	end
-	local cw = min(480, (W - 160) / 3)
-	local ch = 340
-	for i, id in ipairs(cups.tracks) do
-		local col, row = (i - 1) % 3, floor((i - 1) / 3)
-		local x, y = W / 2 + (col - 1) * (cw + 24), H - 460 - row * (ch + 20)
+	-- two rows; what does not fit is scrolled sideways
+	local cols, gap = math.ceil(#cups.tracks / 2), 18
+	local cw = max(330, min(480, (W - 40 - gap * (cols + 1)) / cols))
+	local ch = min(350, (H - 290 - 40) / 2 - gap)
+	local full = cols * (cw + gap) + gap
+	local vw = min(W, full)
+	local function card(i, id)
+		local col, row = (i - 1) % cols, floor((i - 1) / cols)
+		local x, y = gap + cw / 2 + col * (cw + gap), -8 - ch / 2 - row * (ch + gap)
 		local open = P.track_open(id, mirror)
-		K.button({ id = "track_" .. id, x = x, y = y, w = cw, h = ch, img = "card", on = open and send(mode, { id, mirror }) or function() app.note(tr("track_locked"), "i_cup_" .. (mirror and 3 or 2)) end })
+		K.button({ id = "track_" .. id, x = x, y = y, w = cw, h = ch, img = "card", on = open and send(mode, { id, mirror }) or function() app.note(tr("track_locked"), "i_cup_" .. P.track_cup(id, mirror)) end })
 		K.box(x, y + 34, cw - 26, ch - 94, "t_" .. id, open and C.white or K.hex("5a6a90"), { slice = 0, scale = 1 })
 		if mirror then K.icon(x + cw / 2 - 58, y + ch / 2 - 60, 60, "s_mirror") end
 		if not open then K.icon(x, y + 36, 110, "s_lock") end
-		K.text(x - (mode == "trial" and open and cw * 0.18 or 0), y - ch / 2 + 48, tr("t_" .. id), 38, C.white, { w = cw * (mode == "trial" and 0.52 or 0.86) })
+		K.text(x, y - ch / 2 + 48, tr("t_" .. id), 38, C.white, { w = cw * 0.86 })
 		if mode == "trial" and open then
 			local key = id .. (mirror and "_m" or "")
 			local best, medal = P.data.best[key], P.data.medal[key]
-			K.text(x + cw * 0.27, y - ch / 2 + 48, best and hud.time(best) or "–:––", 32, C.gold)
+			if best then
+				K.box(x + cw / 2 - 98, y - ch / 2 + 104, 154, 46, "soft", C.navy, { slice = 18 })
+				K.text(x + cw / 2 - 98, y - ch / 2 + 104, hud.time(best), 32, C.gold, { w = 140 })
+			end
 			for q = 1, 3 do
 				K.box(x - cw / 2 + 52 + (q - 1) * 50, y + ch / 2 - 52, 46, 46, "round", C.navy)
 				K.box(x - cw / 2 + 52 + (q - 1) * 50, y + ch / 2 - 52, 36, 36, "round", (medal or 0) >= q and ({ K.hex("e08a4a"), K.hex("d8e4f4"), K.hex("ffd22e") })[q] or K.hex("20407c"))
 			end
 		end
 	end
+	K.hscroll("tracks", (W - vw) / 2, H - 278, vw, 2 * (ch + gap) + 16, full, function() for i, id in ipairs(cups.tracks) do card(i, id) end end)
 end
 function pages.quick() tracks("quick") end
 function pages.trial() tracks("trial") end

@@ -192,7 +192,16 @@ def trophies():
         a = i * math.pi / 3
         crown += ellipsoid((0.42 * math.cos(a), 1.04, 0.42 * math.sin(a)), (0.08, 0.08, 0.08), 10, 7, R, P)
         crown += cone((0.42 * math.cos(a), 0.78, 0.42 * math.sin(a)), (0.42 * math.cos(a), 1.02, 0.42 * math.sin(a)), 0.13, 8, gold, M)
-    return dict(cup_1=lambda: cup(rgb("ffa42e"), GR, coc), cup_2=lambda: cup(rgb("4fb8ff"), W1, ice), cup_3=lambda: cup(rgb("ff5fae"), Y, mir), cup_4=lambda: cup(rgb("9a5cff"), Y, ston), cup_5=lambda: cup(gold, R, crown))
+    globe = ellipsoid((0, 1.0, 0), (0.42, 0.42, 0.42), 20, 12, rgb("38b0ff"), P)
+    for x, y, z, a, b in ((-0.16, 1.14, 0.26, 0.20, 0.17), (0.20, 0.92, 0.28, 0.16, 0.22), (0.10, 1.32, 0.08, 0.20, 0.10), (-0.30, 0.86, 0.12, 0.12, 0.14)):
+        globe += ellipsoid((x, y, z), (a, b, 0.16), 12, 8, rgb("5fd84a"), P)
+    moon = Geo()
+    for i in range(19):
+        t = i / 18.0
+        a, q = math.radians(-125 + t * 250), 0.05 + 0.13 * math.sin(math.pi * t)
+        moon += ellipsoid((-0.44 * math.cos(a) + 0.10, 1.16 + 0.44 * math.sin(a), 0), (q, q, q), 10, 7, rgb("ffe27a"), P)
+    return dict(cup_1=lambda: cup(rgb("ffa42e"), GR, coc), cup_2=lambda: cup(rgb("4fb8ff"), W1, ice), cup_3=lambda: cup(rgb("ff7a3c"), Y, globe), cup_4=lambda: cup(rgb("ff5fae"), Y, mir), cup_5=lambda: cup(rgb("9a5cff"), Y, ston),
+                cup_6=lambda: cup(rgb("3a4ac8"), rgb("cfe0f2"), moon), cup_7=lambda: cup(gold, R, crown))
 
 
 def tv():

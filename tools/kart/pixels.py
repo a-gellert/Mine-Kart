@@ -187,6 +187,39 @@ def ground():
     g = speck(["8fd5f7", "9bdcfa", "84cbf2"], 19, weights=[5, 3, 2], blob=0.7)
     G["glaze"] = cracks(g, "c9f0ff", 6, 3, 11)
     G["wetroad"] = dots(speck(["5f5f8c", "666794", "585883", "70719f"], 20, weights=[4, 4, 2.5, 1], blob=0.35), ["8c8dbb"], 14, 7)
+    # the desert, the castle, the farm, the islands in the sky
+    G["dune"] = dots(speck(["e9b768", "e0ab5a", "f1c67c", "d69e4f"], 51, weights=[4, 3, 2.4, 1], blob=0.50), ["f8d998"], 14, 5)
+    q = speck(["c7673f", "ba5c39", "d4784b", "a94f33"], 52, weights=[4, 3, 2.4, 1.2], blob=0.62)
+    G["mesa"] = q
+    G["sandroad"] = dots(speck(["cf9a58", "c58f4f", "daa866", "b98446"], 53, weights=[4, 3, 2.5, 1.3], blob=0.55), ["e8c083", "a87339"], 18, 6)
+    q = speck(["e3c48a", "dcba7e", "ebcf98"], 54, blob=0.4)
+    for y in (0, 16):
+        for x in (0, 16):
+            bevel(q, 0.14, x, y, 16, 16, 0.22)
+    G["slabs"] = q
+    G["gloom"] = dots(speck(["4d6a66", "456059", "587870", "3b5350", "62567c"], 55, weights=[4, 3, 2, 1.4, 1.2], blob=0.52), ["8fb48c", "7a5a9c"], 14, 9)
+    G["darkrock"] = speck(["5b5878", "656284", "504d6c", "716e92"], 56, weights=[4, 3, 3, 1.2], blob=0.6)
+    G["cobbles"] = scales(["77759a", "6e6c90", "8280a6"], "4a4868", 57, 12)
+    G["carpet"] = bricks(["6d6890", "655f88", "767199"], "4c476c", 58, 16, 8)
+    G["straw"] = dots(speck(["c9b24a", "bea53f", "d6c05c", "b39836", "a8ad48"], 59, weights=[4, 3, 2.6, 1.4, 1.2], blob=0.5), ["ecd980", "e58a3a"], 20, 4)
+    q = speck(["8a5a34", "7f502d", "95643c", "71472a"], 60, weights=[4, 3, 2.5, 1.5], blob=0.55)
+    G["soil"] = q
+    G["farmroad"] = dots(speck(["b98a5a", "af8050", "c49766", "a17346"], 61, weights=[4, 3, 2.5, 1.4], blob=0.55), ["d9b483", "8d6238", "dcb84e"], 24, 7)
+    G["meadow"] = dots(speck(["62c46a", "56b861", "74d078", "4aa858"], 62, weights=[4, 3, 2.5, 1.2], blob=0.45), ["fff2b0", "ff9ad0", "ffffff"], 20, 8)
+    G["marble"] = speck(["dfe4f6", "d3daf1", "eaeefb", "c4cdea"], 63, weights=[4, 3, 2.5, 1.2], blob=0.62)
+    q = speck(["e7ecfa", "dde4f6", "f1f4fd"], 64, blob=0.4)
+    for y in (0, 16):
+        for x in (0, 16):
+            bevel(q, 0.10, x, y, 16, 16, 0.16)
+    q[[0, 16]] = hx("a9b9ea")
+    q[:, [0, 16]] = hx("a9b9ea")
+    G["skyroad"] = q
+    q = np.zeros((32, 32, 3))
+    for j, c in enumerate(["ff5a6a", "ff9a3c", "ffd83c", "5fdc6a", "3fb8ff", "6a7cff", "c06aff", "ff7ac8"]):
+        q[:, j * 4:j * 4 + 4] = speck([c, c], 65 + j, 32, 4, blob=0.3)
+    q *= speck(["ffffff", "f0f0f0", "e4e4e4"], 80, blob=0.4) / 255.0
+    q[::8] *= 0.93
+    G["rainbow"] = q
     G["white"] = speck(["ffffff", "f3f4f6", "e9ebee"], 21, weights=[5, 3, 1.4], blob=0.35)
     # what nobody drives on, for props and later use
     G["cobble"] = scales(["89956c", "7e8a62", "95a178"], "5e694a", 22, 11)
@@ -232,6 +265,21 @@ def sides(G):
     s = np.array(S["city"])
     s[2:4] = hx("5bd0ff")
     S["neon"] = s
+    S["dune"] = speck(["dba756", "cf9a4a", "e5b566", "c28c40"], 71, 16, 32, weights=[4, 3, 2.4, 1.2], blob=0.5)
+    q = speck(["c0613c", "b35737", "cc7048"], 72, 16, 32, weights=[4, 3, 2], blob=0.6)
+    q[3:5] = speck(["e0935c", "d8874f"], 73, 2, 32)
+    q[10:12] = speck(["96432e", "8d3d2b"], 74, 2, 32)
+    S["mesa"] = q
+    D["desert"] = np.array(q)
+    D["castle"] = speck(["474464", "504d70", "3d3a58", "5b587c"], 75, 16, 32, weights=[4, 3, 3, 1.4], blob=0.6)
+    S["gloom"] = fringe(G["gloom"], D["castle"], 76, 4, 8)
+    S["darkrock"] = speck(["55526f", "5f5c7c", "4a4763", "6b6888"], 77, 16, 32, weights=[4, 3, 3, 1.4], blob=0.55)
+    D["farm"] = dirt(78, ["7c5030", "714728", "885c38", "5f3b22"])
+    S["straw"] = fringe(G["straw"], D["farm"], 79, 3, 7)
+    S["soil"] = np.array(D["farm"])
+    D["sky"] = speck(["b9a5d8", "ad98ce", "c6b4e2", "9a86be"], 80, 16, 32, weights=[4, 3, 3, 1.4], blob=0.6)
+    S["meadow"] = fringe(G["meadow"], D["sky"], 81, 4, 9)
+    S["marble"] = speck(["cfd5ee", "c2c9e6", "dbe0f4", "b2bbdd"], 82, 16, 32, weights=[4, 3, 3, 1.4], blob=0.6)
     return S, D
 
 

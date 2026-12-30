@@ -1,0 +1,6 @@
+name: "track_desert"
+instances {
+  id: "track"
+  prototype: "/app/tracks/desert.go"
+}
+scale_along_z: 0

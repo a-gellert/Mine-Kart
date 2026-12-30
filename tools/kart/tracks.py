@@ -7,12 +7,13 @@
 - app/tracks/<id>.collection: трасса и её музыка. Коллекции, кроме первой (beach), собираются в отдельные
   пакеты packs/<id>.z и докачиваются, когда нужны (src/view/packs.lua, tools/kart/build.py);
 - app/tracks.go: загрузчики этих коллекций и небо;
-- src/data/tracks.lua: геометрия для правил гонки.
+- src/data/tracks.lua: геометрия для правил гонки;
+- src/data/vis.lua: таблицы видимости (tools/kart/cull.js).
 """
 import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-ORDER = ["beach", "jungle", "candy", "snow", "mine", "neon"]
+ORDER = ["beach", "jungle", "candy", "snow", "mine", "neon", "desert", "farm", "castle", "sky"]
 BASE = "beach"
 
 
@@ -40,10 +41,12 @@ def main():
              'name: "track_%s"\ninstances {\n  id: "track"\n  prototype: "/app/tracks/%s.go"\n}\nscale_along_z: 0\n' % (t, t))
         go += 'embedded_components {\n  id: "%s"\n  type: "collectionproxy"\n  data: "collection: \\"/app/tracks/%s.collection\\"\\n"\n%s  ""\n}\n' % (
             t, t, "" if t == BASE else '  "exclude: true\\n"\n')
-    go += 'embedded_components {\n  id: "sky"\n  type: "factory"\n  data: "prototype: \\"/app/sky.go\\"\\n"\n  "load_dynamically: false\\n"\n  ""\n}\n'
+    go += 'embedded_components {\n  id: "dome"\n  type: "factory"\n  data: "prototype: \\"/app/sky.go\\"\\n"\n  "load_dynamically: false\\n"\n  ""\n}\n'
     save("app/tracks.go", go)
     save("src/data/tracks.lua", "-- Geometry of the tracks. Made by tools/kart/tracks.py: Bob packs only modules named in a plain require.\nreturn {\n"
          + "".join('\t%s = require("src.data.gen.track_%s"),\n' % (t, t) for t in ids) + "}\n")
+    save("src/data/vis.lua", "-- What can be seen from where, made by tools/kart/cull.js. The names are written out for the builder (tools/kart/tracks.py).\nreturn {\n"
+         + "".join('\t%s = require("src.data.gen.vis_%s"),\n' % (t, t) for t in ids if os.path.exists(os.path.join(ROOT, "src", "data", "gen", "vis_%s.lua" % t))) + "}\n")
     print("трассы:", ", ".join(ids))
 
 

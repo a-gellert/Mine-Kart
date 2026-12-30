@@ -7,7 +7,7 @@ local blocks = require("src.data.blocks_db")
 local B = require("src.sim.build")
 
 local M = {}
-local VERSION = 2 -- 2: karts of blocks
+local VERSION = 3 -- 2: karts of blocks, 3: seven cups
 local FILE = "coco"
 local storage -- the portal, set by M.sync
 
@@ -29,6 +29,7 @@ function M.defaults()
 		paint = {},       -- paint.buggy = "red"
 		paints = { stock = true }, trails = { stock = true }, trail = "stock",
 		cups = {},        -- cups["1:2"] = stars of the first cup in the second class
+		opened = 0,       -- cups up to this one were open before new cups came in between, they stay open
 		best = {},        -- best.beach = seconds of the time trial
 		medal = {},       -- medal.beach = 1..3
 		missions = {}, mission_n = 0,
@@ -56,7 +57,7 @@ local function int(v, a, b) v = tonumber(v) or a return math.max(a, math.min(b, 
 
 --- A save from a file or the cloud: missing things are taken from the defaults, broken and unknown ones are dropped.
 function M.sane(raw)
-	if type(raw) ~= "table" or not (raw.version == 1 or raw.version == VERSION) then return nil end
+	if type(raw) ~= "table" or not (raw.version == 1 or raw.version == 2 or raw.version == VERSION) then return nil end
 	local old = raw.version == 1
 	local d = merge(M.defaults(), raw)
 	d.version = VERSION
@@ -78,9 +79,22 @@ function M.sane(raw)
 		else for _, p in ipairs(karts.parts) do u[p] = int(u[p], 0, karts.max_level) end end
 	end
 	for id, p in pairs(d.paint) do if not (shop.by.paint[p] and d.paints[p]) then d.paint[id] = nil end end
+	if (raw.version or 1) < 3 then -- two cups have been put between the old ones
+		local was, PLACE = d.cups, { 1, 2, 4, 5, 7 }
+		d.cups, d.opened = {}, 0
+		for k, v in pairs(was) do
+			local c, class = tostring(k):match("^(%d+):(%d+)$")
+			c = tonumber(c)
+			if PLACE[c] then
+				d.cups[PLACE[c] .. ":" .. class] = v
+				if int(v, 0, 3) > 0 then d.opened = math.max(d.opened, PLACE[math.min(c + 1, #PLACE)]) end
+			end
+		end
+		d.cup = PLACE[d.cup] or 1
+	end
 	for k, v in pairs(d.cups) do d.cups[k] = int(v, 0, 3) end
 	if not cups.track_n[d.track] then d.track = "beach" end
-	d.class, d.cup = int(d.class, 1, #cups.classes), int(d.cup, 1, #cups.cups)
+	d.class, d.cup, d.opened = int(d.class, 1, #cups.classes), int(d.cup, 1, #cups.cups), int(d.opened, 0, #cups.cups)
 	return d
 end
 
@@ -244,7 +258,7 @@ function M.cup_stars(cup, class) return M.data.cups[key(cup, class)] or 0 end
 function M.cup_open(cup, class)
 	class = class or 1
 	if class > 1 then return M.cup_stars(cup, class - 1) > 0 end
-	if cup == 1 then return true end
+	if cup == 1 or cup <= M.data.opened then return true end
 	for c = 1, #cups.classes do if M.cup_stars(cup - 1, c) > 0 then return true end end
 	return false
 end
@@ -255,10 +269,20 @@ function M.class_open(class)
 	return false
 end
 
+--- The first cup with this track.
+function M.track_cup(id, mirror)
+	for c, cup in ipairs(cups.cups) do
+		for _, r in ipairs(cup.races) do if r[1] == id and (r[2] or false) == (mirror or false) then return c end end
+	end
+end
 function M.track_open(id, mirror)
 	for c, cup in ipairs(cups.cups) do
 		if M.cup_open(c) then for _, r in ipairs(cup.races) do if r[1] == id and (r[2] or false) == (mirror or false) then return true end end end
 	end
+	return false
+end
+function M.mirror_open()
+	for _, id in ipairs(cups.tracks) do if M.track_open(id, true) then return true end end
 	return false
 end
 

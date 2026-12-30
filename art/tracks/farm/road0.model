@@ -1,0 +1,18 @@
+mesh: "/art/tracks/farm/road0.glb"
+name: "{{NAME}}"
+materials {
+  name: "default"
+  material: "/art/materials/ground.material"
+  textures {
+    sampler: "tex_a"
+    texture: "/art/textures/t_farmroad.png"
+  }
+  textures {
+    sampler: "tex_b"
+    texture: "/art/textures/t_soil.png"
+  }
+  textures {
+    sampler: "light_map"
+    texture: "/art/textures/white.png"
+  }
+}

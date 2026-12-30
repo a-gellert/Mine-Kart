@@ -1,0 +1,18 @@
+mesh: "/art/tracks/sky/walls.glb"
+name: "{{NAME}}"
+materials {
+  name: "default"
+  material: "/art/materials/cliff.material"
+  textures {
+    sampler: "side_a"
+    texture: "/art/textures/s_meadow.png"
+  }
+  textures {
+    sampler: "side_b"
+    texture: "/art/textures/s_marble.png"
+  }
+  textures {
+    sampler: "below"
+    texture: "/art/textures/d_sky.png"
+  }
+}

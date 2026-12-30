@@ -84,12 +84,37 @@ def wrap_smooth(a, k):
     return sum(np.roll(a, i - k, 0) * w[i] for i in range(2 * k + 1))
 
 
+def round_off(d, rmin):
+    """Cuts tight bends of a closed line (x, z, ...) until no radius is less than rmin. The order of the rows, and so the control points, stay."""
+    q = np.column_stack([d, np.arange(len(d), dtype=float)])
+    n0 = len(q)
+    for step in range(400):
+        c = np.vstack([q, q[:1]])
+        c[-1, -1] = n0
+        l = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c[:, :2], axis=0).T))])
+        n = int(l[-1])
+        q = np.column_stack([np.interp(np.arange(n) * l[-1] / n, l, c[:, i]) for i in range(c.shape[1])])
+        a = np.unwrap(np.arctan2(*(np.roll(q[:, :2], -3, 0) - q[:, :2]).T))
+        k = np.abs(np.roll(a, 3) - a)
+        k = np.minimum(k, 2 * np.pi - k) / 3.0
+        m = (k > 1.0 / rmin).astype(float)
+        if not m.any():
+            break
+        m = np.clip(wrap_smooth(m, 10) * 3.0, 0, 1)[:, None]
+        for _ in range(20):
+            q[:, :2] += 0.5 * m * ((np.roll(q[:, :2], 1, 0) + np.roll(q[:, :2], -1, 0)) / 2 - q[:, :2])
+    idx = np.concatenate([q[:, -1] - n0, q[:, -1], q[:, -1] + n0])
+    return np.column_stack([np.interp(np.arange(n0), idx, np.tile(q[:, i], 3)) for i in range(q.shape[1] - 1)])
+
+
 class Ribbon:
     """Samples of a road. Columns of pts: x, z, y, half width [, tilt in degrees or None = automatic]."""
 
-    def __init__(self, pts, closed=True, scale=1.0, shoulder=5.0, bank=1.0, smooth_y=5):
+    def __init__(self, pts, closed=True, scale=1.0, shoulder=5.0, bank=1.0, smooth_y=5, rmin=0):
         p = np.array([[a[0] * scale, a[1] * scale, a[2], a[3]] for a in pts], float)
         d = spline(p, closed)
+        if rmin:
+            d = round_off(d, rmin)
         q = np.vstack([d, d[:1]]) if closed else d
         ln = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q[:, :2], axis=0), axis=1))])
         self.length = ln[-1]

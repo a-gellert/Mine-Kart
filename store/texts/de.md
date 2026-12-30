@@ -2,7 +2,7 @@
 Turbo Paws: Kart aus Blöcken
 
 ## Kurz
-Bau ein Kart aus Blöcken und fahr los: Drift, Raketen, 6 Strecken, 5 Pokale
+Bau ein Kart aus Blöcken und fahr los: Drift, Raketen, 10 Strecken, 7 Pokale
 
 ## SEO
 Rennen mit Karts, die du selbst baust. In der Werkstatt gibt es 19 Arten von Blöcken: Bretter, Motoren, Schleim, Dynamit. Drift mit Funken, Items auf der Strecke, acht Tiere am Steuer, Pokale und Zeitfahren. Am Computer und am Handy.
@@ -18,7 +18,7 @@ Am Steuer sitzen Tiere. Der Fuchs setzt hinter sich die Straße in Brand, der Fr
 
 Halte in Kurven den Drift. Erst fliegen blaue Funken, dann orange, dann rosa. Je länger du hältst, desto stärker schießt du los. Auf Rampen gehen Tricks, und ein Trick gibt ebenfalls Schub.
 
-Es gibt sechs Strecken: eine Haibucht, einen Tempel im Dschungel, ein Tal aus Süßigkeiten, einen Schneegipfel, eine Mine mit Lava und eine Stadt bei Nacht. In späteren Pokalen sind manche Strecken gespiegelt, und die bekannte Kurve liegt plötzlich auf der anderen Seite.
+Es gibt zehn Strecken: eine Haibucht, einen Tempel im Dschungel, ein Tal aus Süßigkeiten, einen Schneegipfel, eine Mine mit Lava, eine Stadt bei Nacht, eine Wüste, einen Bauernhof im Herbst, ein Spukschloss und Inseln in den Wolken. In der Wüste führt die Straße mitten durch eine Pyramide, auf dem Hof durch die Scheune, und der Regenbogen zwischen den Inseln hat keine Leitplanken, da fällt man leicht runter. In späteren Pokalen sind manche Strecken gespiegelt, und die bekannte Kurve liegt plötzlich auf der anderen Seite.
 
 Rennen bringen Münzen. Damit kaufst du Blöcke, Karts und Fahrer, lackierst das Auto, wechselst die Reifenspur und baust Motor, Antritt, Reifen und Turbo aus.
 

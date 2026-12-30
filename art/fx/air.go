@@ -7,6 +7,22 @@ components {
   component: "/art/fx/air_leaf.particlefx"
 }
 components {
+  id: "air_autumn"
+  component: "/art/fx/air_autumn.particlefx"
+}
+components {
+  id: "air_petal"
+  component: "/art/fx/air_petal.particlefx"
+}
+components {
+  id: "air_sand"
+  component: "/art/fx/air_sand.particlefx"
+}
+components {
+  id: "air_wisp"
+  component: "/art/fx/air_wisp.particlefx"
+}
+components {
   id: "air_ember"
   component: "/art/fx/air_ember.particlefx"
 }

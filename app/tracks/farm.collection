@@ -1,0 +1,6 @@
+name: "track_farm"
+instances {
+  id: "track"
+  prototype: "/app/tracks/farm.go"
+}
+scale_along_z: 0

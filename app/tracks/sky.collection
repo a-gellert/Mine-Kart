@@ -1,0 +1,6 @@
+name: "track_sky"
+instances {
+  id: "track"
+  prototype: "/app/tracks/sky.go"
+}
+scale_along_z: 0

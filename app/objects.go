@@ -209,6 +209,18 @@ embedded_components {
   ""
 }
 embedded_components {
+  id: "haybale"
+  type: "factory"
+  data: "prototype: \"/art/objects/haybale.go\"\n"
+  ""
+}
+embedded_components {
+  id: "jack"
+  type: "factory"
+  data: "prototype: \"/art/objects/jack.go\"\n"
+  ""
+}
+embedded_components {
   id: "jellybear"
   type: "factory"
   data: "prototype: \"/art/objects/jellybear.go\"\n"
@@ -218,6 +230,12 @@ embedded_components {
   id: "jellybear2"
   type: "factory"
   data: "prototype: \"/art/objects/jellybear2.go\"\n"
+  ""
+}
+embedded_components {
+  id: "mummy"
+  type: "factory"
+  data: "prototype: \"/art/objects/mummy.go\"\n"
   ""
 }
 embedded_components {
@@ -233,15 +251,51 @@ embedded_components {
   ""
 }
 embedded_components {
+  id: "scarab"
+  type: "factory"
+  data: "prototype: \"/art/objects/scarab.go\"\n"
+  ""
+}
+embedded_components {
+  id: "sheep"
+  type: "factory"
+  data: "prototype: \"/art/objects/sheep.go\"\n"
+  ""
+}
+embedded_components {
+  id: "skyball"
+  type: "factory"
+  data: "prototype: \"/art/objects/skyball.go\"\n"
+  ""
+}
+embedded_components {
   id: "snowball"
   type: "factory"
   data: "prototype: \"/art/objects/snowball.go\"\n"
   ""
 }
 embedded_components {
+  id: "spook"
+  type: "factory"
+  data: "prototype: \"/art/objects/spook.go\"\n"
+  ""
+}
+embedded_components {
   id: "sweetball"
   type: "factory"
   data: "prototype: \"/art/objects/sweetball.go\"\n"
+  ""
+}
+embedded_components {
+  id: "thundy"
+  type: "factory"
+  data: "prototype: \"/art/objects/thundy.go\"\n"
+  ""
+}
+embedded_components {
+  id: "tractor"
+  type: "factory"
+  data: "prototype: \"/art/objects/tractor.go\"\n"
   ""
 }
 embedded_components {

@@ -1,0 +1,6 @@
+name: "track_castle"
+instances {
+  id: "track"
+  prototype: "/app/tracks/castle.go"
+}
+scale_along_z: 0

@@ -14,7 +14,7 @@ local function time(id, skill, up)
 	end
 	return best
 end
-for _, id in ipairs({ "beach", "jungle", "candy", "snow", "mine", "neon" }) do
+for _, id in ipairs(arg[1] and arg[1] ~= "all" and { arg[1] } or require("src.data.cups_db").tracks) do
 	local a, b, c, d = time(id, 0.3, 0), time(id, 1, 0), time(id, 1, 2), time(id, 1, 5)
 	print(("%-7s average %.1f, good %.1f, good with upgrades 2: %.1f, 5: %.1f"):format(id, a, b, c, d))
 end

@@ -29,6 +29,16 @@ ok(P.buy("paint", "red") and P.look().paint == "red" and P.look({ kart = "buggy"
 -- cups
 P.data = P.defaults()
 ok(P.cup_open(1) and not P.cup_open(2) and not P.cup_open(1, 2) and not P.class_open(2), "start: one cup, one class")
+ok(P.sane({ version = 2, cups = { ["2:1"] = 3, ["3:1"] = 2, ["5:3"] = 1 }, cup = 5 }).cups["4:1"] == 2 and P.sane({ version = 2, cups = { ["5:3"] = 1 } }).cups["7:3"] == 1 and P.sane({ version = 2, cups = { ["2:1"] = 3 } }).cups["2:1"] == 3, "old cups move to their new places")
+P.data = P.sane({ version = 2, cups = { ["1:1"] = 2, ["2:1"] = 1 }, cup = 3 })
+ok(P.cup_open(4) and P.cup_open(3) and not P.cup_open(5) and P.track_open("beach", true) and P.data.cup == 4 and P.sane(P.data).opened == 4, "what was open before the new cups stays open")
+P.data = P.sane({ version = 2, cups = { ["1:1"] = 1, ["2:1"] = 1, ["3:1"] = 1, ["4:2"] = 1 } })
+ok(P.cup_open(7) and P.cup_open(4) and P.cup_open(6), "the last cup too")
+P.data = P.sane({ version = 2, cups = { ["1:1"] = 0 } })
+ok(not P.cup_open(2) and P.data.opened == 0, "no stars, nothing is open")
+P.data = P.defaults()
+ok(P.track_cup("desert") == 3 and P.track_cup("desert", true) == 6 and P.track_cup("beach", true) == 4 and not P.mirror_open(), "every track knows its cup")
+for _, id in ipairs(cups.tracks) do ok(P.track_cup(id) and P.track_cup(id, true), id .. " is in the cups, mirrored too") end
 ok(P.track_open("beach") and not P.track_open("beach", true) and not P.track_open("neon"), "tracks open with cups")
 local s, fresh = P.cup_done(1, 1, 2)
 ok(s == 2 and fresh == 2 and P.cup_open(2) and P.cup_open(1, 2) and P.class_open(2), "second place opens things")

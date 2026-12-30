@@ -14,6 +14,7 @@ local LIT = { "land", "road0", "road1", "road2", "road3", "marks" }
 local vis
 local function open_vis(name)
 	local d = seen[name]
+	if not d then vis = nil return end -- a new track before tools/kart/cull.js
 	vis = { name = name, step = d.step, rows = #d.rows, at = 0, url = msg.url("track_" .. name, "/track", "ready") }
 end
 --- s: metres along the main road, nil: everything is shown (the menu looks from anywhere).
@@ -64,7 +65,7 @@ local function ready(job)
 	local name = job.name
 	wanted, cur = nil, name
 	open_vis(name)
-	sky = sky or factory.create("main:/tracks#sky")
+	sky = sky or factory.create("main:/tracks#dome")
 	load_light(name)
 	if light then msg.post(msg.url("track_" .. name, "/track", "ready"), "light", { light = light, parts = M.parts or LIT }) end
 	local t = themes[name]

@@ -2,7 +2,7 @@
 Turbo Paws: Block Kart Racing
 
 ## Short
-Build a kart out of blocks and race it: drifts, rockets, 6 tracks and 5 cups
+Build a kart out of blocks and race it: drifts, rockets, 10 tracks and 7 cups
 
 ## SEO
 Race karts you build yourself. The workshop has 19 kinds of blocks: planks, motors, slime, dynamite. Drift sparks, items on the track, eight animal drivers, cups and time trials. Works on desktop and phone.
@@ -18,7 +18,7 @@ Animals do the driving. The fox sets the road on fire behind him, the frog jumps
 
 Hold the drift in bends. Blue sparks fly from the wheels first, then orange, then pink. The longer you hold, the harder the kick. Ramps let you do tricks, and a trick gives a boost too.
 
-There are six tracks: a shark bay, a jungle temple, a valley of sweets, a snowy peak, a lava mine and a city at night. In the later cups some tracks are mirrored, so a bend you know turns out to be on the other side.
+There are ten tracks: a shark bay, a jungle temple, a valley of sweets, a snowy peak, a lava mine, a city at night, a desert, an autumn farm, a haunted castle and islands in the clouds. The desert road runs straight through a pyramid, the farm road through a barn, and the rainbow between the islands has no sides, so you can fall off. In the later cups some tracks are mirrored, so a bend you know turns out to be on the other side.
 
 Races pay coins. Spend them on blocks, karts and drivers, paint the body, change the wheel trail and upgrade the engine, acceleration, tires and turbo.
 

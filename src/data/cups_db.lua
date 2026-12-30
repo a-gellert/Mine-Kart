@@ -1,6 +1,6 @@
 -- Cups, speed classes, points, tracks. A race of a cup: { track, mirror }.
 local M = {}
-M.tracks = { "beach", "jungle", "candy", "snow", "mine", "neon" }
+M.tracks = { "beach", "jungle", "candy", "snow", "mine", "neon", "desert", "farm", "castle", "sky" }
 M.track_n = {}
 for i, id in ipairs(M.tracks) do M.track_n[id] = i end
 M.laps = 3
@@ -16,15 +16,18 @@ M.classes = {
 M.cups = {
 	{ races = { { "beach" }, { "jungle" }, { "candy" } } },
 	{ races = { { "snow" }, { "mine" }, { "neon" } } },
+	{ races = { { "desert" }, { "farm" }, { "castle" }, { "sky" } } },
 	{ races = { { "beach", true }, { "candy", true }, { "snow", true } } },
 	{ races = { { "jungle", true }, { "neon", true }, { "mine", true } } },
-	{ races = { { "candy" }, { "mine", true }, { "snow" }, { "neon", true } } },
+	{ races = { { "farm", true }, { "sky", true }, { "desert", true }, { "castle", true } } },
+	{ races = { { "sky" }, { "mine", true }, { "castle" }, { "neon", true } } },
 }
 
 -- Time trial: seconds of the medals for three laps at the middle class, bronze, silver, gold.
 -- Tuned by tools/kart/medals.lua: bronze is for anybody, gold needs clean drifts and some upgrades.
 M.medals = {
 	beach = { 96, 90, 85 }, jungle = { 94, 89, 85 }, candy = { 95, 90, 85 }, snow = { 95, 89, 84 }, mine = { 100, 93, 87 }, neon = { 96, 91, 86 },
+	desert = { 98, 92, 88 }, farm = { 95, 90, 86 }, castle = { 95, 89, 86 }, sky = { 91, 86, 80 },
 }
 M.medal_coins = { 150, 300, 600 }
 

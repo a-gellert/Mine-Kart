@@ -114,7 +114,7 @@ function M:update(dt, cx, cz)
 		local dx, dz = e.x - cx, e.z - cz
 		if dx * dx + dz * dz < 40000 then
 			local y, rot, k = e.y, nil, 1
-			if e.roll then k = min(1, e.w * 14, (1 - e.w) * 14) end
+			if e.roll then k = max(0, min(1, e.w * 14, (1 - e.w) * 14)) end
 			local mx, mz = e.x - q.x, e.z - q.z
 			local d2 = mx * mx + mz * mz
 			if d2 > 0.0001 and d2 < 9 then q.yaw = math.atan2(mx, mz) q.a = q.a + math.sqrt(d2) / e.r end
@@ -149,7 +149,7 @@ function M:update(dt, cx, cz)
 		q.t = q.t + dt
 		local s = SIZE[e.kind] or 1
 		local x, y, z, rot = e.x, e.y, e.z, nil
-		local k = min(1, q.t * 7)
+		local k = max(0.001, min(1, q.t * 7))
 		if e.kind == "coconut" then rot = rot_y(e.yaw) * rot_x(q.t * (e.v > 0 and 14 or -14))
 		elseif e.kind == "crab" then
 			rot = rot_y(e.yaw + sin(q.t * 22) * 0.18) * rot_z(sin(q.t * 30) * 0.10)
@@ -163,7 +163,7 @@ function M:update(dt, cx, cz)
 			models.anim(q.o, v4(0, 0, 0, flap * 0.4 - 0.15))
 		elseif e.kind == "wave" then
 			rot = rot_y(e.yaw)
-			local g = min(1, q.t * 3) * min(1, e.life * 2)
+			local g = max(0, min(1, q.t * 3) * min(1, e.life * 2)) -- the life may end below zero, the engine takes no such scale
 			go.set_scale(v3(e.w * 1.05, 1.35 * g + 0.01, 1.35), q.o.id)
 		elseif e.kind == "slime" then
 			rot = rot_y(e.yaw)

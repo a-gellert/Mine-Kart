@@ -41,6 +41,10 @@ M.loot = {
 	snow = { "ice", "iron", "glass", "motor" },
 	mine = { "stone", "iron", "dynamite", "gold", "obsidian" },
 	neon = { "glow", "motor", "magnet", "spark", "diamond" },
+	desert = { "stone", "gold", "rubber", "glass" },
+	farm = { "wood", "rubber", "motor", "slime" },
+	castle = { "obsidian", "iron", "spark", "dynamite" },
+	sky = { "cloud", "magnet", "glow", "diamond" },
 }
 
 return M

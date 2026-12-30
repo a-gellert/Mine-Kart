@@ -2,7 +2,7 @@
 Turbo Paws: karts de bloques
 
 ## Resumen
-Monta un kart con bloques y corre: derrapes, cohetes, 6 pistas y 5 copas
+Monta un kart con bloques y corre: derrapes, cohetes, 10 pistas y 7 copas
 
 ## SEO
 Carreras con karts que montas tú. En el taller hay 19 tipos de bloques: tablas, motores, moco, dinamita. Derrapes con chispas, objetos en la pista, ocho animales al volante, copas y contrarreloj. En ordenador y en móvil.
@@ -18,7 +18,7 @@ Al volante van animales. El zorro deja la carretera en llamas, la rana salta y a
 
 En las curvas mantén el derrape. Primero saltan chispas azules, luego naranjas y luego rosas. Cuanto más aguantes, más fuerte sales. En las rampas puedes hacer trucos, y un truco también da turbo.
 
-Hay seis pistas: una bahía con tiburón, un templo en la selva, un valle de dulces, un pico nevado, una mina con lava y una ciudad de noche. En las copas avanzadas algunas pistas están en espejo, y esa curva que conocías aparece al otro lado.
+Hay diez pistas: una bahía con tiburón, un templo en la selva, un valle de dulces, un pico nevado, una mina con lava, una ciudad de noche, un desierto, una granja en otoño, un castillo encantado e islas entre las nubes. En el desierto la carretera atraviesa una pirámide, en la granja pasa por dentro del granero, y el arcoíris entre las islas no tiene bordes, así que te puedes caer. En las copas avanzadas algunas pistas están en espejo, y esa curva que conocías aparece al otro lado.
 
 Las carreras dan monedas. Con ellas compras bloques, karts y pilotos, pintas la carrocería, cambias la estela y mejoras motor, arranque, neumáticos y turbo.
 
