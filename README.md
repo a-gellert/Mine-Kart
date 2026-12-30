@@ -113,12 +113,12 @@ node tools/kart/gen_store.js covers                                         # о
 python tools/kart/build.py bridge --bench                                   # сборка с командами, нужна для съёмки
 blender -b --factory-startup --python tools/kart/trailer/captions.py        # надписи ролика
 node tools/kart/trailer/shoot.js                                            # съёмка ролика по кадрам
-node tools/kart/trailer/shoot.js --ru build_ui                              # план с надписями для русского ролика
-node tools/kart/trailer/edit.js                                             # монтаж и звук, 30 секунд
+node tools/kart/trailer/shoot.js --ru                                       # планы с экраном игры на русском; --pc то же без кнопок для пальцев и с игрой вдвоём, --ru --pc
+node tools/kart/trailer/edit.js                                             # монтаж и звук, 30 секунд: play для Google Play, pc для компьютера, на двух языках
 node tools/kart/gen_store.js screens dist/web/bridge_bench                  # снимки на шести языках, два кадра берутся из ролика
 ```
 
-Для Google Play всё лежит в `store/google_play`. Музыка ролика: Neon Sign Circuit (climax), MintoDog, CC0.
+Для Google Play всё лежит в `store/google_play`. Игры вдвоём там нет ни на снимках, ни в ролике: на телефоне её нет. Ролик с ней для компьютерных площадок: `store/trailer_pc_<язык>.mp4`. Соперники в каждой съёмке случайные, поэтому планы стоит пересмотреть перед монтажом. Музыка ролика: Neon Sign Circuit (climax), MintoDog, CC0.
 
 ## Прежний прототип
 

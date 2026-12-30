@@ -43,13 +43,14 @@ end
 function M.craft(kart, secs)
 	W.open(kart)
 	local list = {}
-	for _, q in ipairs(frames.list[kart].stock) do list[#list + 1] = q end
+	for slot, id in pairs(W.at) do list[#list + 1] = { slot, id } end
 	table.sort(list, function(p, q)
 		local x1, y1, z1 = frames.at(p[1])
 		local x2, y2, z2 = frames.at(q[1])
 		if y1 ~= y2 then return y1 < y2 end
 		if z1 ~= z2 then return z1 > z2 end
-		return math.abs(x1 - 5) < math.abs(x2 - 5)
+		if x1 ~= x2 then return math.abs(x1 - 5) + x1 * 0.01 < math.abs(x2 - 5) + x2 * 0.01 end
+		return p[1] < q[1]
 	end)
 	W.at = {}
 	M.job = { list = list, at = 0, t = 0, secs = secs }

@@ -1,5 +1,5 @@
 """Sound of the trailer: music and the sounds of the game at the moments when the game played them.
-Runs with the python of Blender (numpy): python.exe tools/kart/trailer/audio.py dist/trailer/edl.json dist/trailer/sound.wav
+Runs with the python of Blender (numpy): python.exe tools/kart/trailer/audio.py dist/trailer/edl_play_en.json dist/trailer/sound_play_en.wav
 The music is Neon Sign Circuit (climax) by MintoDog, CC0, 160 beats a minute: https://opengameart.org/content/neon-sign-circuit -> dist/trailer/music/neon.ogg"""
 import json
 import os
@@ -74,7 +74,7 @@ for c in edl["cuts"]:
             continue
         near[name] = p
         fx(name, p, gain * QUIET.get(name, 1.25), speed)
-    if c["clip"].startswith(("race", "front", "smash")):
+    if c["clip"].startswith(("race", "new", "hook", "knock", "duo")):
         drone("engine", at, c["n"] / 60, 0.16, 1.25)
         drone("wind", at, c["n"] / 60, 0.10, 1.0)
     if c["at"] and not c.get("soft"):
