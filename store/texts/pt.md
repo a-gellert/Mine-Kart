@@ -1,22 +1,26 @@
 ## Título
-Turbo Paws: corrida de kart
+Turbo Paws: kart de blocos
 
 ## Resumo
-Karts com bichos ao volante: drift, foguetes e cocos, 6 pistas e 5 copas
+Monte um kart com blocos e corra: drift, foguetes, 6 pistas e 5 copas
 
 ## SEO
-Corrida de kart em 3D. Oito bichos ao volante, cada um com seu poder. Drift com faíscas, itens na pista, melhorias de motor e pneus, copas, corrida rápida e contra o tempo. No computador e no celular.
+Corridas com karts que você mesmo monta. Na oficina há 19 tipos de blocos: tábuas, motores, gosma, dinamite. Drift com faíscas, itens na pista, oito bichos ao volante, copas e contra o tempo. No computador e no celular.
 
 ## Descrição
-A raposa deixa a estrada em chamas. O sapo pula e joga longe quem está por perto. O panda rola feito bola. E você, no volante, pensa em quem vai levar o coco.
+Aqui o kart é montado com blocos. Coloque um motor e ninguém alcança você na reta. Cubra tudo de pedra e fica difícil empurrar você, só que a arrancada demora mais. Prenda dinamite atrás e deixe que tentem bater.
 
-Oito karts e três voltas. Na pista ficam caixas coloridas: passe por dentro de uma e ganhe um item. Pode vir um turbo, uma poça de gosma, um caranguejo que persegue um rival sozinho ou um foguete, se você estiver em último.
+Na oficina há 19 tipos de blocos e cabem 110 em cada kart. A gosma empurra os rivais, o ímã puxa moedas e a nuvem segura você mais tempo no ar depois da rampa. Se não quiser começar do zero, pegue um buggy, uma banheira com rodas ou um disco voador e mude o que quiser.
+
+Na corrida, foguetes e cocos vêm na sua direção. A cada batida caem blocos na pista, e na volta seguinte o kart está inteiro de novo. Os blocos para a oficina ficam na própria pista: pegue no caminho.
+
+Quem dirige são os bichos. A raposa deixa a estrada em chamas, o sapo pula e joga longe quem está por perto, o panda rola feito bola.
 
 Nas curvas, segure o drift. Primeiro saem faíscas azuis, depois laranja, depois rosa. Quanto mais você segura, mais forte é a arrancada. Nas rampas dá para fazer manobras, e manobra também dá turbo.
 
 São seis pistas: uma baía com tubarão, um templo na selva, um vale de doces, um pico nevado, uma mina com lava e uma cidade à noite. Nas copas mais avançadas algumas pistas são espelhadas, e aquela curva conhecida aparece do outro lado.
 
-As corridas dão moedas. Com elas você libera karts e pilotos, pinta a carroceria, troca o rastro e melhora motor, arrancada, pneus e turbo. O disco voador também está à venda.
+As corridas dão moedas. Com elas você compra blocos, karts e pilotos, pinta a carroceria, troca o rastro e melhora motor, arrancada, pneus e turbo.
 
 Para se testar, escolha contra o tempo. O fantasma da sua melhor tentativa corre junto na pista.
 
@@ -25,7 +29,9 @@ Computador. Setas ou WASD: volante e acelerador. Espaço ou Shift: drift na curv
 
 Celular. O kart anda sozinho. À esquerda ficam as setas, que você pode trocar por uma alavanca. À direita, drift, item e freio. Nos ajustes há um modo para canhotos.
 
+Na oficina: clique para pôr um bloco, botão direito para tirar, arraste para girar o kart. No celular, toque para pôr e use o botão “Tirar” para tirar.
+
 Acelere quando a contagem chegar no “1” e largue na frente.
 
 ## Palavras-chave
-kart, corrida, drift, animais, carros, pistas, 3d, copa, turbo, melhorias
+kart, corrida, blocos, construir, drift, animais, carros, pistas, 3d, copa, turbo, melhorias

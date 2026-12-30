@@ -37,7 +37,8 @@ function M.update(dt, collect, run)
     pcall(html5.run, "window.__game=" .. json.encode(state))
     if not debug_build then return end
     local ok, cmd = pcall(html5.run, "(window.__cmd && window.__cmd.length) ? window.__cmd.shift() : ''")
-    if ok and cmd and cmd ~= "" then run(cmd) end
+    -- one order at a time; "a|b|c" are done together
+    if ok and cmd then for one in cmd:gmatch("[^|]+") do run(one) end end
 end
 
 return M

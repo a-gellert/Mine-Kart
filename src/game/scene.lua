@@ -3,6 +3,7 @@ local world = require("src.view.world")
 local T = require("src.sim.track")
 local Race = require("src.sim.race")
 local KartView = require("src.view.karts")
+local shards = require("src.view.shards")
 local Ents = require("src.view.ents")
 local cam = require("src.view.camera")
 local fx = require("src.view.fx")
@@ -42,7 +43,7 @@ function M.start(cfg)
 		if cfg.ghost then
 			s.ghost = cfg.ghost
 			s.gview = KartView.new(paints.dress(cfg.ghost))
-			s.gview:material(M.ghost_material)
+			s.gview:material(M.ghost_material, M.ghost_block)
 		end
 	end
 	function s.near(_, q)
@@ -61,8 +62,10 @@ function M.stop()
 	for i, v in ipairs(s.views) do s.fxs[i]:delete() v:delete() end
 	if s.gview then s.gview:delete() end
 	s.ents:delete()
+	shards.clear()
 	fx.stop()
 	audio.quiet()
+	world.look(nil)
 	s = nil
 end
 
@@ -147,6 +150,7 @@ function M.update(dt)
 		if x then s.gview:ghost(x, y, z, yaw, dt, race.time) elseif not s.gone then s.gone = true s.gview:ghost(0, -300, 0, 0, dt, 0) end
 	end
 	fx.update(dt, race.time + s.t)
+	shards.update(dt)
 	if s.state == "run" and s.me then
 		local k, v = s.me, s.views[s.me.n]
 		if k.finished then
@@ -164,6 +168,7 @@ function M.update(dt)
 			local off = -0.36 * e * math.tan(0.475) * w / max(h, 1) * r * (s.cfg.mirror and -1 or 1)
 			cam.place(x + cos(yaw) * off, y, z - sin(yaw) * off, yaw, math.atan2(v.y + 1.25 - y, r), 0.95)
 		else cam.follow(v, k, dt, app.ctl.back and k.item == nil) end
+		world.look(k.prog)
 		sounds(dt)
 	else sounds(dt) end
 	s.ents:update(dt, cam.state.x or 0, cam.state.z or 0)

@@ -16,8 +16,15 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 import props as PR  # noqa: E402
 import tracklib as T  # noqa: E402
+import blocks as BL  # noqa: E402
+import vox  # noqa: E402
 from geo import *  # noqa: E402,F403
 from tracklib import *  # noqa: E402,F403
+
+
+# size of the cubes by the name of a thing, where its measures do not tell
+CELLS = {"cable": 0, "fan": 0.25, "umb": 0.25, "lng": 0.25, "tuft": 0.25, "rope": 0.125, "rail": 0.25, "bump": 0.25, "chev": 0.25, "pen": 0.25, "ball": 0.25, "surf": 0.25, "crate": 0.25,
+         "gate": 0.5, "shark": 0.75, "isl": 4.0, "volc": 8.0, "cloud": 6.0, "bal": 1.0, "boat": 0.5}
 
 
 class Builder:
@@ -25,25 +32,53 @@ class Builder:
         self.id, self.t = tid, theme
         self.batch, self.marks, self.pads = Batch(), Batch(), []
         self.far = Batch()
-        self.cache, self.spots, self.count = {}, [], {}
+        self.cache, self.cell, self.spots, self.count = {}, {}, [], {}
         self.rnd = random.Random(theme.get("seed", 1))
         self.nz = Noise2(theme.get("seed", 1))
         self.branches = []
         self.ramps, self.boost, self.coins, self.boxes, self.movers, self.jumps = [], [], [], [], [], []
         self.glides = []
+        self.snap = False  # wild things stand straight on the grid
 
     # ------------------------------------------------------------ placing
-    def proto(self, name, make, sharp=80, extra=None):
-        if name not in self.cache:
-            self.cache[name] = arrays(make().oriented(name), sharp, extra=extra)
-        return self.cache[name]
+    def proto(self, name, make, sharp=80, extra=None, scale=1.0):
+        """Everything is made of cubes. The size of a cube: THEME["cells"][name], or by the size of the thing; 0 = as it is."""
+        key = name if scale == 1.0 else "%s@%.2f" % (name, scale)
+        if key not in self.cache:
+            g = make()
+            cubic = getattr(g, "cubic", False)
+            if not cubic:
+                g = g.oriented(name)
+            if scale != 1.0:
+                g.scale(scale)
+            cells = self.t.get("cells", {})
+            base = name.rstrip("0123456789.-")
+            s = cells.get(name, cells.get(base, CELLS.get(name, CELLS.get(base))))
+            if cubic:
+                s = 0
+            elif s is None:
+                p = np.array([tuple(v) for v in g.v])
+                s = BL.cell_for((p.max(0) - p.min(0)).max())
+            a = self.cache[key] = vox.cubes(g, s, extra=extra) if s else arrays(g, 40, extra=extra)
+            if s and not name.startswith("cloud"):  # nobody looks from below at what is low
+                t = a["tri"]
+                a["tri"] = t[~((a["nrm"][t[:, 0], 1] < -0.5) & (a["pos"][t[:, 0], 1] < 2.2))]
+            self.cell[key] = s
+        return self.cache[key]
 
     def put(self, name, make, x, z, y=None, yaw=0.0, scale=1.0, tint=None, sharp=80, extra=None, far=False, pitch=0, roll=0, sink=0.0, r=None):
         """Places a copy; y None = on the ground."""
-        a = self.proto(name, make, sharp, extra)
-        self.count[name] = self.count.get(name, 0) + 1
         if y is None:
             y = float(self.land.height(x, z)[0]) - sink
+        q = 1.0
+        if not isinstance(scale, (tuple, list)):
+            q, scale = max(0.25, round(scale * 4) / 4), 1.0  # the cubes keep their size, the thing gets more of them
+        if self.snap or far:
+            yaw = round(yaw / 90.0) * 90.0
+            x, z = round(x * 2) / 2, round(z * 2) / 2
+        a = self.proto(name, make, sharp, extra, q)
+        key = name if q == 1.0 else "%s@%.2f" % (name, q)
+        self.count[key] = self.count.get(key, 0) + 1
         (self.far if far else self.batch).add(a, mat(x, y, z, yaw, scale, pitch, roll), tint)
         if r:
             self.spots.append((x, z, r))
@@ -68,7 +103,9 @@ class Builder:
             if not ymin <= y <= ymax or not self.free(x, z, r) or self.on_bridge(x, z, r) or (where and not where(x, z, y, d)):
                 continue
             self.spots.append((x, z, r))
+            self.snap = True
             fn(float(x), float(z), float(y), float(d))
+            self.snap = False
             done += 1
         return done
 
@@ -83,7 +120,9 @@ class Builder:
             x, y, z, _ = q.point(s, u)
             if not (q.bridge[i] or q.gap[i]) and self.rnd.random() < chance and self.free(x, z, r) and not in_corridor(self.all, np.array([x]), np.array([z]), r * 0.4)[0]:
                 self.spots.append((x, z, r))
+                self.snap = True
                 fn(float(x), float(z), float(self.land.height(x, z)[0]), off)
+                self.snap = False
             s += step * self.rnd.uniform(0.75, 1.25)
 
     def on_bridge(self, x, z, r):
@@ -170,14 +209,27 @@ class Builder:
         for j in range(m):
             q = (o + j * 2, o + j * 2 + 2, o + j * 2 + 3, o + j * 2 + 1)
             g.f.append((q, c1 if j % 2 else c2, MATTE))
-        # a round border with lamps along the sides and over the edge
-        inset = 0.22
-        for u in (u0 + inset, u1 - inset):
-            g += tube([at(t / 8, u, 0.12) for t in range(9)], 0.2, 7, c2)
+        # a square border with lamps along the sides, a bar over the edge
+        def beam(pts, w, h_, c, code=MATTE):
+            """pts: pairs (left, right) of the lower corners."""
+            o = len(g.v)
+            for a, b_ in pts:
+                g.v += [a, b_, V(b_.x, b_.y + h_, b_.z), V(a.x, a.y + h_, a.z)]
+            for k in range(len(pts) - 1):
+                q = o + k * 4
+                for a, b_ in ((3, 2), (2, 1), (0, 3)):
+                    g.f.append(((q + a, q + b_, q + b_ + 4, q + a + 4), c, code))
+            g.f.append(((o, o + 1, o + 2, o + 3), c, code))
+            q = o + len(pts) * 4 - 4
+            g.f.append(((q + 1, q, q + 3, q + 2), c, code))
+        for sg, u in ((1, u0), (-1, u1)):
+            a, b_ = sorted((u, u + sg * 0.4))
+            beam([(at(t / 6, a, -0.05), at(t / 6, b_, -0.05)) for t in range(7)], 0.4, 0.35, c2)
             for q in range(1, 6):
-                p = at(q / 5.2, u, 0.36)
-                g += ellipsoid((p.x, p.y, p.z), (0.17, 0.17, 0.17), 7, 5, rgb("fff3b0"), GLOW)
-        g += tube([at(1.0, lerp(u0 + inset, u1 - inset, j / 6), 0.03) for j in range(7)], 0.13, 6, PR.YEL, GLOW if kind == 2 else MATTE)
+                t = q / 5.2
+                d = 0.13 / L
+                beam([(at(t - d, u + sg * 0.2 - 0.13, 0.3), at(t - d, u + sg * 0.2 + 0.13, 0.3)), (at(t + d, u + sg * 0.2 - 0.13, 0.3), at(t + d, u + sg * 0.2 + 0.13, 0.3))], 0.26, 0.22, rgb("fff3b0"), GLOW)
+        beam([(at(1.0 - 0.3 / L, u0 + 0.4, 0.0), at(1.0 - 0.3 / L, u1 - 0.4, 0.0)), (at(1.0, u0 + 0.4, 0.0), at(1.0, u1 - 0.4, 0.0))], 0.3, 0.12, PR.YEL, GLOW if kind == 2 else MATTE)
         self.batch.add(arrays(g, 30))
 
     def pad(self, s, u=0.0, w=3.4, L=5.0, rb=0, lift=0.06):
@@ -315,27 +367,28 @@ def build(tid, draft=False, plan=None, size=2048, stats=False):
     mod.shape(b)
     x0, x1, z0, z1 = rb.x.min(), rb.x.max(), rb.z.min(), rb.z.max()
     w = max(x1 - x0, z1 - z0) + 2 * th.get("margin", 62)
-    b.box = ((x0 + x1) / 2 - w / 2, (z0 + z1) / 2 - w / 2, w)
+    b.box = BL.box_of((x0 + x1) / 2 - w / 2, (z0 + z1) / 2 - w / 2, w)
+    w = b.box[2]
     print("track %s: %.0f m, box %.0f m, tightest radius %.0f m" % (tid, rb.length, w, 1 / np.abs(rb.curv).max()), flush=True)
     if plan:
         return draw_plan(b, plan)
-    b.land = Land(b.all, lambda x, z, d, ins: mod.relief(b, x, z, d, ins), th.get("blend", 16))
+    b.land = BL.BlockLand(b.all, lambda x, z, d, ins: mod.relief(b, x, z, d, ins), th.get("blend", 16), th.get("block", 1.0))
     mod.decorate(b)
 
     # ---- ground meshes
     ground = []  # name, arrays, texture a, texture b
     tex = th["tex"]
-    land = land_mesh(b.land, b.box, th.get("fine", 5.0))
-    land["uv"] = (land["pos"][:, (0, 2)] / th.get("tile_land", 5.0)).astype(np.float32)
-    land["col"] = mod.paint_land(b, land).astype(np.float32)
-    ground.append(("land", land, tex["land"], tex["side"]))
+    wy = th["water"]["y"] if th.get("water") else -1e9
+    b.land.build(b.box, lambda a: mod.paint_land(b, a))
+    ground.append(("land", b.land.tops(wy - 4.5), tex["land"], tex["side"]))
+    walls = BL.joined(b.land.sides(floor=wy - 4.5), b.land.curtain())
     roads = {}
     for k, r in enumerate(b.all):
         def us(i, r=r):
             wl, wr, sl, sr = r.wl[i], r.wr[i], r.sl[i], r.sr[i]
             return (-wl - sl, -wl - sl * 0.45, -wl - min(0.9, sl * 0.3), -wl, -wl + 1.0, -wl * 0.5, 0, wr * 0.5, wr - 1.0, wr, wr + min(0.9, sr * 0.3), wr + sr * 0.45, wr + sr)
         idx = list(range(r.n))
-        a = strip(r, us, idx, th.get("tile_road", 5.0))
+        a = strip(r, us, idx, BL.TILE)
         m = 13
         a = fix_winding(a)
         fade = np.array([1, 1, 0.9, 0.56, 0.12, 0, 0, 0, 0.12, 0.56, 0.9, 1, 1])
@@ -368,19 +421,22 @@ def build(tid, draft=False, plan=None, size=2048, stats=False):
         wob = to_object("water", pl, prop_material(th.get("glow", 3.0)) if wt.get("glow") else prop_material())
         wob.visible_camera = False
         wob.visible_shadow = False
+    wm = ground_material(mean_color(tex["below"], "d_"), mean_color(tex["below"], "d_"))
+    wo = to_object("walls", dict(walls), wm)
     pm = prop_material(th.get("glow", 3.0))
     near = b.batch.merged()
     po = to_object("props", near, pm)
     fo = to_object("far", b.far.merged(), pm) if b.far.parts else None
+    print("  walls: %d verts, land: %d verts" % (len(walls["pos"]), len(ground[0][1]["pos"])), flush=True)
     print("  %d ground tris, %d props verts / %d tris, %d far verts, %.0f s" % (sum(len(a["tri"]) for _, a, _, _ in ground), len(near["pos"]), len(near["tri"]), len(b.far.merged()["pos"]) if b.far.parts else 0, time.time() - t0), flush=True)
 
-    top = sorted(((len(b.cache[k]["pos"]) * n, k, len(b.cache[k]["pos"]), n) for k, n in b.count.items()), reverse=True)[:14]
-    print("  heaviest: " + ", ".join("%s %dx%d=%dk" % (k, v, n, t / 1000) for t, k, v, n in top), flush=True)
+    top = sorted(((len(b.cache[k]["pos"]) * n, k, len(b.cache[k]["pos"]), n) for k, n in b.count.items()), reverse=True)[:24]
+    print("  heaviest: " + ", ".join("%s(%g) %dx%d=%dk" % (k, b.cell.get(k, 0), v, n, t / 1000) for t, k, v, n in top), flush=True)
     if stats:
         return b
     # ---- light
     size = 1024 if draft else size
-    light = render_light(sc, b.box, size, 12 if draft else 48, [po] + ([fo] if fo else []))
+    light = render_light(sc, b.box, size, 12 if draft else 48, [po, wo] + ([fo] if fo else []))
     print("  light map %.0f s" % (time.time() - t0), flush=True)
     ex = th.get("exposure", 1.0)
     enc = np.power(np.clip(light * ex / 4.0, 0, 1), 1 / 2.2)  # the shader multiplies by 4^(1/2.2) = 1.878
@@ -390,6 +446,9 @@ def build(tid, draft=False, plan=None, size=2048, stats=False):
     png = os.path.join(bpy.app.tempdir, "light.png")
     write_png(png, (enc * 255 + 0.5).astype(np.uint8))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", png, "-q:v", "3", "-pix_fmt", "yuvj420p", os.path.join(ART, "light", tid + ".jpg")], check=True)
+    lit = bake_vertices(sc, wo, 24 if draft else 128, light=True)
+    enc = np.power(np.clip(lit * ex / 4.0, 0, 1), 1 / 2.2)
+    walls["col"][:, :3] = np.clip(walls["col"][:, :3] * enc, 0, 1)
     chunks = []
     for ob, arr, name in ((po, near, "p"), (fo, b.far.merged() if fo else None, "far")):
         if ob is None:
@@ -413,11 +472,12 @@ def build(tid, draft=False, plan=None, size=2048, stats=False):
     print("  props light %.0f s" % (time.time() - t0), flush=True)
 
     # ---- files
+    ground.append(("walls", walls, None, None))
     for n, a, ta, tb in ground:
-        if n == "land":
+        if n in ("land", "walls"):
             c = a["pos"][a["tri"]].mean(1)
             key = (c[:, 0] > b.box[0] + b.box[2] / 2).astype(int) + 2 * (c[:, 2] > b.box[1] + b.box[2] / 2).astype(int)
-            parts = [("land%d" % k, p) for k, p in split_by(a, key)]
+            parts = [("%s%d" % (n, k), pack(p, 1 / 64) if n == "walls" else p) for k, p in split_by(a, key)]
         elif len(a["tri"]) > 1500:
             c = a["pos"][a["tri"]].mean(1)
             key = np.floor((c[:, 0] - b.box[0]) / 130).astype(int) * 10 + np.floor((c[:, 2] - b.box[1]) / 130).astype(int)
@@ -432,13 +492,11 @@ def build(tid, draft=False, plan=None, size=2048, stats=False):
         p = bt.merged()
         write_glb(os.path.join(out, "pads.glb"), [("pads", dict(pos=p["pos"], uv=p["uv"], tri=p["tri"]))])
     if th.get("water"):
-        n = 256
-        gx, gz = np.meshgrid((np.arange(n) + 0.5) / n * w + b.box[0], (np.arange(n) + 0.5) / n * w + b.box[1])
-        h = b.land.height(gx.ravel(), gz.ravel()).reshape(n, n)
-        cor = in_corridor(b.all, gx.ravel(), gz.ravel()).reshape(n, n)
-        h = np.where(cor, np.maximum(h, 1.0), h) - th["water"]["y"]
+        n = int(w / BL.B)  # a point of the map is a block
+        h = b.land.h[:n, :n].T
+        h = np.where(b.land.full[:n, :n].T, np.maximum(h, wy + 1.0), h) - wy
         write_png(os.path.join(out, "depth.png"), (np.clip(h / 12.0 + 0.75, 0, 1) * 255).astype(np.uint8))
-    write_lua(b, th, light, ex, tuple(n for n, _, _, _ in ground))
+    write_lua(b, th, light, ex, tuple(n for n, _, _, _ in ground if n != "walls"))
     write_defold(b, th, ground)
     print("done %s %.0f s, light mean %s" % (tid, time.time() - t0, np.round(light.reshape(-1, 3).mean(0), 2)), flush=True)
     return b
@@ -491,7 +549,11 @@ def write_defold(b, th, ground):
         comps.append(name)
     tp = "/art/textures/t_%s.png"
     for n, _, ta, tb in ground:
-        model(n, "/art/materials/ground.material", [("tex_a", tp % ta if ta != "white" else "/art/textures/white.png"), ("tex_b", tp % tb), ("light_map", "/art/textures/white.png")])
+        if n == "walls":
+            tx = th["tex"]
+            model(n, "/art/materials/cliff.material", [("side_a", "/art/textures/s_%s.png" % tx["land"]), ("side_b", "/art/textures/s_%s.png" % tx["side"]), ("below", "/art/textures/d_%s.png" % tx["below"])])
+            continue
+        model(n, "/art/materials/ground.material", [("tex_a", tp % ta), ("tex_b", tp % tb), ("light_map", "/art/textures/white.png")])
     model("props", "/art/materials/props.material", [])
     if b.pads:
         model("pads", "/art/materials/pad.material", [])

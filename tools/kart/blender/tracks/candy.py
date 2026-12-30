@@ -16,7 +16,7 @@ POINTS = [  # x, z, y, half width
 ]
 THEME = dict(
     seed=11, scale=1.08, shoulder=4.0, blend=18, margin=70,
-    tex=dict(land="icing", side="icing"), surfaces=["biscuit", "waffle"], tile_road=6.0, tile_land=6.0,
+    tex=dict(below="candy", land="icing", side="icing"), surfaces=["biscuit", "waffle"], tile_road=6.0, tile_land=6.0,
     road_tint=(1.0, 0.97, 0.93),
     water=dict(y=0.0, color=(0.36, 0.17, 0.07), material="chocolate"),
     light=dict(sun=(-0.48, 0.72, 0.42), sun_power=5.2, sun_color=(1.0, 0.95, 0.86), sun_size=1.4, sky_top=(0.42, 0.50, 1.0), sky_low=(1.0, 0.80, 0.90), sky_power=0.75,

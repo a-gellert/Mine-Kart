@@ -3,7 +3,7 @@ local db = require("src.data.missions_db")
 local M = {}
 local by = {}
 for _, m in ipairs(db) do by[m.id] = m end
-M.ORDER = { "race", "drift", "podium", "coin", "trick", "win", "start", "hit", "pink", "special", "draft", "clean" }
+M.ORDER = { "race", "drift", "podium", "coin", "loot", "trick", "win", "start", "hit", "pink", "special", "draft", "clean" }
 
 function M.fill(d)
 	for i = 1, 3 do

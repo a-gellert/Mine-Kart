@@ -18,7 +18,29 @@ SEEN, SHEET = [], next((a[8:] for a in sys.argv if a.startswith("--sheet=")), No
 
 
 # ------------------------------------------------------------------- pictures
+CELLS = dict(soft=10, dot=1, flash=15, star=13, ring=16, puff=12, streak=4, drop=8, bit=1, snow=13, leaf=8, bolt=8, heart=12, flame=10)
+
+
+def cells(name, a):
+    """The picture out of big squares: the effects of a world of cubes."""
+    n, (h, w) = CELLS[name], a.shape[:2]
+    m = max(1, round(n * h / w))
+    a = np.nan_to_num(a)
+    i, j = np.minimum((np.arange(h) * m) // h, m - 1), np.minimum((np.arange(w) * n) // w, n - 1)
+    k = i[:, None] * n + j[None, :]
+    cnt = np.bincount(k.ravel(), minlength=m * n)
+    al = np.bincount(k.ravel(), a[..., 3].ravel(), m * n) / cnt
+    sh = np.bincount(k.ravel(), (a[..., 0] * a[..., 3]).ravel(), m * n) / np.maximum(al * cnt, 1e-6)
+    if name in ("soft", "streak"):
+        al = np.round(al * 8) / 8
+    else:
+        al, sh = (al > 0.42).astype(float), np.round(np.clip(sh, 0, 1) * 9) / 9
+    al, sh = al[k], np.where(al[k] > 0, sh[k], 1.0)
+    return np.stack([sh, sh, sh, al], -1)
+
+
 def png(name, rgba):
+    rgba = cells(name, rgba)
     a = (np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8)
     h, w = a.shape[:2]
     c = np.zeros((96, 96, 3)) + np.array([0.15, 0.3, 0.55])

@@ -17,7 +17,7 @@ end
 
 --- look: driver, kart, paint… The time belongs to the file so that an old ghost is never mixed with a new record.
 function M.save(track, mirror, rec, time, look)
-	local s = { time = time, driver = look.driver, kart = look.kart, levels = look.levels, paint = look.paint, d = table.concat(rec.d, ",") }
+	local s = { time = time, driver = look.driver, kart = look.kart, levels = look.levels, paint = look.paint, build = look.build, d = table.concat(rec.d, ",") }
 	return pcall(function() return sys.save(M.path(track, mirror), s) end)
 end
 

@@ -290,9 +290,10 @@ def ground_material(mean_a, mean_b):
 _mean = {}
 
 
-def mean_color(name):
+def mean_color(name, pre="t_"):
+    name = pre + name
     if name not in _mean:
-        im = bpy.data.images.load(os.path.join(ART, "textures", "t_%s.png" % name))
+        im = bpy.data.images.load(os.path.join(ART, "textures", name + ".png"))
         a = np.empty(im.size[0] * im.size[1] * 4, np.float32)
         im.pixels.foreach_get(a)
         _mean[name] = a.reshape(-1, 4)[:, :3].mean(0)
@@ -334,8 +335,8 @@ def render_light(sc, box, size, samples, hide):
     return rgb
 
 
-def bake_vertices(sc, ob, samples):
-    """Final colour of the props: linear rgb per vertex."""
+def bake_vertices(sc, ob, samples, light=False):
+    """Final colour of the props: linear rgb per vertex. light: only what falls on it."""
     me = ob.data
     me.color_attributes.active_color = me.color_attributes["Bake"]
     for o in sc.objects:
@@ -345,7 +346,10 @@ def bake_vertices(sc, ob, samples):
     sc.cycles.samples = samples
     sc.cycles.use_denoising = False
     sc.render.bake.target = "VERTEX_COLORS"
-    bpy.ops.object.bake(type="COMBINED", pass_filter={"DIRECT", "INDIRECT", "DIFFUSE", "EMIT"}, target="VERTEX_COLORS")
+    if light:
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, target="VERTEX_COLORS")
+    else:
+        bpy.ops.object.bake(type="COMBINED", pass_filter={"DIRECT", "INDIRECT", "DIFFUSE", "EMIT"}, target="VERTEX_COLORS")
     a = np.empty(len(me.vertices) * 4, np.float32)
     me.color_attributes["Bake"].data.foreach_get("color", a)
     return a.reshape(-1, 4)[:, :3]

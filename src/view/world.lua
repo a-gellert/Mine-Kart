@@ -2,12 +2,31 @@
 -- The baked light of the ground is a JPEG in custom resources: ten times smaller than a texture in the archive.
 local M = {}
 local themes = require("src.data.themes_db")
+local seen = require("src.data.vis")
 local packs = require("src.view.packs")
 local audio = require("src.platform.audio")
 local cur, wanted, light, sky
 local LIT = { "land", "road0", "road1", "road2", "road3", "marks" }
 
+-- ------------------------------------------------------------------ what is hidden from here
+-- tools/kart/cull.js knows which pieces can be seen from every 20 m of the road; the others are not even sent to the video card.
+-- Only the script of the track may touch its models (app/track.script), it gets the row and does the rest.
+local vis
+local function open_vis(name)
+	local d = seen[name]
+	vis = { name = name, step = d.step, rows = #d.rows, at = 0, url = msg.url("track_" .. name, "/track", "ready") }
+end
+--- s: metres along the main road, nil: everything is shown (the menu looks from anywhere).
+function M.look(s)
+	if not vis then return end
+	local row = s and math.floor(s / vis.step) % vis.rows + 1 or 0
+	if row == vis.at then return end
+	vis.at = row
+	msg.post(vis.url, "look", { name = vis.name, row = row })
+end
+
 local function drop()
+	vis = nil
 	if cur then
 		audio.forget(cur)
 		msg.post("main:/tracks#" .. cur, "unload")
@@ -44,6 +63,7 @@ end
 local function ready(job)
 	local name = job.name
 	wanted, cur = nil, name
+	open_vis(name)
 	sky = sky or factory.create("main:/tracks#sky")
 	load_light(name)
 	if light then msg.post(msg.url("track_" .. name, "/track", "ready"), "light", { light = light, parts = M.parts or LIT }) end

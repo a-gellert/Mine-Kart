@@ -8,6 +8,7 @@ from mathutils import Vector
 
 import props as PR
 from tracklib import sm
+from blk import Cells
 from geo import *  # noqa: F403
 
 WOOD = (rgb("b8763c"), rgb("eaad66"))
@@ -129,38 +130,28 @@ def rockwall(w=14.0, h=12.0, seed=1, c=(rgb("3a2a3e"), rgb("8a5a68"))):
 
 
 def lava_fall(w=6.0, h=20.0, seed=1):
-    """A stream of lava pouring from a notch in a crag, its front is +Z; put it with extra=running()."""
+    """A stream of lava of blocks pouring from a crag, its front is +Z; put it with extra=running()."""
     rnd = random.Random(seed)
     cols = [rgb("ff3c08"), rgb("ff7a10"), rgb("ffb81f"), rgb("ffe760")]
-    n, m = 6, 18
-    g = Geo()
-    for j in range(m + 1):
-        t = j / m
-        wide = w * 0.5 * (0.62 + 0.55 * (1 - t) ** 2 + 0.16 * math.sin(t * 11 + seed))
-        bend = w * 0.14 * math.sin(t * 5.0 + seed * 2)
-        for i in range(n + 1):
-            q = i / n * 2 - 1
-            z = 3.0 * (1 - t) ** 1.7 + 0.9 * (1 - q * q) + 0.2 * math.sin(i * 2.3 + j * 1.3)
-            g.v.append(V(bend + q * wide, h * t, z))
+    n, m = 8, 12
+    c = Cells((w * 1.15 / n, h / m, 1.0))
     for j in range(m):
-        for i in range(n):
-            a = j * (n + 1) + i
-            edge = abs((i + 0.5) / n * 2 - 1)
-            k = 0 if edge > 0.7 else 1 if edge > 0.4 else (3 if (i * 5 + j * 3 + seed) % 7 < 2 else 2)
-            g.f.append(((a, a + 1, a + n + 2, a + n + 1), cols[k], GLOW))
-    for i in range(7):  # boiling foot
-        x = (i / 6 - 0.5) * w * 1.2
-        rr = w * rnd.uniform(0.09, 0.17)
-        g += ellipsoid((x, 0.2, 3.6 + rnd.uniform(-0.5, 0.9) - abs(x) * 0.2), (rr, rr * 0.8, rr), 8, 5, cols[2 + i % 2], GLOW)
-    rk = (rgb("3b2440"), rgb("8a566a"))
-    # the crag: a jagged wall behind and two shoulders higher than the lip
-    g += PR.grad(PR.rock(w * 0.62, seed + 1, rk, h * 0.98 / (w * 0.62 * 1.4), 2, 0.42).move(0, -1.0, -w * 0.62), 0, rk[0], h, rk[1])
-    for x, tall, wide in ((-1, h * 1.12 / (w * 0.44 * 1.4), 0.44), (1, h * 0.84 / (w * 0.5 * 1.4), 0.5)):
-        g += PR.grad(PR.rock(w * wide, seed + x + 3, rk, tall, 2, 0.45).move(x * w * 0.66, -1.0, -w * 0.3), 0, rk[0], h, rk[1])
-        g += PR.grad(PR.rock(w * 0.36, seed + x + 7, rk, 1.5, 1, 0.45).move(x * w * 0.95, -0.5, -w * 0.1), 0, rk[0], h * 0.6, rk[1])
-        g += PR.rock(w * 0.3, seed + x + 5, rk, 1.0, 1, 0.45).move(x * w * 0.8, -0.3, 1.2)
-    g += ellipsoid((w * 0.14 * math.sin(5.0 + seed * 2), h, -0.2), (w * 0.34, 0.7, w * 0.3), 10, 6, cols[2], GLOW)
-    return g
+        t = (j + 0.5) / m
+        a = int(round(n * 0.5 * (0.70 + 0.35 * (1 - t) ** 2)))
+        for i in range(-a, a):
+            edge = abs(i + 0.5) / a
+            d = int(round(3.0 * (1 - t) ** 1.7 + (1 if edge < 0.6 else 0)))
+            k = 0 if edge > 0.8 else 1 if edge > 0.5 else rnd.choice((2, 2, 3))
+            c.box(i, i + 1, j, j + 1, -1, d + 1, cols[k], GLOW)
+    for i in range(5):  # boiling foot
+        x = rnd.randrange(-5, 5)
+        c.box(x, x + 1, 0, 1, 3, 5 + i % 2, cols[2 + i % 2], GLOW)
+    for q in (-1, 1):  # the crag on both sides
+        for j in range(m + 1):
+            a = int(n * 0.5) + rnd.randrange(0, 2)
+            x0, x1 = (a, a + 2) if q > 0 else (-a - 2, -a)
+            c.box(x0, x1, j, j + 1, -2, rnd.randrange(1, 3), rnd.choice((rgb("4a3a4e"), rgb("5a4658"), rgb("3c3042"))))
+    return c.geo(low=-99)
 
 
 def smoke(seed=1, w=40.0):

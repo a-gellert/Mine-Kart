@@ -19,6 +19,23 @@ for _, f in ipairs({ "app/main.script", "app/ui.gui_script", "src/ui/hud.lua", "
 end
 for k, f in pairs(used) do if not ru[k] then err(f .. ": unknown key " .. k) end end
 for _, m in ipairs(require("src.data.missions_db").list or {}) do if not ru["q_" .. m.id] then err("mission " .. m.id) end end
+-- every letter is in the font: a missing one is drawn as "~"
+local font = io.open("art/fonts/main.font"):read("*a"):match('characters: "(.-[^\\])"\n'):gsub("\\(%d%d%d)", function(q) return string.char(tonumber(q, 8)) end)
+local has = {}
+for q in font:gmatch("[%z\1-\127\194-\244][\128-\191]*") do has[q] = true end
+for _, c in ipairs({ "ru", "en", "tr", "es", "pt", "de" }) do
+	for k, v in pairs(dofile("src/data/lang/" .. c .. ".lua")) do
+		for q in v:gmatch("[%z\1-\127\194-\244][\128-\191]*") do if not has[q] and q ~= "\n" then err(c .. ": no letter " .. q .. " in the font, " .. k) end end
+	end
+end
+-- every icon named in the code has a picture: without one the whole sheet is drawn
+local function pic(k)
+	for _, dir in ipairs({ "art/ui/icons/", "art/ui/ui/" }) do local h = io.open(dir .. k .. ".png") if h then h:close() return true end end
+end
+for _, f in ipairs({ "app/main.script", "app/ui.gui_script", "src/ui/hud.lua", "src/ui/menus.lua", "src/ui/popups.lua", "src/ui/kit.lua", "src/game/show.lua", "src/data/missions_db.lua", "src/data/shop_db.lua", "src/data/blocks_db.lua" }) do
+	local h = io.open(f)
+	for k in (h and h:read("*a") or ""):gmatch('"([isbdk]_[%w_]*%w)"') do if not pic(k) and not ru[k] then err(f .. ": no picture " .. k) end end
+end
 local n = 0 for _ in pairs(ru) do n = n + 1 end
 print(n .. " keys, " .. bad .. " errors")
 os.exit(bad == 0 and 0 or 1)

@@ -6,7 +6,6 @@ in mediump vec4 color;
 in highp vec2 texcoord0;
 
 out highp vec2 var_uv;
-out highp vec2 var_side;
 out highp vec2 var_light;
 out mediump vec4 var_color;
 out mediump vec4 var_fog;
@@ -20,14 +19,13 @@ uniform vs_uniforms
     mediump vec4 fog_color; // horizon
     mediump vec4 fog_sun;   // horizon on the side of the sun
     highp vec4 fog_params;  // x: start, y: end, z: strongest, w: curve
-    highp vec4 light_box;   // x, z of the corner, 1 / width, scale of the side texture
+    highp vec4 light_box;   // x, z of the corner, 1 / width
 };
 #include "/art/materials/fog.glsl"
 
 void main()
 {
     var_uv = texcoord0;
-    var_side = position.xz * light_box.w;
     var_light = (position.xz - light_box.xy) * light_box.z;
     var_color = color;
     var_fog = haze(position.xyz, eye_of(mtx_view));

@@ -16,8 +16,9 @@ POINTS = [  # x, z, y, half width
     (-112, 56, 10, 8.0), (-125, 96, 9, 8.0), (-102, 126, 8, 9.0),
 ]
 THEME = dict(
+    cells=dict(light=0.5, rail=0.5),
     seed=23, scale=0.93, shoulder=2.2, blend=3.5, margin=60, bank=1.1, fine=4.5,
-    tex=dict(land="city", side="neon"), surfaces=["wetroad", "neon"], tile_road=11.0, tile_land=6.0,
+    tex=dict(below="neon", land="city", side="neon"), surfaces=["wetroad", "neon"], tile_road=11.0, tile_land=6.0,
     road_tint=(0.95, 0.96, 1.0),
     water=dict(y=0.0, color=(0.05, 0.05, 0.20), material="harbor"),
     light=dict(sun=(0.56, 0.27, -0.78), sun_power=2.6, sun_color=(0.66, 0.74, 1.0), sun_size=3.0, sky_top=(0.30, 0.24, 0.95), sky_low=(0.62, 0.30, 0.90), sky_power=1.15,

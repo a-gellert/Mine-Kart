@@ -3,18 +3,29 @@ local cups = require("src.data.cups_db")
 local karts = require("src.data.karts_db")
 local drivers = require("src.data.drivers_db")
 local shop = require("src.data.shop_db")
+local blocks = require("src.data.blocks_db")
+local B = require("src.sim.build")
 
 local M = {}
-local VERSION = 1
+local VERSION = 2 -- 2: karts of blocks
 local FILE = "coco"
 local storage -- the portal, set by M.sync
 
+-- blocks of a new player besides those of his first frame
+local START = { wood = 6, stone = 4, rubber = 2, piston = 1, glass = 2, glow = 2 }
+
+local function add_blocks(d, n) for id, c in pairs(n) do if not blocks.by_id[id].free then d.blocks[id] = (d.blocks[id] or 0) + c end end end
+--- A frame comes with the blocks of its blueprint.
+local function add_frame(d, id) add_blocks(d, B.count(B.stock(id))) end
+
 function M.defaults()
-	return {
+	local d = {
 		version = VERSION, saves = 0,
 		coins = 0, driver = "fox", kart = "buggy",
 		drivers = { fox = true, frog = true }, karts = { buggy = true },
 		up = {},          -- up.buggy = { engine = 1, accel = 0, tires = 0, turbo = 0 }
+		blocks = {},      -- blocks.iron = 13: all the frames share them, nothing is used up
+		build = {},       -- build.buggy = blueprint of src/sim/build.lua; nothing = from the factory
 		paint = {},       -- paint.buggy = "red"
 		paints = { stock = true }, trails = { stock = true }, trail = "stock",
 		cups = {},        -- cups["1:2"] = stars of the first cup in the second class
@@ -26,6 +37,9 @@ function M.defaults()
 		tips = {}, bought = {}, noads = false, class = 1, cup = 1, track = "beach",
 		settings = { sound = true, music = true, shake = true, left = false, steer = "buttons", assist = true, tilt = false },
 	}
+	add_blocks(d, START)
+	add_frame(d, "buggy")
+	return d
 end
 
 M.data = M.defaults()
@@ -42,11 +56,20 @@ local function int(v, a, b) v = tonumber(v) or a return math.max(a, math.min(b, 
 
 --- A save from a file or the cloud: missing things are taken from the defaults, broken and unknown ones are dropped.
 function M.sane(raw)
-	if type(raw) ~= "table" or raw.version ~= VERSION then return nil end
+	if type(raw) ~= "table" or not (raw.version == 1 or raw.version == VERSION) then return nil end
+	local old = raw.version == 1
 	local d = merge(M.defaults(), raw)
+	d.version = VERSION
 	d.coins = int(d.coins, 0, 9999999)
 	for id in pairs(d.karts) do if not karts.by_id[id] then d.karts[id] = nil end end
 	for id in pairs(d.drivers) do if not drivers.by_id[id] then d.drivers[id] = nil end end
+	d.karts.buggy = true
+	if old then for id in pairs(d.karts) do if id ~= "buggy" then add_frame(d, id) end end end
+	for id, n in pairs(d.blocks) do d.blocks[id] = blocks.by_id[id] and int(n, 0, 9999) or nil end
+	for id, text in pairs(d.build) do
+		local list = karts.by_id[id] and B.decode(id, text)
+		d.build[id] = list and B.encode(B.afford(list, d.blocks)) or nil
+	end
 	if not d.karts[d.kart] then d.kart = "buggy" end
 	if not d.drivers[d.driver] then d.driver = "fox" end
 	if not (shop.by.trail[d.trail] and d.trails[d.trail]) then d.trail = "stock" end
@@ -164,10 +187,40 @@ function M.buy(kind, id)
 	local it = M.item(kind, id)
 	if not it or M.owns(kind, id) then return false, "owned" end
 	if not pay(it.price) then return false, "coins" end
-	M.data[LISTS[kind][1]][id] = true
+	M.give(kind, id)
 	M.wear(kind, id)
 	return true
 end
+
+--- Not bought: from a set for money.
+function M.give(kind, id)
+	if kind == "kart" and not M.owns(kind, id) then add_frame(M.data, id) end
+	M.data[LISTS[kind][1]][id] = true
+end
+
+-- ================================================================ blocks
+function M.block_count(id) return blocks.by_id[id].free and 999 or M.data.blocks[id] or 0 end
+function M.add_block(id, n) M.data.blocks[id] = (M.data.blocks[id] or 0) + n end
+function M.buy_block(id)
+	local b = blocks.by_id[id]
+	if b.free or not pay(b.price) then return false end
+	M.add_block(id, b.pack)
+	return true
+end
+
+--- Blueprint of a frame as a list of { key, block }.
+function M.blueprint(kart)
+	kart = kart or M.data.kart
+	local text = M.data.build[kart]
+	return text and B.decode(kart, text) or B.stock(kart)
+end
+function M.set_blueprint(kart, list)
+	local text = B.encode(list)
+	if text == B.encode(B.stock(kart)) then text = nil end
+	M.data.build[kart] = text
+end
+--- What the blocks give: numbers of B.effect.
+function M.effect(kart) return B.effect(B.count(M.blueprint(kart))) end
 
 function M.wear(kind, id)
 	if not M.owns(kind, id) then return false end
@@ -180,7 +233,7 @@ function M.look(over)
 	local d = M.data
 	over = over or {}
 	local kart = over.kart or d.kart
-	return { driver = over.driver or d.driver, kart = kart, levels = over.levels or M.levels(kart), paint = over.paint or d.paint[kart] or "stock", trail = over.trail or d.trail }
+	return { driver = over.driver or d.driver, kart = kart, levels = over.levels or M.levels(kart), build = d.karts[kart] and d.build[kart] or nil, paint = over.paint or d.paint[kart] or "stock", trail = over.trail or d.trail }
 end
 
 -- ================================================================ cups

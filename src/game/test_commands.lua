@@ -1,5 +1,14 @@
 -- Commands of the checks (tools/kart/web_smoke.js), debug builds only.
-local M = {}
+local film = require("src.game.film")
+local M = { film = film }
+local function put(s, k, at, u, v)
+	local t = s.track
+	at = at % t.length
+	local x, y, z, yaw, i = t:point(1, at, u)
+	k.road, k.i, k.s, k.u, k.x, k.y, k.z, k.yaw = 1, i, at, u, x, y, z, yaw
+	k.ox, k.oy, k.oz, k.oyaw = x, y, z, yaw
+	k.v, k.vy, k.px, k.pz, k.gv, k.slip, k.oslip, k.ground, k.stun, k.resp, k.inv, k.drift = v, 0, 0, 0, 0, 0, 0, true, 0, 0, 0, 0
+end
 function M.run(line, c)
 	local a = {}
 	for v in line:gmatch("[^ ~]+") do a[#a + 1] = tonumber(v) or v end
@@ -28,7 +37,7 @@ function M.run(line, c)
 		for _ = 1, 3600 do
 			s.race:step()
 			s.race:drain()
-			if (a[2] == "drift" and k.tier >= (a[3] or 1)) or (a[2] == "boost" and k.boost > 0.5) or (a[2] == "air" and not k.ground and not k.hop and k.air > 0.25) or (a[2] == "glide" and k.glide and k.air > 0.8) or (a[2] == "stun" and k.stun > 0.6)
+			if (a[2] == "drift" and k.tier >= (a[3] or 1)) or (a[2] == "boost" and k.boost > 0.5) or (a[2] == "air" and not k.ground and not k.hop and k.air > 0.25) or (a[2] == "glide" and k.glide and k.air > 0.8) or (a[2] == "stun" and k.stun > 0.6) or (a[2] == "loot" and (function() for _, e in ipairs(s.race.loot) do if not e.off then local d = (e.s - k.s) % s.track.length if k.road == 1 and d > 8 and d < 12 then return true end end end end)())
 				or (a[2] == "at" and k.s > a[3] and k.s < a[3] + 12) or k.finished then break end
 		end
 		c.cam.reset(k)
@@ -37,7 +46,21 @@ function M.run(line, c)
 	elseif n == "foe" then local q = s.race.karts[a[2]] q.item, q.count = a[3], 1 c.items.use(s.race, q, true)
 	elseif n == "var" then c.app.variant = a[2]
 	elseif n == "speed" then s.speed = a[2]
+	-- for the camera: "at 120 -2" puts the player on the road, "pack 9 2 -6 -1 …" puts the rivals around (metres ahead, metres aside)
+	elseif n == "at" then put(s, k, a[2], a[3] or 0, k.ph.vmax * 0.95) c.cam.reset(k)
+	elseif n == "pack" then
+		for i, q in ipairs(s.race.karts) do if q ~= k and a[i * 2 + 1] then put(s, q, k.s + a[i * 2], a[i * 2 + 1], k.v) end end
+	elseif n == "strike" then k.inv = 0 s.race:hit(s.race.karts[a[2]], a[3] or "flip", k, "blast")
+	elseif n == "boom" then local q = s.race.karts[a[2]] c.items.explode(s.race, q.x, q.y, q.z, a[3] or 7, k)
+	elseif n == "nitro" then s.race:give_boost(k, a[2] or 1.5, 1.34, "nitro")
+	elseif n == "smash" then local q = s.race.karts[a[2]] s.race:smash(q, a[3] or 12, k.x - q.x, k.z - q.z)
+	elseif n == "frame" then require("src.game.stage").frame(a[2], a[3], a[4])
+	elseif n == "later" then film.later(a[2], table.concat(a, " ", 3), c, M.run)
+	elseif n == "film" then film.start(c, a)
+	elseif n == "craft" then film.craft(a[2], a[3] or 3)
 	elseif n == "photo" then c.app.photo = a[2] ~= 0
+	elseif n == "blocks" then for _, b in ipairs(require("src.data.blocks_db").list) do if not b.free then c.P.data.blocks[b.id] = a[2] end end c.app.redraw()
+	elseif n == "hide" or n == "show" then msg.post(msg.url("track_" .. c.P.data.track, "/track", a[2]), n == "hide" and "disable" or "enable")
 	elseif n == "coins" then c.P.data.coins = a[2] c.app.redraw()
 	elseif n == "stars" then
 		for i = 1, #c.cups.cups do for q = 1, 3 do c.P.data.cups[i .. ":" .. q] = a[2] end end

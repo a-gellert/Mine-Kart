@@ -13,7 +13,7 @@ for kind in ("karts", "drivers", "kits", "items", "movers"):
         names.append(n)
         open(os.path.join(ROOT, "art", "objects", n + ".go"), "w", newline="\n").write('components {\n  id: "m"\n  component: "/art/models/%s/%s"\n}\n' % (kind, os.path.basename(p)))
 open(os.path.join(ROOT, "art", "objects", "node.go"), "w", newline="\n").write("")
-names.append("node")
+names += ["node", "block"]  # block.go: the mesh of a kart, src/view/block_mesh.lua
 s = "".join('embedded_components {\n  id: "%s"\n  type: "factory"\n  data: "prototype: \\"/art/objects/%s.go\\"\\n"\n  ""\n}\n' % (n, n) for n in names)
 open(os.path.join(ROOT, "app", "objects.go"), "w", newline="\n").write(s)
 print(len(names), "objects")

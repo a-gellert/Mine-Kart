@@ -1,6 +1,0 @@
-mesh: "/art/models/karts/hotrod.glb"
-name: "{{NAME}}"
-materials {
-  name: "default"
-  material: "/art/materials/kart.material"
-}

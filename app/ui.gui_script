@@ -97,12 +97,33 @@ function update(self, dt)
 	end
 end
 
+-- a tap in the workshop: the finger went up where it came down
+local press, pinch = {}, nil
+local function building() return app.screen == "menu" and app.page == "build" and not app.popup and not app.gate end
+local function press_down(key, x, y) press[key] = { x = x, y = y, far = false } end
+local function press_move(key, x, y) local p = press[key] if p and (x - p.x) ^ 2 + (y - p.y) ^ 2 > 400 then p.far = true end return p and p.far end
+local function press_up(key, x, y, erase)
+	local p = press[key]
+	press[key] = nil
+	if p and not p.far and building() then app.send("tap", { x / V.w, y / V.h, erase }) end
+end
+--- Two fingers: closer or further.
+local function pinching(touch)
+	if #touch < 2 or not building() then pinch = nil return false end
+	local a, b = touch[1], touch[2]
+	local d = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
+	if pinch and pinch > 10 and d > 10 then app.send("zoom", pinch / d) end
+	pinch = d
+	for _, p in pairs(press) do p.far = true end
+	return true
+end
+
 local function racing() return app.screen == "race" and not app.popup and not app.gate end
 
 local KEYS = {}
 for _, n in ipairs({ "gas", "brake", "left", "right", "drift", "item", "back" }) do KEYS[hash(n)] = n end
 local TOUCH, MULTI, PAUSE, ESC, ENTER = hash("touch"), hash("multi"), hash("pause"), hash("esc"), hash("enter")
-local WUP, WDN = hash("wheel_up"), hash("wheel_down")
+local WUP, WDN, RIGHT = hash("wheel_up"), hash("wheel_down"), hash("right_button")
 local GPL, GPR, GPU, GPD, GPA, GPB = hash("gp_left"), hash("gp_right"), hash("gp_up"), hash("gp_down"), hash("gp_a"), hash("gp_b")
 
 local function keyboard()
@@ -126,12 +147,13 @@ local function escape()
 	if app.screen == "race" then
 		if app.popup == "pause" then app.send("resume") elseif app.popup then app.send("popup") else app.send("pause") end
 	elseif app.popup then if app.popup ~= "unlock" then app.send("popup") end
-	elseif app.screen == "menu" and app.page ~= "home" then app.send("page", "home") end
+	elseif app.screen == "menu" and app.page ~= "home" then app.send("page", app.page == "build" and "garage" or "home") end
 end
 
 function on_input(self, id, a)
 	if id == MULTI then
 		if not app.touch then app.touch = true hud.release_all() app.rev = (app.rev or 0) + 1 end
+		local two = pinching(a.touch)
 		for _, p in ipairs(a.touch) do
 			local x, y = V.point(p.x, p.y)
 			local phase = p.pressed and "down" or p.released and "up" or "move"
@@ -140,10 +162,12 @@ function on_input(self, id, a)
 				app.woke = true
 				if K.pointer("down", x, y) then hot[key] = "ui"
 				elseif racing() then hot[key] = "race" hud.touch(key, "down", x, y)
-				else hot[key] = "spin" end
+				else hot[key] = "spin" press_down(key, x, y) end
 			elseif hot[key] == "ui" then K.pointer(phase, x, y)
 			elseif hot[key] == "race" then hud.touch(key, phase, x, y)
-			elseif hot[key] == "spin" and phase == "move" then app.send("spin", (p.dx or 0) * 0.006) end
+			elseif hot[key] == "spin" and phase == "move" then
+				if (press_move(key, x, y) or not building()) and not two then app.send("spin", { (p.dx or 0) * 0.006, (p.dy or 0) * 0.006 }) end
+			elseif hot[key] == "spin" then press_up(key, x, y) end
 			if phase == "up" then hot[key] = nil end
 		end
 		return true
@@ -153,22 +177,34 @@ function on_input(self, id, a)
 	if id == nil then
 		mx, my = x, y
 		if hot.mouse == "ui" then K.pointer("move", x, y)
-		elseif hot.mouse == "spin" then app.send("spin", (a.dx or 0) * 0.005) end
+		elseif hot.mouse == "spin" then if press_move("mouse", x, y) or not building() then app.send("spin", { (a.dx or 0) * 0.005, (a.dy or 0) * 0.005 }) end
+		elseif building() then
+			local over = K.over(x, y)
+			if not over then app.send("hover", { x / V.w, y / V.h }) elseif shown.over ~= over then app.send("hover") end
+			shown.over = over
+		end
 		return true
 	end
 	if id == TOUCH then
 		if a.pressed then
 			app.woke = true
 			hot.mouse = K.pointer("down", x, y) and "ui" or "spin"
+			if hot.mouse == "spin" then press_down("mouse", x, y) end
 			if racing() then scene.skip() end
 		elseif a.released then
-			if hot.mouse == "ui" then K.pointer("up", x, y) end
+			if hot.mouse == "ui" then K.pointer("up", x, y) elseif hot.mouse == "spin" then press_up("mouse", x, y) end
 			hot.mouse = nil
 		end
 		return true
 	end
+	if id == RIGHT then
+		if a.pressed and building() and not K.over(x, y) then app.send("tap", { x / V.w, y / V.h, true }) end
+		return true
+	end
 	if id == WUP or id == WDN then
-		if a.value and a.value > 0 and (a.pressed or a.repeated) then K.wheel(mx, my, id == WUP and -1 or 1) end
+		if a.value and a.value > 0 and (a.pressed or a.repeated) then
+			if not K.wheel(mx, my, id == WUP and -1 or 1) and building() then app.send("zoom", id == WUP and 0.92 or 1.08) end
+		end
 		return true
 	end
 	if id == PAUSE or id == ESC then if a.pressed then keyboard() escape() end return true end

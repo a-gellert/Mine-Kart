@@ -6,32 +6,50 @@ const fs = require('fs'), path = require('path'), http = require('http'), os = r
 const { spawn, spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
-const SPRITES = [];
+const SPRITES = [], SIGNS = [];
 const add = (name, w, h, html, slice) => SPRITES.push({ dir: 'ui', name, w, h, html, slice });
 const svg = (w, h, body, vb) => `<svg width="${w}" height="${h}" viewBox="${vb || `0 0 ${w} ${h}`}">${body}</svg>`;
 const lg = (id, ...st) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${st.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a !== undefined ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`;
-const rr = (x, y, w, h, r, attr) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" ${attr}/>`;
+// A box with corners like stairs. The steps are the same for every layer, so an edge has one thickness everywhere.
+function rr(x, y, w, h, r, attr) {
+  const n = r > 15 ? 2 : r > 5 ? 1 : 0, s = Math.min(6, Math.floor(Math.min(w, h) / 5));
+  const c = []; // the upper left corner, from the left side to the top
+  for (let i = 0; i <= n; i++) { c.push([i * s, (n - i) * s]); if (i < n) c.push([(i + 1) * s, (n - i) * s]); }
+  const a = c, b = c.map(([u, v]) => [w - u, v]).reverse(), d = c.map(([u, v]) => [w - u, h - v]), e = c.map(([u, v]) => [u, h - v]).reverse();
+  return `<path d="M${[...a, ...b, ...d, ...e].map(([u, v]) => `${x + u} ${y + v}`).join('L')}Z" shape-rendering="crispEdges" ${attr}/>`;
+}
+// A circle of squares.
+function disc(cx, cy, r, attr, q = 6) {
+  const n = Math.round(r / q), a = [], b = [];
+  for (let i = -n; i < n; i++) {
+    const m = Math.min(Math.abs(i), Math.abs(i + 1)) + .5, w = Math.max(1, Math.round(Math.sqrt(Math.max(0, n * n - m * m)))) * q;
+    a.push(`${cx + w} ${cy + i * q}`, `${cx + w} ${cy + (i + 1) * q}`); b.unshift(`${cx - w} ${cy + (i + 1) * q}`, `${cx - w} ${cy + i * q}`);
+  }
+  return `<path fill-rule="evenodd" d="M${[...a, ...b].join('L')}Z" shape-rendering="crispEdges" ${attr}/>`;
+}
+const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+// A gradient of flat bands.
+const bands = (id, a, b, n = 5) => lg(id, ...Array.from({ length: n }, (_, i) => [[i / n, mix(a, b, i / (n - 1))], [(i + 1) / n, mix(a, b, i / (n - 1))]]).flat());
 
 // ------------------------------------------------------------------ panels: glossy sweets on a navy edge
 const NAVY = '#10265c';
 function panel(w, h, r, top, bot, rim, edge = NAVY) {
-  return svg(w, h, `<defs>${lg('g', [0, top], [1, bot])}${lg('s', [0, '#fff', .28], [.5, '#fff', 0])}</defs>
-${rr(0, 0, w, h, r, `fill="${edge}"`)}${rr(4, 4, w - 8, h - 8, r - 4, `fill="${rim}"`)}${rr(9, 9, w - 18, h - 18, r - 9, `fill="url(#g)"`)}${rr(9, 9, w - 18, (h - 18) * .5, r - 9, `fill="url(#s)"`)}`);
+  return svg(w, h, `<defs>${bands('g', top, bot, 6)}</defs>
+${rr(0, 0, w, h, r, `fill="${edge}"`)}${rr(4, 4, w - 8, h - 8, r - 4, `fill="${rim}"`)}${rr(9, 9, w - 18, h - 18, r - 9, `fill="url(#g)"`)}${rr(21, 9, w - 42, 5, 0, 'fill="#fff" opacity=".22"')}`);
 }
 add('panel', 128, 128, panel(128, 128, 34, '#2f7fe6', '#1c4fb8', '#8fdcff'), 44);
 add('panel_white', 128, 128, panel(128, 128, 34, '#ffffff', '#dff1ff', '#ffffff', '#1d3f86'), 44);
-add('card', 112, 112, svg(112, 112, `<defs>${lg('g', [0, '#1b4aa8'], [1, '#12327c'])}</defs>${rr(0, 0, 112, 112, 26, `fill="${NAVY}"`)}${rr(3, 3, 106, 106, 24, 'fill="#4c93ea"')}${rr(6, 6, 100, 100, 21, 'fill="url(#g)"')}`), 34);
-add('card_on', 112, 112, svg(112, 112, `<defs>${lg('g', [0, '#ff9f2e'], [1, '#ee5f1c'])}</defs>${rr(0, 0, 112, 112, 26, `fill="${NAVY}"`)}${rr(3, 3, 106, 106, 24, 'fill="#fff3a8"')}${rr(9, 9, 94, 94, 19, 'fill="url(#g)"')}`), 34);
+add('card', 112, 112, svg(112, 112, `<defs>${bands('g', '#1b4aa8', '#12327c')}</defs>${rr(0, 0, 112, 112, 26, `fill="${NAVY}"`)}${rr(3, 3, 106, 106, 24, 'fill="#4c93ea"')}${rr(6, 6, 100, 100, 21, 'fill="url(#g)"')}`), 34);
+add('card_on', 112, 112, svg(112, 112, `<defs>${bands('g', '#ff9f2e', '#ee5f1c')}</defs>${rr(0, 0, 112, 112, 26, `fill="${NAVY}"`)}${rr(3, 3, 106, 106, 24, 'fill="#fff3a8"')}${rr(9, 9, 94, 94, 19, 'fill="url(#g)"')}`), 34);
 add('plate', 96, 72, svg(96, 72, `${rr(0, 0, 96, 72, 36, 'fill="#0a1a44" opacity=".62"')}${rr(2.5, 2.5, 91, 67, 33.5, 'fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="3"')}`), 35);
-add('slot', 160, 160, svg(160, 160, `<defs>${lg('g', [0, '#1a56c4', .92], [1, '#0f2f7c', .92])}<radialGradient id="q" cx=".5" cy=".3" r=".7"><stop offset="0" stop-color="#7fd6ff" stop-opacity=".55"/><stop offset="1" stop-color="#7fd6ff" stop-opacity="0"/></radialGradient></defs>
-<circle cx="80" cy="80" r="79" fill="${NAVY}"/><circle cx="80" cy="80" r="75" fill="#fff"/><circle cx="80" cy="80" r="66" fill="url(#g)"/><circle cx="80" cy="80" r="66" fill="url(#q)"/>`));
-add('slot_on', 160, 160, svg(160, 160, `<defs>${lg('g', [0, '#ffb02e'], [1, '#f0561c'])}<radialGradient id="q" cx=".5" cy=".3" r=".7"><stop offset="0" stop-color="#fff6b0" stop-opacity=".8"/><stop offset="1" stop-color="#fff6b0" stop-opacity="0"/></radialGradient></defs>
-<circle cx="80" cy="80" r="79" fill="${NAVY}"/><circle cx="80" cy="80" r="75" fill="#fff"/><circle cx="80" cy="80" r="66" fill="url(#g)"/><circle cx="80" cy="80" r="66" fill="url(#q)"/>`));
+const slot = (a, b) => svg(160, 160, `<defs>${bands('g', a, b, 6)}</defs>${disc(80, 80, 78, `fill="${NAVY}"`)}${disc(80, 80, 72, 'fill="#fff"')}${disc(80, 80, 66, 'fill="url(#g)"')}`);
+add('slot', 160, 160, slot('#2f78dc', '#14398c'));
+add('slot_on', 160, 160, slot('#ffc24a', '#f0561c'));
 function button(w, h, r, a, b, side, rim) {
   const d = 13;
-  return svg(w, h, `<defs>${lg('g', [0, a], [1, b])}${lg('s', [0, '#fff', .75], [1, '#fff', .12])}</defs>
-${rr(0, 0, w, h, r + 3, `fill="${NAVY}"`)}${rr(4, 6, w - 8, h - 10, r - 1, `fill="${side}"`)}${rr(4, 4, w - 8, h - 8 - d, r - 1, `fill="${rim}"`)}${rr(8, 8, w - 16, h - 16 - d, r - 5, 'fill="url(#g)"')}
-${rr(14, 11, w - 28, (h - d) * .34, r - 12, 'fill="url(#s)" opacity=".62"')}`);
+  return svg(w, h, `<defs>${bands('g', a, b, 6)}</defs>
+${rr(0, 0, w, h, r + 3, `fill="${NAVY}"`)}${rr(4, 6, w - 8, h - 10, r - 1, `fill="${side}"`)}${rr(4, 4, w - 8, h - 8 - d, r - 1, `fill="${rim}"`)}${rr(9, 9, w - 18, h - 18 - d, r - 5, 'fill="url(#g)"')}
+${rr(21, 13, w - 42, 6, 0, 'fill="#fff" opacity=".45"')}`);
 }
 add('btn_main', 136, 120, button(136, 120, 36, '#ffd42e', '#ff8a12', '#b84a08', '#fff0a0'), 50);
 add('btn_blue', 136, 120, button(136, 120, 36, '#5cc8ff', '#1f7df0', '#124a9e', '#c8f0ff'), 50);
@@ -41,15 +59,15 @@ add('btn_red', 136, 120, button(136, 120, 36, '#ff7a6a', '#e02c3c', '#8c1424', '
 add('btn_violet', 136, 120, button(136, 120, 36, '#c08cff', '#7a3cec', '#451a98', '#ead6ff'), 50);
 add('btn_off', 136, 120, button(136, 120, 36, '#a8b4cc', '#7a88a8', '#4a5878', '#d2dbec'), 50);
 add('tab', 112, 88, svg(112, 88, `${rr(0, 0, 112, 88, 30, `fill="${NAVY}"`)}${rr(4, 4, 104, 80, 26, 'fill="#2a63c8"')}${rr(4, 4, 104, 38, 26, 'fill="#fff" opacity=".10"')}`), 38);
-add('tab_on', 112, 88, svg(112, 88, `<defs>${lg('g', [0, '#fff6b0'], [1, '#ffc52e'])}</defs>${rr(0, 0, 112, 88, 30, `fill="${NAVY}"`)}${rr(4, 4, 104, 80, 26, 'fill="#fff"')}${rr(8, 8, 96, 72, 22, 'fill="url(#g)"')}`), 38);
+add('tab_on', 112, 88, svg(112, 88, `<defs>${bands('g', '#fff6b0', '#ffc52e')}</defs>${rr(0, 0, 112, 88, 30, `fill="${NAVY}"`)}${rr(4, 4, 104, 80, 26, 'fill="#fff"')}${rr(8, 8, 96, 72, 22, 'fill="url(#g)"')}`), 38);
 // ------------------------------------------------------------------ bars, light, simple shapes (white ones are coloured by the game)
 add('bar_bg', 64, 40, svg(64, 40, `${rr(0, 0, 64, 40, 20, `fill="${NAVY}"`)}${rr(4, 4, 56, 32, 16, 'fill="#0b1c4a"')}`), 19);
 add('bar', 56, 28, svg(56, 28, `<defs>${lg('g', [0, '#ffffff'], [.5, '#f2f2f2'], [.52, '#d8d8d8'], [1, '#c4c4c4'])}</defs>${rr(0, 0, 56, 28, 14, 'fill="url(#g)"')}`), 13);
 add('pip', 48, 40, svg(48, 40, `<path d="M12 2H46L36 38H2Z" fill="#fff"/>`));
 add('white', 16, 16, `<div style="width:16px;height:16px;background:#fff"></div>`, 4);
-add('round', 64, 64, svg(64, 64, '<circle cx="32" cy="32" r="31" fill="#fff"/>'));
+add('round', 64, 64, svg(64, 64, disc(32, 32, 32, 'fill="#fff"', 4)));
 add('soft', 96, 96, svg(96, 96, rr(0, 0, 96, 96, 30, 'fill="#fff"')), 32);
-add('ring', 160, 160, svg(160, 160, '<circle cx="80" cy="80" r="70" fill="none" stroke="#fff" stroke-width="15"/>'));
+add('ring', 160, 160, svg(160, 160, `<mask id="m"><rect width="160" height="160" fill="#fff"/>${disc(80, 80, 60, 'fill="#000"')}</mask><g mask="url(#m)">${disc(80, 80, 78, 'fill="#fff"')}</g>`));
 add('glow', 128, 128, `<div style="width:128px;height:128px;background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,255,255,.35) 35%,rgba(255,255,255,0) 70%)"></div>`);
 add('fade_b', 16, 128, `<div style="width:16px;height:128px;background:linear-gradient(0deg,#fff,rgba(255,255,255,0))"></div>`);
 add('fade_l', 128, 16, `<div style="width:128px;height:16px;background:linear-gradient(90deg,#fff,rgba(255,255,255,0))"></div>`);
@@ -59,13 +77,13 @@ add('vign', 256, 144, `<div style="width:256px;height:144px;background:radial-gr
 add('ribbon', 320, 96, svg(320, 96, `<defs>${lg('g', [0, '#ff7ab8'], [1, '#e82c74'])}</defs><path d="M4 22H60V92H4L24 57Z" fill="#a01850" stroke="${NAVY}" stroke-width="5" stroke-linejoin="round"/><path d="M316 22H260V92H316L296 57Z" fill="#a01850" stroke="${NAVY}" stroke-width="5" stroke-linejoin="round"/>${rr(34, 3, 252, 76, 16, `fill="url(#g)" stroke="${NAVY}" stroke-width="5"`)}${rr(42, 10, 236, 24, 10, 'fill="#fff" opacity=".28"')}`), 0);
 add('check_bg', 128, 64, svg(128, 64, `<defs><pattern id="p" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="#fff"/><rect width="16" height="16" fill="#16204a"/><rect x="16" y="16" width="16" height="16" fill="#16204a"/></pattern></defs><rect width="128" height="64" fill="url(#p)"/>`));
 // ------------------------------------------------------------------ touch controls
-const pad = (d, a, b, extra) => svg(d, d, `<defs>${lg('g', [0, a, .95], [1, b, .95])}</defs><circle cx="${d / 2}" cy="${d / 2}" r="${d / 2 - 1}" fill="#0a1a44" opacity=".55"/><circle cx="${d / 2}" cy="${d / 2}" r="${d / 2 - 6}" fill="#fff" opacity=".92"/><circle cx="${d / 2}" cy="${d / 2}" r="${d / 2 - 13}" fill="url(#g)"/><ellipse cx="${d / 2}" cy="${d * .27}" rx="${d * .27}" ry="${d * .12}" fill="#fff" opacity=".34"/>${extra || ''}`);
+const pad = (d, a, b, extra) => svg(d, d, `<defs>${bands('g', a, b, 7)}</defs>${disc(d / 2, d / 2, d / 2 - 2, 'fill="#0a1a44" opacity=".55"', 7)}${disc(d / 2, d / 2, d / 2 - 9, 'fill="#fff" opacity=".92"', 7)}${disc(d / 2, d / 2, d / 2 - 16, 'fill="url(#g)" opacity=".95"', 7)}${extra || ''}`);
 const arrow = f => `<path transform="translate(${f < 0 ? 0 : 192} 0) scale(${f < 0 ? 1 : -1} 1)" d="M60 96L112 48V74H138V118H112V144Z" fill="#fff" stroke="#123a86" stroke-width="7" stroke-linejoin="round"/>`;
 add('pad_left', 192, 192, pad(192, '#56b8ff', '#1c5fd8', arrow(-1)));
 add('pad_right', 192, 192, pad(192, '#56b8ff', '#1c5fd8', arrow(1)));
 add('pad_drift', 208, 208, pad(208, '#ffb52e', '#f0561c', `<g fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round"><path d="M62 146C62 100 92 74 146 74" stroke="#7a2408" stroke-width="25"/><path d="M96 158C98 128 116 112 146 110" stroke="#7a2408" stroke-width="25"/><path d="M62 146C62 100 92 74 146 74"/><path d="M96 158C98 128 116 112 146 110"/></g><path d="M138 44L172 74L138 106Z" fill="#fff" stroke="#7a2408" stroke-width="6" stroke-linejoin="round"/>`));
 add('pad_brake', 136, 136, pad(136, '#ff7a8a', '#d02848', `<path d="M42 58H94M42 80H94" stroke="#fff" stroke-width="13" stroke-linecap="round"/>`));
-add('pad_ring', 240, 240, svg(240, 240, '<circle cx="120" cy="120" r="116" fill="#0a1a44" opacity=".34"/><circle cx="120" cy="120" r="113" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="6"/><path d="M26 120L46 102V138ZM214 120L194 102V138Z" fill="#fff" opacity=".8"/>'));
+add('pad_ring', 240, 240, svg(240, 240, `<mask id="m"><rect width="240" height="240" fill="#fff"/>${disc(120, 120, 105, 'fill="#000"', 7)}</mask>${disc(120, 120, 112, 'fill="#0a1a44" opacity=".34"', 7)}<g mask="url(#m)">${disc(120, 120, 112, 'fill="#fff" opacity=".7"', 7)}</g><path d="M26 120L46 102V138ZM214 120L194 102V138Z" fill="#fff" opacity=".8"/>`));
 add('pad_cap', 120, 120, pad(120, '#ffffff', '#b8dcff'));
 // ------------------------------------------------------------------ simple signs: white with a navy edge
 const sign = (name, body) => add('s_' + name, 96, 96, svg(96, 96, `<g stroke="${NAVY}" stroke-width="15" stroke-linejoin="round" stroke-linecap="round" fill="${NAVY}">${body}</g><g stroke="#fff" stroke-width="0" stroke-linejoin="round" stroke-linecap="round" fill="#fff">${body}</g>`));
@@ -98,13 +116,8 @@ sign('trophy', '<path d="M26 12H70V20H86C86 40 78 50 66 52C62 60 56 62 54 64V74H
 add('pointer', 56, 64, svg(56, 64, `<path d="M28 60L6 28A26 26 0 1 1 50 28Z" fill="#fff" stroke="${NAVY}" stroke-width="5"/>`));
 add('chevron', 64, 64, svg(64, 64, `<path d="M8 10L36 32L8 54V40L20 32L8 24ZM30 10L58 32L30 54V40L42 32L30 24Z" fill="#fff"/>`));
 // ------------------------------------------------------------------ the name of the game
-const LOGO = (id, a, b) => `<div style="width:820px;height:380px;position:relative">${svg(820, 380, `<defs>${lg('y', [0, '#fffbd0'], [.45, '#ffd92e'], [1, '#ff8a12'])}${lg('c', [0, '#e8fbff'], [.5, '#4fd0ff'], [1, '#1c74f0'])}</defs>
-<g font-family="Rubik" text-anchor="middle" stroke-linejoin="round"><g transform="rotate(-5 410 190)">
-<g stroke="${NAVY}" stroke-width="52" fill="${NAVY}"><text x="395" y="186" font-size="184" textLength="${a.w}" lengthAdjust="spacingAndGlyphs">${a.t}</text><text x="430" y="329" font-size="166" textLength="${b.w}" lengthAdjust="spacingAndGlyphs">${b.t}</text></g>
-<g stroke="#fff" stroke-width="26" fill="#fff"><text x="395" y="186" font-size="184" textLength="${a.w}" lengthAdjust="spacingAndGlyphs">${a.t}</text><text x="430" y="329" font-size="166" textLength="${b.w}" lengthAdjust="spacingAndGlyphs">${b.t}</text></g>
-<text x="395" y="186" font-size="184" fill="url(#y)" stroke="#c84a08" stroke-width="9" paint-order="stroke" textLength="${a.w}" lengthAdjust="spacingAndGlyphs">${a.t}</text><text x="430" y="329" font-size="166" fill="url(#c)" stroke="#123a9e" stroke-width="9" paint-order="stroke" textLength="${b.w}" lengthAdjust="spacingAndGlyphs">${b.t}</text></g></g>`)}</div>`;
-add('logo_ru', 820, 380, LOGO('ru', { t: 'ЛАПЫ', w: 560 }, { t: 'НА РУЛЬ', w: 640 }));
-add('logo_en', 820, 380, LOGO('en', { t: 'TURBO', w: 620 }, { t: 'PAWS', w: 540 }));
+// the pictures logo_ru.png and logo_en.png are rendered by tools/kart/blender/build_logo.py
+const READY = ['logo_ru', 'logo_en'];
 
 // ------------------------------------------------------------------ браузер
 const BROWSER = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => fs.existsSync(p));
@@ -138,12 +151,20 @@ process.on('exit', () => { try { if (fs.readFileSync(LOCK, 'utf8') === String(pr
     await cdp('Runtime.evaluate', { expression: `document.body.innerHTML=${JSON.stringify(s.html)}` });
     const r = await cdp('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: s.w, height: s.h, scale: 1 } });
     fs.mkdirSync(path.join(ROOT, 'art', 'ui', s.dir), { recursive: true });
-    fs.writeFileSync(path.join(ROOT, 'art', 'ui', s.dir, s.name + '.png'), Buffer.from(r.data, 'base64')); n++;
+    const f = path.join(ROOT, 'art', 'ui', s.dir, s.name + '.png');
+    fs.writeFileSync(f, Buffer.from(r.data, 'base64')); n++;
+    if (s.name.startsWith('s_')) SIGNS.push(f);
+  }
+  // signs: 32 x 32 squares of two colours
+  for (const f of SIGNS) {
+    const t = f + '.tmp.png', w = "gt(r(X,Y),128)";
+    spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', f, '-vf', `format=rgba,scale=32:32:flags=area,geq=r='if(${w},255,16)':g='if(${w},255,38)':b='if(${w},255,92)':a='if(gt(alpha(X,Y),110),255,0)',scale=96:96:flags=neighbor`, t]);
+    fs.renameSync(t, f);
   }
   ws.close(); spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
   await sleep(300); try { fs.rmSync(prof, { recursive: true, force: true }); } catch {}
   const atlas = (name, files) => fs.writeFileSync(path.join(ROOT, 'art', 'ui', name + '.atlas'), files.map(f => `images {\n  image: "/art/ui/${f}"\n}\n`).join('') + 'margin: 0\nextrude_borders: 2\ninner_padding: 1\n');
-  atlas('ui', SPRITES.map(s => `ui/${s.name}.png`));
+  atlas('ui', [...SPRITES.map(s => s.name), ...READY].map(n => `ui/${n}.png`));
   const ic = path.join(ROOT, 'art', 'ui', 'icons');
   if (fs.existsSync(ic)) atlas('icons', fs.readdirSync(ic).filter(f => f.endsWith('.png')).map(f => 'icons/' + f));
   const sl = SPRITES.filter(s => s.slice).map(s => `\t${s.name} = ${s.slice},`).join('\n');

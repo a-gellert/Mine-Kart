@@ -16,7 +16,7 @@ POINTS = [  # x, z, y, half width
 PYR = (41.0, -85.0)
 THEME = dict(
     seed=7, scale=1.12, shoulder=4.0, blend=20, margin=72,
-    tex=dict(land="jungle", side="rock"), surfaces=["trail", "temple", "wood"], tile_road=6.0, tile_land=5.5,
+    tex=dict(below="jungle", land="jungle", side="rock"), surfaces=["trail", "temple", "wood"], tile_road=6.0, tile_land=5.5,
     road_tint=(1.0, 0.95, 0.90),
     water=dict(y=0.0, color=(0.10, 0.60, 0.55)),
     light=dict(sun=(-0.62, 0.50, 0.40), sun_power=7.6, sun_color=(1.0, 0.76, 0.42), sun_size=1.4, sky_top=(0.20, 0.52, 0.66), sky_low=(0.80, 0.86, 0.60), sky_power=0.85,

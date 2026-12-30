@@ -19,6 +19,10 @@ components {
   component: "/art/tracks/jungle/marks.model"
 }
 components {
+  id: "walls"
+  component: "/art/tracks/jungle/walls.model"
+}
+components {
   id: "props"
   component: "/art/tracks/jungle/props.model"
 }

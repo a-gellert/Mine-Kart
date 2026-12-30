@@ -16,8 +16,9 @@ POINTS = [  # x, z, y, half width
 ]
 LAVA = 6.5  # level of the lake, the road is 12..21
 THEME = dict(
+    cells=dict(ffall=2.0, fall=1.0, pillar=1.0, small=0.5, ccl=0.5, rail=0.5, wall=2.0),
     seed=11, scale=0.93, shoulder=2.6, blend=7, margin=60, bank=1.0, fine=4.5,
-    tex=dict(land="lavarock", side="basalt"), surfaces=["mineroad", "wood"], tile_road=8.0, tile_land=9.0,
+    tex=dict(below="mine", land="lavarock", side="basalt"), surfaces=["mineroad", "wood"], tile_road=8.0, tile_land=9.0,
     road_tint=(1.0, 0.96, 0.93),
     water=dict(y=LAVA, color=(1.0, 0.42, 0.06), material="lava", glow=True),
     light=dict(sun=(0.35, 0.78, 0.42), sun_power=2.6, sun_color=(1.0, 0.66, 0.62), sun_size=8.0, sky_top=(0.42, 0.30, 0.85), sky_low=(0.95, 0.45, 0.45), sky_power=1.45,

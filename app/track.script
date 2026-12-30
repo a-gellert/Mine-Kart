@@ -1,5 +1,26 @@
 -- The hand of the world inside the collection of a track: properties can only be changed from the same collection.
-local LIGHT, SPEED = hash("light"), hash("speed")
+local seen = require("src.data.vis")
+local LIGHT, SPEED, LOOK = hash("light"), hash("speed"), hash("look")
+
+-- pieces of props and walls that cannot be seen from this part of the road are switched off; row 0 = everything is on
+local function look(self, m)
+	local d = seen[m.name]
+	if not self.pieces then
+		self.pieces = {}
+		for i, q in ipairs(d.names) do
+			local file, piece = q:match("^(%w+)/(.+)$")
+			self.pieces[i] = { url = msg.url("#" .. file), id = hash(piece), on = true }
+		end
+	end
+	local bits = d.rows[m.row]
+	for i, q in ipairs(self.pieces) do
+		local on = not bits or bits:byte(i) == 49
+		if on ~= q.on then
+			q.on = on
+			model.set_mesh_enabled(q.url, q.id, on)
+		end
+	end
+end
 
 function init(self) msg.post("main:/main", "track_ready") end
 
@@ -9,5 +30,6 @@ function on_message(self, id, m)
 			local ok, err = pcall(go.set, "#" .. part, "texture2", m.light)
 			if not ok then print("ERROR: light of " .. part .. ": " .. tostring(err)) end
 		end
+	elseif id == LOOK then look(self, m)
 	elseif id == SPEED then go.set("#music", "speed", m.v) end
 end

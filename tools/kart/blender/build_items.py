@@ -9,9 +9,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geo import *  # noqa: E402,F403
 import numpy as np  # noqa: E402
 from karts import GOLD, INK, STEEL, ao_with, tagged, join  # noqa: E402
+from vox import Grid, cubes  # noqa: E402
 
 OUT = os.path.join(ROOT, "art", "models", "items")
 W1 = (1.0, 1.0, 1.0)
+AO = 0.30  # shade in the corners between cubes
+WIDE = 6.5  # half of the road, metres
+CUBE = dict(coconut=0.115, crab=0.09, slime=0.10, bomb=0.10, rocket=0.13, cloud=0.15)
 
 
 def ball(c, r, color, code=SKIN, n=14, m=9, **k):
@@ -19,22 +23,20 @@ def ball(c, r, color, code=SKIN, n=14, m=9, **k):
 
 
 def box():
-    """Gift made of coloured glass, the question mark inside turns with it."""
-    g = rbox((0, 0, 0), (1.10, 1.10, 1.10), 0.13, rgb("bfe8ff"), MATTE)
-    a = arrays(g, 40)
+    """Cube of coloured glass with pixel edges, the question mark inside turns with it."""
+    k = Grid(0.10)
+    k.box(-5, 4, -5, 4, -5, 4, rgb("bfe8ff"))
+    a = k.mesh(span=5)
     # every corner has its own colour: seen from afar the row of boxes is a rainbow
     hue = np.arctan2(a["pos"][:, 0], a["pos"][:, 2]) / (2 * math.pi) + a["pos"][:, 1] * 0.28
     for q in range(3):
         a["col"][:, q] = np.clip(0.56 + 0.62 * np.cos(2 * math.pi * (hue - q / 3)), 0.02, 1)
     a["col"][:, 3] = 0.52
-    e = Geo()  # bright edges
-    h, t = 0.53, 0.045
-    for s1 in (-1, 1):
-        for s2 in (-1, 1):
-            e += rbox((s1 * h, s2 * h, 0), (t * 2, t * 2, 1.0), 0.03, W1)
-            e += rbox((s1 * h, 0, s2 * h), (t * 2, 1.0, t * 2), 0.03, W1)
-            e += rbox((0, s1 * h, s2 * h), (1.0, t * 2, t * 2), 0.03, W1)
-    b = arrays(e, 40)
+    e = Grid(0.11)  # bright edges
+    for s1 in (-5, 4):
+        for s2 in (-5, 4):
+            e.box(-5, 4, s1, s1, s2, s2, W1).box(s1, s1, -5, 4, s2, s2, W1).box(s1, s1, s2, s2, -5, 4, W1)
+    b = e.mesh()
     b["col"][:, 3] = 0.80
     return joinp([a, b])
 
@@ -49,23 +51,30 @@ def joinp(parts):
     return res
 
 
+def pixels3(rows, s, pal, deep=2, y0=None):
+    """A picture of cells, the upper row first, looks along +Z and -Z."""
+    k, n, w = Grid(s), len(rows), len(rows[0])
+    for r, row in enumerate(rows):
+        for i, c in enumerate(row):
+            if c != ".":
+                color, code, d = pal[c]
+                k.box(i, i, n - 1 - r, n - 1 - r, -d, d - 1, color, code)
+    return k, (-w * s / 2, -n * s / 2, 0)
+
+
 def question():
-    pts = [(-0.20, 0.17, 0), (-0.17, 0.29, 0), (-0.05, 0.36, 0), (0.10, 0.34, 0), (0.19, 0.22, 0), (0.15, 0.09, 0), (0.03, 0.0, 0), (0.0, -0.11, 0)]
-    g = tube(pts, 0.072, 10, rgb("fff3b0"), GLOW) + ball((0, -0.29, 0), 0.085, rgb("fff3b0"), GLOW)
-    return g
+    k, off = pixels3([".xxx.", "xx.xx", "...xx", "..xx.", "..x..", ".....", "..x.."], 0.095, dict(x=(rgb("fff3b0"), GLOW, 1)))
+    return k.mesh(off=off)
+
+
+def coin_cells():
+    g, d, l = (rgb("ffc21f"), METAL, 1), (rgb("ff9a10"), METAL, 1), (rgb("ffe98a"), METAL, 1)
+    k, _ = pixels3(["..llll..", ".lggggd.", "lgddddgd", "lggddggd", "lggddggd", "lgddddgd", ".dggggd.", "..dddd.."], 0.115, dict(g=g, d=d, l=l))
+    return k
 
 
 def coin():
-    g = lathe([(0.0, -0.055), (0.30, -0.055), (0.33, -0.075), (0.42, -0.075), (0.455, -0.04), (0.455, 0.04), (0.42, 0.075), (0.33, 0.075), (0.30, 0.055), (0.0, 0.055)], 22, rgb("ffc21f"), METAL)
-    g.paint(rgb("ffe36a"), METAL, lambda c: c.x ** 2 + c.z ** 2 < 0.30 ** 2)
-    # a palm tree instead of a number
-    for y in (-1, 1):
-        t = tube([(-0.03, y * 0.06, -0.20), (0.02, y * 0.07, 0.04)], 0.035, 6, rgb("ff9a10"), METAL)
-        for a in (-70, -25, 25, 70):
-            r = math.radians(a)
-            t += tube([(0.02, y * 0.07, 0.05), (0.02 + math.sin(r) * 0.11, y * 0.075, 0.05 + math.cos(r) * 0.11), (0.02 + math.sin(r) * 0.20, y * 0.065, 0.05 + math.cos(r) * 0.10)], [0.034, 0.032, 0.008], 6, rgb("ff9a10"), METAL)
-        g += t
-    return g.rot(rx=-90)
+    return coin_cells().mesh(off=(-0.46, -0.46, 0))
 
 
 def coconut():
@@ -143,7 +152,7 @@ def gull():
         g += tube([(s * 0.04, 0.44, 0.63), (s * 0.20, 0.41, 0.60)], 0.026, 5, INK, SKIN)
         g += tube([(s * 0.12, -0.28, -0.05), (s * 0.12, -0.42, -0.25)], 0.03, 5, org, SKIN)
     g += loft([ring(0, 0, 0, 0.10, 0.05, 8), ring(0, 0.40, 0, 0.24, 0.03, 8)], w, SKIN, cap1=True).rot(rx=-78).move(0, 0.05, -0.40)
-    parts = [tagged(arrays(g, 60, ao_with(g, bvh_of([g]), 0.25, 0.4, None)))]
+    parts = [tagged(cubes(g, 0.10, ao=AO))]
     for s in (-1, 1):  # wings flap as springy parts
         q = []
         for i in range(7):
@@ -152,7 +161,7 @@ def gull():
             q.append([V(s * (0.25 + t * 1.15), 0.12 + 0.05 * math.cos(a) * (1 - t), -0.05 - t * 0.25 + c * math.sin(a)) for a in [2 * math.pi * j / 8 for j in range(8)]])
         wg = loft(q, w, SKIN, cap1=True).oriented()
         wg.paint(gr, SKIN, lambda c: abs(c.x) > 1.0)
-        parts.append(tagged(arrays(wg, 60), 2 if s > 0 else 6, (s * 0.25, 0.12, 0)))
+        parts.append(tagged(cubes(wg, 0.10, 0.5, ao=AO), 2 if s > 0 else 6, (s * 0.25, 0.12, 0)))
     return join(parts)
 
 
@@ -188,13 +197,12 @@ def bubble():
 
 
 def ice():
-    rn = random.Random(3)
-    g = Geo()
-    for x, z, h, r, tl in ((0, 0, 1.75, 0.95, 0), (0.62, 0.5, 1.15, 0.55, 14), (-0.66, 0.45, 1.25, 0.55, -13), (0.55, -0.6, 1.05, 0.55, 12), (-0.55, -0.62, 1.2, 0.5, -12)):
-        c = lathe([(r * 0.95, 0.0), (r, h * 0.55), (r * 0.62, h * 0.88), (0.0, h)], 6, rgb("a8ecff"), MATTE, phase=rn.random())
-        g += c.rot(rz=-tl).move(x, 0, z)
-    a = arrays(g, 20)
-    a["col"][:, 3] = 0.22
+    """A pile of ice blocks around the kart."""
+    k = Grid(0.31)
+    for x0, x1, h, z0, z1 in ((-3, 2, 4, -3, 2), (-2, 1, 6, -2, 1), (1, 3, 3, 0, 2), (-4, -2, 3, -1, 1), (0, 2, 2, -4, -3), (-3, -1, 2, 2, 3)):
+        k.box(x0, x1, 0, h - 1, z0, z1, rgb("a8ecff"))
+    a = k.mesh(span=2)
+    a["col"][:, 3] = 0.24
     return a
 
 
@@ -289,9 +297,13 @@ def main():
         for name, fn in lst.items():
             g = fn()
             if isinstance(g, Geo):
-                if name != "wave":
-                    g.oriented()
-                a = tagged(arrays(g, 60, ao_with(g, bvh_of([g]), 0.25, 0.45, None)))
+                if name == "wave":  # the game stretches it over the road: cubes come out square on the screen
+                    a = tagged(cubes(g.scale(WIDE, 1, 1), 0.25, ao=0.2))
+                    a["pos"] = a["pos"] / np.array((WIDE, 1, 1), np.float32)
+                else:
+                    a = tagged(cubes(g.oriented(), CUBE[name], ao=AO))
+            elif mat_ == "kart" and "uv1" not in g:
+                a = tagged(g)
             else:
                 a = g
             m = dict(pos=a["pos"], tri=a["tri"], col=a["col"])

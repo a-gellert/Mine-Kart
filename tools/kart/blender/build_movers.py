@@ -8,8 +8,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geo import *  # noqa: E402,F403
-from karts import ao_with, tagged  # noqa: E402
+from karts import tagged  # noqa: E402
+from vox import cubes  # noqa: E402
 
+SIZE = dict(boulder=0.28, snowball=0.28, sweetball=0.27, fireball=0.22, pengsled=0.14)
 OUT = os.path.join(ROOT, "art", "models", "movers")
 
 
@@ -24,7 +26,7 @@ def main():
                 continue
             g = fn()
             g.oriented()
-            a = tagged(arrays(g, 60, ao_with(g, bvh_of([g]), 0.25, 0.45, None)))
+            a = tagged(cubes(g, SIZE.get(name, 0.2), ao=0.30))
             write_glb(os.path.join(OUT, name + ".glb"), [(name, {k: a[k] for k in ("pos", "tri", "col", "nrm", "uv", "uv1")})], step=1 / 1024)
             open(os.path.join(OUT, name + ".model"), "w", newline="\n").write(
                 'mesh: "/art/models/movers/%s.glb"\nname: "{{NAME}}"\nmaterials {\n  name: "default"\n  material: "/art/materials/kart.material"\n}\n' % name)

@@ -210,6 +210,17 @@ function M.result()
 			K.box(b, y, half, 156, "plate")
 			K.icon(b - half / 2 + 76, y, 116, "i_coin")
 			M.sum = K.text(b + 56, y + 1, "+" .. num(r.coins.total * (r.doubled and 2 or 1)), 74, C.gold, { w = half - 180 })
+			if r.blocks and r.block_n > 0 then -- blocks found on the road and given for the place
+				local by, n = y + 146, #r.blocks
+				local bw = min(half * 2 + 16, 190 + n * 122)
+				K.box(lx, by, bw, 112, "plate")
+				K.text(lx - bw / 2 + 28, by, tr("r_blocks"), 31, C.white, { pivot = "w", w = 140 })
+				for i, q in ipairs(r.blocks) do
+					local bx = lx - bw / 2 + 210 + (i - 1) * 122
+					K.pop(K.icon(bx, by, 84, "b_" .. q[1]), 0.1, 0.35, 0.5 + i * 0.15)
+					K.text(bx + 44, by - 26, "×" .. q[2], 30, C.gold, { pivot = "w" })
+				end
+			end
 			local both = ads and r.retry
 			if ads then K.button({ id = "double", x = both and a or lx, y = 92, w = both and half or 400, h = 124, kind = "violet", icon = "i_ad", icolor = C.white, text = "×2", size = 58, on = send("double") }) end
 			if r.retry then K.button({ id = "retry_ad", x = both and b or lx, y = 92, w = half, h = 124, kind = "pink", icon = "i_ad", icolor = C.white, text = tr("retry_ad"), size = 34, on = send("retry") }) end
@@ -256,7 +267,8 @@ function M.toast(o, again)
 	local x, y = V.w / 2, V.h - 210
 	if app.screen == "result" and app.result and app.result.mode ~= "trial" then x, y = (V.w - min(860, V.w * 0.52) - 40) / 2, 410 w = min(w, x * 1.9)
 	elseif app.screen == "podium" then y = 250
-	elseif app.popup then y = 74 end
+	elseif app.popup then y = 74
+	elseif app.screen == "menu" and app.page == "build" then x, y = 560 + (V.w - min(620, V.w * 0.42) - 580) / 2, 226 end
 	local all = { K.box(x, y, w, 110, "panel"), K.text(x + (o.icon and 44 or 0), y + 1, o.text, 38, C.white, { w = w - 170 }) }
 	if o.icon then all[3] = K.icon(x - w / 2 + 66, y, 84, o.icon) end
 	if not again then for _, n in ipairs(all) do K.slide(n, 0, y < V.h / 2 and -260 or 260, 0.3) end end

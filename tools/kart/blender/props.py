@@ -10,6 +10,7 @@ from mathutils import Matrix, Vector, noise as mnoise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geo import *  # noqa: E402,F403
 import geo as _geo  # noqa: E402
+from blk import palm, bush, tuft, rock, cliff, cloud, bumper, rope_fence, fan, island, volcano, massif, start_gate  # noqa: E402,F401
 
 _geo.SIMPLE = True
 
@@ -68,66 +69,9 @@ def lumpy(g, amount, scale, seed=0):
 
 
 # ------------------------------------------------------------------ plants
-def palm(h=7.5, lean=1.6, seed=1, leaf=(rgb("2f9e3c"), rgb("9be04a")), trunk=(rgb("8d5a30"), rgb("d6a468")), n=9, size=3.6):
-    rnd = random.Random(seed)
-    g = Geo()
-    k = 9
-    pts = [V(lean * (i / k) ** 1.7, h * i / k, 0) for i in range(k + 1)]
-    rad = [0.36 - 0.17 * (i / k) + (0.12 if i == 0 else 0) for i in range(k + 1)]
-    rings = []
-    for i in range(k + 1):
-        r = rad[i] * (1.12 if i % 2 else 0.92)
-        rings.append(ring(pts[i].x, pts[i].y, pts[i].z, r, r, 6))
-    g += grad(loft(rings, trunk[0]), 0, trunk[0], h, trunk[1])
-    top = pts[-1]
-    for j in range(n):
-        a = 2 * math.pi * j / n + rnd.uniform(-0.2, 0.2)
-        L = size * rnd.uniform(0.85, 1.12)
-        up = rnd.uniform(0.25, 0.75)
-        f = Geo()
-        m = 6
-        dx, dz = math.sin(a), math.cos(a)
-        for i in range(m + 1):
-            t = i / m
-            r = L * (t * 0.98)
-            y = up * L * (t - 1.55 * t * t) * 1.05
-            w = 0.62 * math.sin(math.pi * min(1, (t * 0.86 + 0.13))) ** 0.75 * (1.0 if i % 2 else 0.86)
-            c = top + V(dx * r, y + 0.1, dz * r)
-            side = V(dz, 0, -dx)
-            f.v += [c - side * w + V(0, -0.28 * w, 0), c + V(0, 0.06, 0), c + side * w + V(0, -0.28 * w, 0)]
-            if i:
-                b = (i - 1) * 3
-                t0 = [tuple(lerp(x, y_, q) for x, y_ in zip(*leaf)) for q in ((i - 1) / m, i / m)]
-                dark = [tuple(x * 0.82 for x in q) for q in t0]
-                f.f.append(((b, b + 1, b + 4, b + 3), [dark[0], t0[0], t0[1], dark[1]], MATTE))
-                f.f.append(((b + 1, b + 2, b + 5, b + 4), [t0[0], dark[0], dark[1], t0[1]], MATTE))
-        g += f
-    for j in range(3):
-        a = j * 2.1 + seed
-        g += ellipsoid((top.x + 0.26 * math.sin(a), top.y - 0.14, 0.26 * math.cos(a)), (0.2, 0.22, 0.2), 6, 4, rgb("7a4a26"))
-    return g
-
-
 def palm_sway(h):
     """Bend weight and phase of a palm vertex."""
     return lambda v: (clamp((v.y - h * 0.35) / h) ** 1.5 * 1.0 + clamp((Vector((v.x, v.z)).length - 1.5) / 3) * 0.55, 0.0)
-
-
-def bush(r=1.0, seed=1, c=(rgb("2c8f38"), rgb("8fdc4b")), res=0.62, flowers=None):
-    rnd = random.Random(seed)
-    b = [(0, r * 0.45, 0, r * 0.72)]
-    for i in range(5):
-        a = i * 1.256 + rnd.random()
-        b.append((math.sin(a) * r * 0.62, r * rnd.uniform(0.25, 0.5), math.cos(a) * r * 0.62, r * rnd.uniform(0.4, 0.6)))
-    g = lumpy(blob(b, res * r), 0.12, 2.2 / r, seed)
-    grad(g, 0, c[0], r * 1.1, c[1])
-    if flowers:
-        for i in range(7):
-            a = rnd.random() * 6.28
-            e = rnd.uniform(0.35, 1.2)
-            p = V(math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e)) * r * 1.02 + V(0, r * 0.12, 0)
-            g += flower_head(p, 0.17 * r + 0.05, flowers[i % len(flowers)])
-    return g
 
 
 def flower_head(p, r, c):
@@ -146,58 +90,6 @@ def flower_head(p, r, c):
     g += f
     g += ellipsoid(tuple(p + d * r * 0.18), (r * 0.36,) * 3, 6, 3, YEL)
     return g
-
-
-def tuft(h=0.9, seed=1, c=(rgb("3f9e33"), rgb("b6ea5a")), n=8):
-    rnd = random.Random(seed)
-    g = Geo()
-    for i in range(n):
-        a = rnd.random() * 6.28
-        L = h * rnd.uniform(0.6, 1.1)
-        dx, dz = math.sin(a), math.cos(a)
-        w = 0.075 * h + 0.02
-        o = V(dx * 0.12 * h, 0, dz * 0.12 * h)
-        mid = o + V(dx * L * 0.22, L * 0.62, dz * L * 0.22)
-        tip = o + V(dx * L * 0.62, L * 0.95, dz * L * 0.62)
-        s = V(dz * w, 0, -dx * w)
-        b = len(g.v)
-        g.v += [o - s, o + s, mid + s * 0.8, mid - s * 0.8, tip]
-        m = tuple((x + y) / 2 for x, y in zip(*c))
-        g.f.append(((b, b + 1, b + 2, b + 3), [c[0], c[0], m, m], MATTE))
-        g.f.append(((b + 3, b + 2, b + 4), [m, m, c[1]], MATTE))
-    return g
-
-
-def rock(r=1.0, seed=1, c=(rgb("8d7a68"), rgb("d8c3a2")), flat=0.75, sub=2, amount=0.34):
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
-    g = Geo()
-    o = Vector((seed * 3.3, seed * 9.1, seed * 5.7))
-    for v in bm.verts:
-        p = v.co.copy()
-        k = 1 + amount * mnoise.noise(p * 1.1 + o) + amount * 0.5 * mnoise.noise(p * 2.7 + o)
-        # planes: a few cuts make it look hewn
-        p = p * k
-        for i in range(5):
-            d = Vector((math.sin(seed + i * 2.4), 0.3 + 0.5 * math.sin(i + seed), math.cos(seed * 1.3 + i * 2.4))).normalized()
-            t = p.dot(d)
-            if t > 0.80:
-                p -= d * (t - 0.80)
-        g.v.append(V(p.x * r, max(p.y * r * flat + r * flat * 0.45, -0.3), p.z * r))
-    bm.faces.ensure_lookup_table()
-    g.f = [(tuple(v.index for v in f.verts), c[0], MATTE) for f in bm.faces]
-    bm.free()
-    return grad(g, -0.1 * r, c[0], r * flat * 1.4, c[1])
-
-
-def cliff(w=10, h=8, seed=1, c=(rgb("a5835c"), rgb("e8cb95")), d=5):
-    """Wide stacked rock."""
-    g = Geo()
-    rnd = random.Random(seed)
-    for i in range(4):
-        r = w * (0.34 - i * 0.045)
-        g += rock(r, seed * 5 + i, c, 0.9, 2, 0.3).move(rnd.uniform(-w * 0.2, w * 0.2), i * h * 0.20 - 0.6, rnd.uniform(-d * 0.2, d * 0.2))
-    return grad(g, 0, c[0], h, c[1])
 
 
 # ------------------------------------------------------------------ beach
@@ -392,47 +284,12 @@ def balloon(c1=RED, c2=YEL, c3=WHITE_):
     return g
 
 
-def cloud(seed=1, w=16, c=(rgb("bcd8f5"), rgb("ffffff"))):
-    rnd = random.Random(seed)
-    b = []
-    for i in range(9):
-        x = (i / 8 - 0.5) * w * 0.8
-        k = 1 - abs(x) / w * 1.3
-        b.append((x, w * 0.10 * k * rnd.uniform(0.5, 1.5), rnd.uniform(-1, 1) * w * 0.08, w * (0.10 + 0.10 * k) * rnd.uniform(0.85, 1.15)))
-    for i in range(4):
-        b.append((rnd.uniform(-0.2, 0.2) * w, w * rnd.uniform(0.18, 0.28), rnd.uniform(-1, 1) * w * 0.05, w * rnd.uniform(0.10, 0.16)))
-    g = blob(b, w * 0.085)
-    g.v = [V(v.x, v.y if v.y > 0 else v.y * 0.35, v.z) for v in g.v]
-    return grad(g, -w * 0.05, c[0], w * 0.28, c[1])
-
-
 # ------------------------------------------------------------------ track furniture
 def tyres(n=3, cols=(RED, WHITE_, RUBBER)):
     g = Geo()
     for i in range(n):
         t = torus((0, 0.19 + i * 0.36, 0), 0.40, 0.20, 12, 7, cols[i % len(cols)])
         g += t
-    return g
-
-
-def bumper(L=4.0, c1=RED, c2=WHITE_, h=0.85, n=4):
-    """Inflatable striped barrier, along Z, the front side is -X."""
-    r = h * 0.42
-    rings = []
-    m = n
-    for i in range(m + 1):
-        z = (i / m - 0.5) * L
-        rings.append([V(math.cos(a) * r, h * 0.45 + math.sin(a) * r * 1.05, z) for a in [2 * math.pi * j / 7 + 0.45 for j in range(7)]])
-    g = loft(rings, c1)
-    g = stripes(g, lambda p: int((p.z / L + 0.5) * n), [c1, c2])
-    return g
-
-
-def rope_fence(L=4.0, c=WOODC, rope=rgb("ffe7b0")):
-    g = lathe([(0.16, -0.6), (0.14, 1.12), (0.05, 1.24)], 6, c).move(0, 0, -L / 2)
-    for y in (0.55, 0.98):
-        pts = [(0, y - 0.16 * math.sin(math.pi * i / 4), -L / 2 + L * i / 4) for i in range(5)]
-        g += tube(pts, 0.045, 3, rope, caps=False)
     return g
 
 
@@ -455,38 +312,6 @@ def chevron(c1=RED, c2=WHITE_, n=3, w=1.5):
     return g
 
 
-def start_gate(half=9.0, c1=RED, c2=YEL, h=7.2):
-    """Arch over the start line: the road runs along Z."""
-    g = Geo()
-    for x in (-1, 1):
-        p = lathe([(1.05, 0), (1.1, 0.25), (0.75, 0.6), (0.68, h - 0.4), (0.8, h)], 14, c1)
-        g += stripes(p, lambda c: c.y / 1.15 + math.atan2(c.x, c.z) / math.pi, [c1, WHITE_]).move(x * (half + 1.2))
-        g += ellipsoid((x * (half + 1.2), h + 0.95, 0), (1.05, 1.05, 1.05), 12, 8, c2)
-        g += lathe([(0.5, 0), (0.05, 0.9)], 8, WHITE_, cap0=True).move(x * (half + 1.2), h + 1.75)
-    W = half * 2 + 1.4
-    # chequered banner, slightly arched, both sides
-    nx, ny = 24, 4
-    for z, fl in ((0.35, 1), (-0.35, -1)):
-        f = Geo()
-        for j in range(ny + 1):
-            for i in range(nx + 1):
-                t = i / nx * 2 - 1
-                f.v.append(V(t * W / 2, h - 2.05 + j * 0.62 + (1 - t * t) * 1.1, z))
-        for j in range(ny):
-            for i in range(nx):
-                b = j * (nx + 1) + i
-                q = (b, b + 1, b + nx + 2, b + nx + 1)
-                f.f.append((q if fl > 0 else tuple(reversed(q)), rgb("20242f") if (i + j) % 2 else WHITE_, MATTE))
-        g += f
-    for y, r, c in ((h - 2.12, 0.2, c2), (h + 0.52, 0.26, c1)):
-        pts = [(t * W / 2, y + (1 - t * t) * 1.1, 0) for t in [i / 12 * 2 - 1 for i in range(13)]]
-        g += tube(pts, r, 8, c)
-    for i in range(9):  # lamps
-        t = i / 8 * 1.7 - 0.85
-        g += ellipsoid((t * W / 2, h + 0.86 + (1 - t * t) * 1.1, 0), (0.2, 0.2, 0.2), 7, 5, rgb("fff3a0"), GLOW)
-    return g
-
-
 def pennants(L=8.0, n=9, y=4.2, sag=0.9):
     """String of flags along X between two poles."""
     g = tube([(-L / 2, 0, 0), (-L / 2, y + 0.3, 0)], 0.08, 6, WHITE_)
@@ -499,27 +324,6 @@ def pennants(L=8.0, n=9, y=4.2, sag=0.9):
         f.v = [a, b, m]
         f.f = [((0, 2, 1), GAY[i % 7], MATTE)]
         g += f
-    return g
-
-
-def fan(c=RED, seed=1, up=True):
-    """Spectator: a round little animal with raised hands."""
-    rnd = random.Random(seed)
-    skin = [rgb(x) for x in ("ffd39a", "f29a5a", "f6f1e6", "a9b4c6", "8ad06a", "c98a5a")][seed % 6]
-    g = lathe([(0.30, 0), (0.36, 0.2), (0.32, 0.55), (0.18, 0.72)], 9, c, cap0=True)
-    g += ellipsoid((0, 0.98, 0), (0.36, 0.33, 0.33), 10, 7, skin)
-    k = seed % 3
-    for x in (-1, 1):
-        g += ellipsoid((x * 0.13, 1.03, 0.29), (0.055, 0.085, 0.05), 6, 4, rgb("1d2230"))
-        if k == 0:
-            g += cone((x * 0.21, 1.20, 0), (x * 0.30, 1.52, 0), 0.13, 5, skin, MATTE)
-        elif k == 1:
-            g += ellipsoid((x * 0.27, 1.26, 0), (0.13, 0.13, 0.08), 7, 5, skin)
-        else:
-            g += ellipsoid((x * 0.15, 1.46, 0), (0.08, 0.26, 0.07), 6, 5, skin)
-        y = 1.15 if up else 0.55
-        g += tube([(x * 0.27, 0.55, 0), (x * 0.47, (0.55 + y) / 2, 0.05), (x * 0.52, y, 0.08)], [0.09, 0.085, 0.10], 5, skin)
-    g += ellipsoid((0, 0.92, 0.31), (0.12, 0.08, 0.08), 7, 4, tuple(min(1, x * 1.12) for x in skin))
     return g
 
 
@@ -543,84 +347,6 @@ def barrel(c=BLUE):
     g = lathe([(0.42, 0), (0.50, 0.28), (0.52, 0.55), (0.50, 0.82), (0.42, 1.1)], 12, c, cap1=True)
     for y in (0.24, 0.86):
         g += torus((0, y, 0), 0.50, 0.05, 12, 4, rgb("f2f5f9"))
-    return g
-
-
-def island(r=40, h=16, seed=1, c=(rgb("e9c982"), rgb("5fb648")), trees=True):
-    """Far island: sand, green hill, a few dots of trees."""
-    n = 22
-    rings = []
-    o = Vector((seed * 3.7, 0, seed))
-    for k, (q, y) in enumerate(((1.0, -2), (0.86, 1.2), (0.70, 3), (0.52, h * 0.5), (0.30, h * 0.82), (0.10, h), (0, h * 1.02))):
-        rg = []
-        for i in range(n):
-            a = 2 * math.pi * i / n
-            f = 1 + 0.35 * mnoise.noise(Vector((math.sin(a) * 1.3, k * 0.35, math.cos(a) * 1.3)) + o)
-            rg.append(V(math.sin(a) * r * q * f, y * (0.9 + 0.2 * f) if k > 1 else y, math.cos(a) * r * q * f))
-        rings.append(rg)
-    g = loft(rings, c[0])
-    g.f = [(idx, c[0] if g.fc(idx).y < 3.2 else tuple(x * (0.85 + 0.3 * g.fc(idx).y / h) for x in c[1]), k) for idx, _, k in g.f]
-    return g
-
-
-def volcano(r=70, h=60, c=(rgb("4f9a4a"), rgb("8f6f74")), lava=True):
-    n = 26
-    rings = []
-    for k, (q, y) in enumerate(((1.0, -3), (0.80, h * 0.12), (0.60, h * 0.30), (0.42, h * 0.55), (0.28, h * 0.82), (0.20, h), (0.15, h * 0.97), (0.10, h * 0.86))):
-        rg = []
-        for i in range(n):
-            a = 2 * math.pi * i / n
-            f = 1 + 0.22 * mnoise.noise(Vector((math.sin(a) * 2.2, k * 0.3, math.cos(a) * 2.2)))
-            rg.append(V(math.sin(a) * r * q * f, y, math.cos(a) * r * q * f))
-        rings.append(rg)
-    g = grad(loft(rings, c[0]), 0, c[0], h * 0.75, c[1])
-    if lava:
-        g += lathe([(r * 0.13, h * 0.9), (0.0, h * 0.91)], 12, rgb("ff8a2a"), GLOW)
-    return g
-
-
-def massif(r=100, h=90, seed=1, low=rgb("5f8a5a"), rock=rgb("8d8a94"), snow=None, line=0.5, n=28, rings=8):
-    """A far mountain with ridges and gorges. low: the foot, rock: the steep part, snow: what lies above the line."""
-    o = Vector((seed * 7.3, seed * 2.1, seed * 4.7))
-
-    def height(x, z):
-        q = math.hypot(x, z) / r
-        p = Vector((x / r * 1.9, 0.0, z / r * 1.9)) + o
-        ridge = 1.0 - abs(mnoise.noise(p)) * 2.4
-        fine = 1.0 - abs(mnoise.noise(p * 2.3)) * 2.0
-        body = max(0.0, 1.0 - q) ** 1.2
-        return h * body * (0.66 + 0.40 * ridge + 0.16 * fine * (1 - body * 0.5)) - 5.0 * q
-
-    pts = []
-    for k in range(rings):
-        q = (1.0 - k / rings) ** 1.12
-        row = []
-        for i in range(n):
-            a = 2 * math.pi * (i + 0.5 * (k % 2)) / n
-            f = 1 + 0.22 * mnoise.noise(Vector((math.sin(a) * 1.4, 3.0, math.cos(a) * 1.4)) + o)
-            x, z = math.sin(a) * r * q * f, math.cos(a) * r * q * f
-            row.append(V(x, height(x / f, z / f), z))
-        pts.append(row)
-    top = height(0, 0)
-    pts.append([V(0, top * 1.03, 0)] * n)
-    g = loft(pts, rock)
-    out = []
-    for idx, _, k in g.f:
-        c = g.fc(idx)
-        a, b, d = (g.v[i] for i in idx[:3])
-        nn = (b - a).cross(d - a)
-        if nn.length < 1e-6:
-            nn = (g.v[idx[2]] - a).cross(g.v[idx[3]] - a)
-        flat = abs(nn.y) / max(nn.length, 1e-6)
-        wave = mnoise.noise(c * (3.2 / r) + o)
-        t = c.y / top
-        if snow and t > line + 0.16 * wave - 0.22 * (flat - 0.6):
-            col = snow
-        else:
-            m = clamp((t - 0.10 + 0.14 * wave) * 2.6 + (0.62 - flat) * 1.2)
-            col = tuple(lerp(p_, q_, m) * (0.94 + 0.12 * wave) for p_, q_ in zip(low, rock))
-        out.append((idx, col, k))
-    g.f = out
     return g
 
 

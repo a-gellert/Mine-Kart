@@ -1,5 +1,6 @@
 -- Boots the game and does what the interface asks for: see src/app.lua.
 go.property("ghost_material", resource.material("/art/materials/ghost.material"))
+go.property("ghost_block", resource.material("/art/materials/ghost_block.material"))
 
 local app = require("src.app")
 local P = require("src.meta.profile")
@@ -18,6 +19,8 @@ local scene = require("src.game.scene")
 local world = require("src.view.world")
 local packs = require("src.view.packs")
 local stage = require("src.game.stage")
+local W = require("src.game.workshop")
+local blocks = require("src.data.blocks_db")
 local ghost = require("src.game.ghost")
 local fx = require("src.view.fx")
 local cam = require("src.view.camera")
@@ -44,20 +47,33 @@ local function open_curtain()
 end
 
 -- where the kart stands on the page: middle of the free place (-1 .. 1), distance
-local FRAME = { home = { -0.16, 6.2 }, garage = { -0.50, 7.0, 0.75 }, cups = { 0, 7.5 }, quick = { 0, 7.5 }, trial = { 0, 7.5 }, shop = { 0, 7.5 } }
+local FRAME = { home = { -0.16, 6.2 }, garage = { -0.50, 6.4, 0.22 }, cups = { 0, 7.5 }, quick = { 0, 7.5 }, trial = { 0, 7.5 }, shop = { 0, 7.5 }, build = { -0.30, 5.2 } }
 
 local function dressed()
 	local v = app.preview or {}
 	return P.look({ kart = v.kart, driver = v.driver, paint = v.paint, trail = v.trail })
 end
-local function restage() stage.show(P.data.track, dressed(), true) end
+local function restage() stage.show(P.data.track, dressed(), true) if app.building then W.open(P.data.kart) stage.rebuild() end end
 
 local function page(name)
 	app.screen, app.page = "menu", name
 	if name ~= "garage" then app.preview = nil end
+	if app.building and name ~= "build" then
+		app.building = nil
+		stage.work(false)
+		W.save()
+		P.save()
+	end
 	local f = FRAME[name] or FRAME.home
 	stage.frame(f[1], f[2], f[3])
 	stage.show(P.data.track, dressed())
+	if name == "build" then
+		W.open(P.data.kart)
+		stage.work(true)
+		stage.rebuild()
+		app.building = true
+		P.data.tips.build = true
+	end
 	app.redraw()
 	audio.music("menu")
 	portal.gameplay_stop()
@@ -100,7 +116,7 @@ local function race(c, text)
 			if not ok then
 				menu("home")
 				open_curtain()
-				app.note(i18n.t("no_net"), "i_track")
+				app.note(i18n.t("no_net"), "s_retry")
 				return
 			end
 			cfg, over = c, nil
@@ -123,7 +139,7 @@ local function racers(rivals, look)
 	local list = {}
 	for i = #rivals, 1, -1 do local q = rivals[i] list[#list + 1] = { driver = q.driver, kart = q.kart, levels = q.levels, skill = q.skill } end
 	look = look or P.look()
-	list[#list + 1] = { driver = look.driver, kart = look.kart, levels = look.levels, paint = look.paint, trail = look.trail, human = true, assist = P.data.settings.assist and 0.9 or 0 }
+	list[#list + 1] = { driver = look.driver, kart = look.kart, levels = look.levels, build = look.build, paint = look.paint, trail = look.trail, human = true, assist = P.data.settings.assist and 0.9 or 0 }
 	return list
 end
 
@@ -151,12 +167,12 @@ local function trial(track, mirror)
 		record = P.data.best[track .. (mirror and "_m" or "")] })
 end
 
-local TIPS = { "tip_l_drift", "tip_l_start", "tip_l_draft", "tip_l_trick", "tip_l_coins", "tip_l_shield", "tip_l_up" }
+local TIPS = { "tip_l_build", "tip_l_drift", "tip_l_break", "tip_l_start", "tip_l_draft", "tip_l_trick", "tip_l_coins", "tip_l_shield", "tip_l_up" }
 
 local function counters(k, place)
 	local st = k.stat
 	return { race = 1, podium = place <= 3 and 1 or 0, win = place == 1 and 1 or 0, drift = st.drifts, pink = st.pink or 0, hit = st.hits, coin = st.coins, trick = st.tricks, start = st.start and 1 or 0,
-		special = st.special or 0, clean = st.falls == 0 and st.taken == 0 and 1 or 0, draft = st.drafts or 0 }
+		special = st.special or 0, loot = #(k.loot or {}), clean = st.falls == 0 and st.taken == 0 and 1 or 0, draft = st.drafts or 0 }
 end
 
 local function finish()
@@ -180,7 +196,11 @@ local function finish()
 		if r.medal > was then d.medal[key] = r.medal end
 		r.coins = { total = sum, place = sum, coins = 0, style = 0 }
 	else
-		r.coins = R.race(k.place, cfg.class, k.stat)
+		r.coins = R.race(k.place, cfg.class, k.stat, k.human and P.effect(k.kart).gold)
+		if P.owns("kart", k.kart) or #(k.loot or {}) > 0 then
+			r.blocks, r.block_n = R.blocks(cfg.track, k.place, k.loot, cfg.seed + d.races)
+			for _, q in ipairs(r.blocks) do P.add_block(q[1], q[2]) end
+		end
 		d.points = d.points + cups.points[k.place]
 		d.hits = d.hits + k.stat.hits
 		if k.place == 1 then d.wins = d.wins + 1 end
@@ -250,7 +270,7 @@ function cmd.popup(name)
 	if name == nil and app.screen == "race" and app.paused and app.popup == "settings" then app.popup = "pause" else app.popup = name end
 	if not name then app.redraw() end
 end
-function cmd.spin(d) stage.drag(d) end
+function cmd.spin(d) stage.drag(d[1], d[2]) end
 function cmd.class(c) P.data.class = c app.redraw() end
 function cmd.mirror(v) app.mirror = v app.redraw() end
 function cmd.tab(t) app.tab, app.preview = t, nil restage() app.redraw() end
@@ -331,6 +351,55 @@ function cmd.buy(a)
 	audio.play("unlock")
 	app.redraw()
 end
+-- ---------------------------------------------------------------- workshop
+local WHY = { fixed = "wb_fixed", busy = "wb_busy", limit = "wb_limit" }
+--- a: place on the screen 0..1, erase
+function cmd.tap(a)
+	if app.page ~= "build" then return end
+	local hit, side = stage.pick(a[1], a[2])
+	if not hit then return end
+	local what, cells = W.tap(hit, side, a[3])
+	if what then
+		stage.rebuild(what, cells)
+		audio.play(what == "put" and "bonk" or "pop", 0.8, what == "put" and 1.25 + math.random() * 0.2 or 1.1)
+		if not app.touch then stage.hover(a[1], a[2]) end
+		W.save()
+		app.redraw()
+	elseif cells == "none" then
+		app.note(i18n.t("wb_none", i18n.t("b_" .. W.block)), "b_" .. W.block)
+		audio.play("deny")
+	elseif not (cells == "fixed" and not a[3] and W.tool ~= "erase") then
+		app.note(i18n.t(WHY[cells], blocks.limit), "s_lock")
+		audio.play("deny")
+	end
+end
+function cmd.hover(a) if app.page == "build" and not app.popup and a then stage.hover(a[1], a[2]) else stage.hover() end end
+function cmd.zoom(k) stage.zoom(k) end
+function cmd.block(id) W.block, W.tool = id, "put" stage.hover() app.redraw() end
+function cmd.tool(t)
+	if t == "mirror" then W.mirror = not W.mirror
+	elseif t == "erase" then W.tool = W.tool == "erase" and "put" or "erase"
+	elseif t == "undo" then if not W.undo() then audio.play("deny") return end stage.rebuild()
+	elseif t == "stock" then W.stock() stage.rebuild() stage.pop()
+	elseif t == "clear" then W.clear() stage.rebuild() end
+	W.save()
+	app.redraw()
+end
+function cmd.buy_block(id)
+	if not P.buy_block(id) then cmd.poor() return end
+	P.save()
+	audio.play("buy")
+	app.note("+" .. blocks.by_id[id].pack .. " " .. i18n.t("b_" .. id), "b_" .. id)
+	app.redraw()
+end
+function cmd.drive() -- a ride on what has just been built
+	W.save()
+	P.save()
+	app.building = nil
+	stage.work(false)
+	quick_race(P.data.track, false)
+end
+
 function cmd.upgrade(part)
 	if not P.upgrade(part) then cmd.poor() return end
 	P.save()
@@ -388,7 +457,7 @@ local function give(p)
 	if p.once and d.bought[p.id] then return false end
 	if p.once then d.bought[p.id] = true end
 	if p.coins then P.earn(p.coins) end
-	if p.kart then d.karts[p.kart] = true d.kart = p.kart end
+	if p.kart then P.give("kart", p.kart) d.kart = p.kart end
 	if p.noads then d.noads = true portal.set_noads(true) end
 	P.save()
 	return true
@@ -466,6 +535,7 @@ function init(self)
 	msg.post("/camera#camera", "acquire_camera_focus")
 	bridge.init()
 	scene.ghost_material = self.ghost_material
+	scene.ghost_block = self.ghost_block
 	fx.init()
 	if html5 then
 		app.touch = html5.run("('ontouchstart' in window || navigator.maxTouchPoints > 0) && matchMedia('(pointer: coarse)').matches ? '1' : '0'") == "1"
@@ -495,7 +565,7 @@ local function report()
 		lang = i18n.lang, touch = app.touch, state = s and s.state or "", phase = s and s.race.phase or "", t = s and s.race.time or 0, place = k and k.place or 0, lap = k and k.lap or 0, v = k and k.v or 0,
 		item = k and k.item or "", drift = k and k.drift or 0, tier = k and k.tier or 0, boost = k and k.boost or 0, dist = k and k.dist or 0, track = P.data.track, paused = app.paused or false,
 		noads = P.data.noads or false, karts = have(P.data.karts), record = P.data.best.beach or 0, ghost = s and s.gview ~= nil or false,
-		gift = P.data.gift.streak, fps = app.fps or 0, curtain = app.curtain and true or false }
+		gift = P.data.gift.streak, blocks = W.total or 0, left = W.kart and W.left(W.block) or 0, lost = k and k.stat.lost or 0, loot = k and k.loot and #k.loot or 0, fps = app.fps or 0, curtain = app.curtain and true or false }
 end
 
 function on_message(_, id, _, sender) world.message(id, sender) end
@@ -542,6 +612,7 @@ function update(self, dt)
 			end
 		end
 	else stage.update(slow) end
+	test.film.update(slow)
 	if app.free_wait and app.screen == "menu" and app.page == "shop" then
 		self.tick = (self.tick or 0) + dt
 		if self.tick > 1 then self.tick = 0 app.redraw() end

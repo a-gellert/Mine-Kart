@@ -5,6 +5,7 @@ import random
 from mathutils import Vector, noise as mnoise
 
 import props as PR
+from blk import pine, pine_far, snowbank, peak, rock_snow  # noqa: E402,F401
 from geo import *  # noqa: F403
 
 SNOW, SNOW2, SNOW_D = rgb("f4f7ff"), rgb("dfe8ff"), rgb("b7c4f4")
@@ -29,37 +30,6 @@ def bulb(p, r, c):
         a, b = 1 + i, 1 + (i + 1) % 4
         f += [(0, b, a), (5, a, b)]
     g.f = [(i, c, GLOW) for i in f]
-    return g
-
-
-def pine(h=9.0, seed=1, tiers=4, n=9, col=PINE):
-    """Fir with snow on every tier."""
-    rnd = random.Random(seed)
-    g = tube([(0, -0.5, 0), (0, h * 0.3, 0)], 0.09 + h * 0.02, 5, rgb("5a3a2c"), caps=False)
-    for i in range(tiers):
-        t = i / tiers
-        r = h * 0.30 * (1 - t * 0.68)
-        y0 = h * (0.16 + 0.68 * t)
-        y1 = y0 + h * (0.34 - 0.10 * t)
-        lo = ring(0, y0, 0, r, r, n, i * 0.7)
-        lo = [p + V(0, -h * 0.035 if j % 2 else h * 0.02, 0) if True else p for j, p in enumerate(lo)]
-        lo = [V(p.x * (1.0 if j % 2 else 0.8), p.y, p.z * (1.0 if j % 2 else 0.8)) for j, p in enumerate(lo)]
-        mid = [V(p.x * 0.62, y0 + (y1 - y0) * 0.36 + (0.03 * h if j % 2 == 0 else -0.01 * h), p.z * 0.62) for j, p in enumerate(lo)]
-        top = [V(0, y1, 0)] * n
-        a = loft([lo, mid], col[0])
-        g += PR.grad(a, y0 - 0.3, col[0], y0 + (y1 - y0) * 0.4, col[1])
-        g += loft([mid, top], SNOW if i % 2 == 0 else SNOW2)
-    return g
-
-
-def pine_far(h=10.0, seed=1):
-    g = Geo()
-    for i in range(3):
-        r = h * 0.3 * (1 - i * 0.24)
-        y0 = h * (0.08 + 0.26 * i)
-        lo, mid = ring(0, y0, 0, r, r, 6), ring(0, y0 + h * 0.14, 0, r * 0.55, r * 0.55, 6)
-        g += loft([lo, mid], PINE2[seed % 2])
-        g += loft([mid, [V(0, y0 + h * 0.4, 0)] * 6], SNOW_D if i < 2 else SNOW)
     return g
 
 
@@ -187,20 +157,6 @@ def light_arch(half=10.0, h=8.0, seed=0):
     return g
 
 
-def snowbank(L=4.0, seed=1):
-    """Barrier along Z: two lumps of snow and a marker stick with a lamp."""
-    rnd = random.Random(seed)
-    g = Geo()
-    for i in range(2):
-        z = -L / 2 + L * (i + 0.5) / 2
-        e = ellipsoid((rnd.uniform(-0.1, 0.1), 0.2, z), (0.85, rnd.uniform(0.6, 0.85), L * 0.33), 7, 4, SNOW, lat0=-20)
-        g += PR.grad(e, 0.0, SNOW_D, 0.85, SNOW)
-    if seed % 2:
-        g += tube([(-0.55, 0, 0), (-0.55, 1.45, 0)], 0.07, 4, rgb("e8364a"), caps=False)
-        g += bulb((-0.55, 1.6, 0), 0.17, WARM)
-    return g
-
-
 def snowman(seed=1):
     """Spectator."""
     c = BULBS[seed % 5]
@@ -318,31 +274,6 @@ def cabin(c=rgb("ff4a5e")):
     return g
 
 
-def peak(r=90, h=90, seed=1, col=(rgb("7470b4"), rgb("928cc8"))):
-    """A sharp mountain with a jagged snow cap."""
-    n = 22
-    rings = []
-    o = Vector((seed * 3.1, 0, seed * 1.3))
-    for k, (q, y) in enumerate(((1.0, -4), (0.72, 0.24), (0.5, 0.45), (0.33, 0.64), (0.18, 0.82), (0.06, 0.95), (0.0, 1.0))):
-        rg = []
-        for i in range(n):
-            a = 2 * math.pi * i / n
-            f = 1 + 0.45 * mnoise.noise(Vector((math.sin(a) * 2.2, k * 0.45, math.cos(a) * 2.2)) + o) + (0.12 if i % 2 else -0.08)
-            yy = y if k == 0 else h * y * (0.93 + 0.14 * f)
-            rg.append(V(math.sin(a) * r * q * f, yy, math.cos(a) * r * q * f))
-        rings.append(rg)
-    g = loft(rings, col[0])
-    out = []
-    for idx, _, k in g.f:
-        p = g.fc(idx)
-        a = math.atan2(p.x, p.z)
-        line = h * (0.34 + 0.10 * math.sin(a * 7 + seed) + 0.07 * math.sin(a * 13))
-        c = SNOW if p.y > line else col[1] if p.y > h * 0.25 else col[0]
-        out.append((idx, c, k))
-    g.f = out
-    return g
-
-
 def ski_tower(h=14.0):
     """Start hill of the ski jump beside the road: slope down towards +Z."""
     g = Geo()
@@ -384,12 +315,6 @@ def logpile(seed=1):
     for i, (x, y) in enumerate(((-0.7, 0.3), (0, 0.3), (0.7, 0.3), (-0.35, 0.9), (0.35, 0.9), (0, 1.5))):
         g += tube([(x, y, -1.2), (x, y, 1.2)], 0.33, 7, LOG if i % 2 else LOG2)
     g += ellipsoid((0, 1.85, 0), (0.6, 0.25, 1.25), 8, 4, SNOW)
-    return g
-
-
-def rock_snow(seed=1):
-    g = PR.rock(1.0, seed, (rgb("4a4a7a"), rgb("8a86b8")))
-    g.f = [(i, SNOW if g.fc(i).y > 0.78 else c, k) for i, c, k in g.f]
     return g
 
 

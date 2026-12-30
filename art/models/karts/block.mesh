@@ -1,0 +1,5 @@
+material: "/art/materials/block.material"
+vertices: "/art/models/karts/block.buffer"
+textures: "/art/textures/blocks.png"
+primitive_type: PRIMITIVE_TRIANGLES
+position_stream: "position"

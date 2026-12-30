@@ -1,6 +1,9 @@
--- Karts on the screen: places the body, the driver, four wheels and the upgrades, moves them by the state of the race.
+-- Karts on the screen: the body of blocks, the driver and four wheels, moved by the state of the race.
 local models = require("src.view.models")
-local geo = require("src.data.gen.kart_geo")
+local frames = require("src.data.frames_db")
+local mesh = require("src.view.block_mesh")
+local paints = require("src.view.paints")
+local B = require("src.sim.build")
 local T = require("src.sim.track")
 
 local M = {}
@@ -14,18 +17,19 @@ M.SCALE = 1.22
 local WHEEL_R, WHEEL_W = 0.40, 0.38
 local function wrap(a) return (a + pi) % (2 * pi) - pi end
 
---- look: { driver, kart, levels, paint1, paint2 } -> a kart that can be moved with :pose()
-function M.new(look, lite)
-	local g = geo[look.kart]
+--- look: { driver, kart, levels, paint1, paint2, build = blueprint } -> a kart that can be moved with :pose()
+function M.new(look)
+	local g = frames.list[look.kart]
 	local s = M.SCALE
 	local root = models.new("node", v3(), quat(), v3(s))
 	local ch = models.new("node")
 	go.set_parent(ch.id, root.id)
 	local self = setmetatable({ root = root, ch = ch, geo = g, parts = {}, wheels = {}, spin = 0, squash = 0, sv = 0, wob = 0, wv = 0, roll = 0, pitch = 0,
 		light = v3(1), flash = 0, tint = v4(1, 1, 1, 0), nod = 0, hands = 0, look = look }, M)
-	local p = g.paint
-	local a = look.paint1 or v4(p[1][1], p[1][2], p[1][3], 1)
-	local b = look.paint2 or v4(p[2][1], p[2][2], p[2][3], 1)
+	local L = look.levels or {}
+	local a = look.paint1 or paints.hex(g.paint[1])
+	local b = look.paint2 or paints.hex(g.paint[2])
+	self.paint1, self.paint2 = a, b
 	local function add(name, parent, pos, rot, scale)
 		local o = models.new(name, pos, rot, scale)
 		go.set_parent(o.id, parent.id)
@@ -33,33 +37,43 @@ function M.new(look, lite)
 		self.parts[#self.parts + 1] = o
 		return o
 	end
-	self.body = add("kart_" .. look.kart, ch)
-	self.driver = add("driver_" .. look.driver, ch, v3(g.seat[1], g.seat[2], g.seat[3]))
-	local L = look.levels or {}
+	self.body = add("block", ch)
+	self.stage = (L.engine or 0) > 0 and floor((L.engine - 1) / 2) or 0
+	local at = {}
+	for _, q in ipairs(look.build and B.decode(look.kart, look.build) or g.stock) do at[q[1]] = q[2] end
+	self:blocks(at)
+	self.driver = add("driver_" .. look.driver, ch, v3(frames.seat[1], frames.seat[2], frames.seat[3]))
 	local st = ({ [0] = 0, 0, 1, 1, 2, 2 })[L.tires or 0]
-	for n, q in ipairs({ g.front, g.rear }) do
+	for n, q in ipairs({ g.wheels.front, g.wheels.rear }) do
 		for side = 1, -1, -2 do
 			local x, z, r, w = q[1] * side, q[2], q[3], q[4]
 			local o
-			if g.hover then o = add("disc" .. st, root, v3(x, 0.22, z), nil, v3(r / WHEEL_R, 1, r / WHEEL_R))
+			if g.wheels.hover then o = add("disc" .. st, root, v3(x, 0.22, z), nil, v3(r / WHEEL_R, 1, r / WHEEL_R))
 			else o = add("wheel" .. st, root, v3(x, r, z), nil, v3(w / WHEEL_W * (1 + 0.08 * st), r / WHEEL_R, r / WHEEL_R)) end
-			self.wheels[#self.wheels + 1] = { o = o, front = n == 1, side = side, r = r, x = x, z = z, y = g.hover and 0.22 or r }
+			self.wheels[#self.wheels + 1] = { o = o, front = n == 1, side = side, r = r, x = x, z = z, y = g.wheels.hover and 0.22 or r }
 		end
 	end
-	local function stage(v) return floor((v - 1) / 2) end
-	if (L.engine or 0) > 0 then add("engine" .. stage(L.engine), ch, v3(g.engine[1] and 0, g.engine[1], g.engine[2])) end
-	if (L.accel or 0) > 0 then
-		add("side" .. stage(L.accel), ch, v3(g.side[1], g.side[2], g.side[3]))
-		add("side" .. stage(L.accel), ch, v3(-g.side[1], g.side[2], g.side[3]), HALF)
-	end
-	if (L.turbo or 0) > 0 then add("wing" .. stage(L.turbo), ch, v3(0, g.wing[1], g.wing[2]), nil, v3(g.wing_w / 1.2, 1, 1)) end
 	self.shadow = models.new("shadow")
 	return self
+end
+
+--- Another set of blocks: at[key] = block id.
+function M:blocks(at)
+	local fresh = not self.res
+	self.res = mesh.buffer(self.geo, at, self.stage, self.res)
+	if fresh then go.set(self.body.url, "vertices", self.res) end
+end
+
+--- Middle of a cell in the world.
+function M:cell(k)
+	local x, y, z = frames.at(k)
+	return go.get_world_position(self.ch.id) + vmath.rotate(go.get_world_rotation(self.ch.id), v3((x - 5) * 0.2, y * 0.2 + 0.1, (z - 7) * 0.2)) * M.SCALE
 end
 
 function M:delete()
 	go.delete(self.root.id, true)
 	models.delete(self.shadow)
+	mesh.release(self.res)
 end
 
 function M:set_tint(r, g, b, flash)
@@ -77,9 +91,8 @@ function M:stand(pos, yaw, t, hands, scale)
 	go.set_rotation(rot_y(yaw), self.root.id)
 	self.hands = hands or 0
 	go.set(self.driver.url, ANIM, v4(sin(t * 0.9) * 0.4, sin(t * 3.1) * 0.25, sin(t * 1.7) * 0.05, self.hands))
-	go.set(self.body.url, ANIM, v4(sin(t * 0.9) * 0.4, sin(t * 2.7) * 0.3, 0, 0))
 	go.set_scale(v3(1 + sin(t * 4) * 0.004, 1 + sin(t * 4 + 1) * 0.010, 1), self.ch.id)
-	if self.geo.hover then
+	if self.geo.wheels.hover then
 		go.set_position(v3(0, 0.05 * sin(t * 2), 0), self.ch.id)
 		for i, w in ipairs(self.wheels) do go.set_rotation(rot_y(t * 3), w.o.id) end
 	else
@@ -93,9 +106,9 @@ function M:stand(pos, yaw, t, hands, scale)
 	go.set_scale(v3(3.0, 1, 4.0), self.shadow.id)
 end
 
---- Another material for all the parts: the ghost of the time trial.
-function M:material(m)
-	for _, o in ipairs(self.parts) do go.set(o.url, "material", m) end
+--- Another material for all the parts and one for the blocks: the ghost of the time trial.
+function M:material(m, blocks)
+	for _, o in ipairs(self.parts) do go.set(o.url, "material", o == self.body and blocks or m) end
 	go.set_scale(v3(0.001), self.shadow.id)
 end
 function M:ghost(x, y, z, yaw, dt, t)
@@ -103,7 +116,7 @@ function M:ghost(x, y, z, yaw, dt, t)
 	go.set_rotation(rot_y(yaw), self.root.id)
 	self.spin = (self.spin + dt * 40) % (2 * pi)
 	local rx = rot_x(self.spin)
-	for _, w in ipairs(self.wheels) do go.set_rotation(self.geo.hover and rot_y(t * 9) or w.side < 0 and rx * HALF or rx, w.o.id) end
+	for _, w in ipairs(self.wheels) do go.set_rotation(self.geo.wheels.hover and rot_y(t * 9) or w.side < 0 and rx * HALF or rx, w.o.id) end
 end
 
 local function ground_light(track, k, out)
@@ -159,7 +172,7 @@ function M:pose(race, k, f, dt, far)
 	local bob = (k.ground and k.off and abs(k.v) > 4) and sin(race.time * 46 + k.n) * 0.035 or sin(race.time * 38 + k.n * 2) * 0.006
 	local q = rot_z(lean) * rot_x(-(k.boost > 0 and 0.07 or 0) + (k.inp.brake and k.v > 3 and 0.05 or 0))
 	local cy = sq * 0.5 + bob
-	if self.geo.hover then cy = cy + 0.05 * sin(race.time * 5 + k.n) end
+	if self.geo.wheels.hover then cy = cy + 0.05 * sin(race.time * 5 + k.n) end
 	if k.stun > 0 then
 		local p = 1 - k.stun / k.stun0
 		if k.stunkind == "spin" then q = q * rot_y((1 - (1 - p) ^ 2) * 4 * pi)
@@ -187,7 +200,7 @@ function M:pose(race, k, f, dt, far)
 		local rx = rot_x(self.spin)
 		for n = 1, 4 do
 			local w = self.wheels[n]
-			if self.geo.hover then go.set_rotation(rot_y(race.time * 9), w.o.id)
+			if self.geo.wheels.hover then go.set_rotation(rot_y(race.time * 9), w.o.id)
 			else
 				local qw = w.front and steer * rx or rx
 				go.set_rotation(w.side < 0 and qw * HALF or qw, w.o.id)
@@ -206,7 +219,6 @@ function M:pose(race, k, f, dt, far)
 		self.nod = self.nod + (nod - self.nod) * e
 		local st = k.st + k.drift * 0.6
 		go.set(self.driver.url, ANIM, v4(max(-1.4, min(1.4, st)), self.wob, self.nod, self.hands))
-		go.set(self.body.url, ANIM, v4(k.st, self.wob, 0, 0))
 	end
 	-- light of the place, blinking when safe after a hit
 	ground_light(track, k, lit)

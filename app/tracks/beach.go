@@ -15,6 +15,10 @@ components {
   component: "/art/tracks/beach/marks.model"
 }
 components {
+  id: "walls"
+  component: "/art/tracks/beach/walls.model"
+}
+components {
   id: "props"
   component: "/art/tracks/beach/props.model"
 }

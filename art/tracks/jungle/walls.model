@@ -1,0 +1,18 @@
+mesh: "/art/tracks/jungle/walls.glb"
+name: "{{NAME}}"
+materials {
+  name: "default"
+  material: "/art/materials/cliff.material"
+  textures {
+    sampler: "side_a"
+    texture: "/art/textures/s_jungle.png"
+  }
+  textures {
+    sampler: "side_b"
+    texture: "/art/textures/s_rock.png"
+  }
+  textures {
+    sampler: "below"
+    texture: "/art/textures/d_jungle.png"
+  }
+}

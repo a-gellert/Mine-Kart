@@ -2,6 +2,8 @@
 -- An entity on the road is { kind, road, s, u, x, y, z, i, ... }; the view draws it by kind and removes it when `dead`.
 local T = require("src.sim.track")
 local db = require("src.data.items_db")
+local blocks = require("src.data.blocks_db")
+local rng = require("src.sim.rng")
 
 local M = {}
 local sin, cos, abs, max, min, floor, sqrt, atan2 = math.sin, math.cos, math.abs, math.max, math.min, math.floor, math.sqrt, math.atan2
@@ -36,6 +38,42 @@ function M.setup(race)
 		place(race, e)
 		race.movers[#race.movers + 1] = e
 	end
+end
+
+--- Blocks for the player lie on the road, every one once a race.
+function M.loot(race, n)
+	race.loot = {}
+	if race.no_items or not race.me then return end
+	local t, rnd = race.track, rng.new((race.seed or 1) + 5)
+	local r = t.main
+	for i = 1, n do
+		for _ = 1, 12 do
+			local s = r.length * ((i - 1 + rnd:range(0.15, 0.85)) / n)
+			local q = T.locate(r, s)
+			local clear = s > 60 and s < r.length - 20
+			for d = -14, 26, 4 do if r.gap[(T.locate(r, (s + d) % r.length))] == 1 then clear = false end end
+			for _, p in ipairs(t.ramps and t.ramps[1] or {}) do if s > p.s0 - 6 and s < p.s1 + 30 then clear = false end end
+			if clear then
+				local w = rnd:chance(0.5) and -r.wl[q] or r.wr[q]
+				local e = { kind = "loot", id = M.loot_id(t.id, rnd), road = 1, s = s, u = w * rnd:range(0.15, 0.72) }
+				place(race, e)
+				race.loot[#race.loot + 1] = e
+				break
+			end
+		end
+	end
+end
+--- A block of this place: the first of its list comes more often.
+function M.loot_id(track, rnd)
+	local list = blocks.loot[track] or blocks.loot.beach
+	local total = 0
+	for i = 1, #list do total = total + #list - i + 1.5 end
+	local x = rnd:next() * total
+	for i = 1, #list do
+		x = x - (#list - i + 1.5)
+		if x <= 0 then return list[i] end
+	end
+	return list[1]
 end
 
 local function add(race, e)
@@ -400,7 +438,7 @@ function M.step(race, dt)
 		else
 			for i = 1, #K do
 				local k = K[i]
-				local w = k.magnet > 0 and 7.5 or 1.6
+				local w = k.magnet > 0 and 7.5 or 1.6 + 2.6 * k.ph.magnet
 				local dx = k.x - e.x
 				if dx < w and dx > -w then
 					local dz = k.z - e.z
@@ -414,6 +452,15 @@ function M.step(race, dt)
 					end
 				end
 			end
+		end
+	end
+	local me = race.me
+	for _, e in ipairs(race.loot) do
+		if not e.off and me.resp <= 0 and abs(me.y - e.y) < 2.6 and (me.x - e.x) ^ 2 + (me.z - e.z) ^ 2 < (2.1 + 2.6 * me.ph.magnet) ^ 2 then
+			e.off = true
+			me.loot = me.loot or {}
+			me.loot[#me.loot + 1] = e.id
+			race:emit("loot", me, e)
 		end
 	end
 	for _, e in ipairs(race.movers) do

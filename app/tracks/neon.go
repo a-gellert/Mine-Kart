@@ -15,6 +15,10 @@ components {
   component: "/art/tracks/neon/marks.model"
 }
 components {
+  id: "walls"
+  component: "/art/tracks/neon/walls.model"
+}
+components {
   id: "props"
   component: "/art/tracks/neon/props.model"
 }

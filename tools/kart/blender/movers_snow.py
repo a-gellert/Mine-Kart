@@ -10,14 +10,14 @@ def snowball(r=1.7):
     """The origin is its middle."""
     g = ellipsoid((0, 0, 0), (r, r, r), 20, 14)
     g.v = [v * (1 + 0.07 * mnoise.noise(v * 1.5)) for v in g.v]
-    g.f = [(idx, rgb("f2f6ff"), k) for idx, _, k in g.f]
+    g.f = [(idx, rgb("a3b5da"), k) for idx, _, k in g.f]
     # packed lumps show that it rolls
     for i in range(11):
         y = 1 - 2 * (i + 0.5) / 11
         a, q = i * 2.4, (1 - y * y) ** 0.5
         p = (math.sin(a) * q * r * 0.93, y * r * 0.93, math.cos(a) * q * r * 0.93)
         k = 0.22 + 0.12 * (i % 3) / 2
-        g += ellipsoid(p, (r * k,) * 3, 8, 6, rgb("c9d8ff") if i % 3 == 0 else rgb("ffffff"))
+        g += ellipsoid(p, (r * k,) * 3, 8, 6, rgb("7c94c8") if i % 3 == 0 else rgb("c6d4f0"))
     return g
 
 

@@ -3,6 +3,7 @@ local fx = require("src.view.fx")
 local cam = require("src.view.camera")
 local audio = require("src.platform.audio")
 local app = require("src.app")
+local shards = require("src.view.shards")
 local M = {}
 local v4 = vmath.vector4
 local COL = { warm = v4(1, 0.55, 0.12, 1), blue = v4(0.3, 0.75, 1, 1), ice = v4(0.6, 0.95, 1, 1), green = v4(0.45, 1, 0.3, 1), pink = v4(1, 0.4, 0.9, 1), white = v4(1, 1, 1, 1) }
@@ -72,6 +73,26 @@ function H.hit(s, e, v, me) play(s, e.k, e.a == "freeze" and "freeze" or "spinou
 	v.flash = 0.9
 	if me then cam.shake(0.75) end
 end
+-- blocks: some of them fly off, a new lap brings all of them back
+function H.break_(s, e, v, me)
+	v:blocks(e.k.b.at)
+	if not s:near(e.k) then return end
+	shards.burst(v, e.a, e.k, e.k.y)
+	play(s, e.k, "bonk", me and 0.9 or 0.5, 0.75 + math.random() * 0.2)
+end
+function H.rebuild(s, e, v, me)
+	v:blocks(e.k.b.at)
+	if not s:near(e.k) then return end
+	fx.play("sparkle", v.x, v.y + 0.9, v.z, 1.2)
+	v.sv = v.sv + 3
+	if me then audio.play("upgrade", 0.8) app.tell("word", "w_rebuild") end
+end
+function H.loot(s, e)
+	audio.play("item")
+	audio.play("coin", 0.7, 0.8)
+	fx.play("box", e.a.x, e.a.y + 1.0, e.a.z)
+	app.tell("loot", e.a.id)
+end
 function H.lose_coins(s, e, v) fx.play("coins", v.x, v.y + 1, v.z) end
 function H.pop(s, e, v) play(s, e.k, "pop") fx.play("pop", v.x, v.y + 0.9, v.z) end
 function H.shield(s, e, v) play(s, e.k, "shield") fx.play("sparkle", v.x, v.y + 0.9, v.z, 1.3) end
@@ -130,7 +151,7 @@ function H.gull_near(s, e, v, me) if me then audio.play("gull", 1.6) app.tell("w
 function H.kick(s, e) play(s, e.k, "bonk", 1.2, 0.8) end
 
 function M.event(s, e)
-	local f = H[e.id]
+	local f = H[e.id == "break" and "break_" or e.id]
 	if f then f(s, e, e.k and s.views[e.k.n], e.k and e.k == s.race.me) end
 end
 

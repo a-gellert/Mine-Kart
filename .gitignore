@@ -8,3 +8,5 @@ Thumbs.db
 /void
 *.zip
 __pycache__/
+# ролики весят по 90 МБ, собираются заново: tools/kart/trailer/edit.js
+/store/google_play/*.mp4

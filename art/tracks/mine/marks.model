@@ -5,7 +5,7 @@ materials {
   material: "/art/materials/ground.material"
   textures {
     sampler: "tex_a"
-    texture: "/art/textures/white.png"
+    texture: "/art/textures/t_white.png"
   }
   textures {
     sampler: "tex_b"

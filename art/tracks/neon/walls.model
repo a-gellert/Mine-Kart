@@ -1,0 +1,18 @@
+mesh: "/art/tracks/neon/walls.glb"
+name: "{{NAME}}"
+materials {
+  name: "default"
+  material: "/art/materials/cliff.material"
+  textures {
+    sampler: "side_a"
+    texture: "/art/textures/s_city.png"
+  }
+  textures {
+    sampler: "side_b"
+    texture: "/art/textures/s_neon.png"
+  }
+  textures {
+    sampler: "below"
+    texture: "/art/textures/d_neon.png"
+  }
+}

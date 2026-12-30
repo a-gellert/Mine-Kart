@@ -10,10 +10,12 @@ from geo import *  # noqa: E402,F403
 import numpy as np  # noqa: E402
 import bpy  # noqa: E402
 import build_items as IT  # noqa: E402
-import build_karts as BK  # noqa: E402
+import blockkart as BK  # noqa: E402
 import drivers as DR  # noqa: E402
 import karts as KA  # noqa: E402
 import look  # noqa: E402
+from blk import Cells  # noqa: E402
+from vox import cubes  # noqa: E402
 
 OUT = os.path.join(ROOT, "art", "ui", "icons")
 W1 = (1.0, 1.0, 1.0)
@@ -133,17 +135,25 @@ def emp():
     return g
 
 
+def coin():
+    """The coin of the game as a solid that can be turned."""
+    c = Cells(0.115)
+    m = IT.coin_cells()
+    c.c = {(x - 4, y - 4, z): v for (x, y, z), v in m.c.items()}
+    return c.geo(low=-99)
+
+
 def coins(n=1):
     g = Geo()
     if n == 1:
-        return IT.coin().scale(1.4)
+        return coin().scale(1.4)
     rnd = np.random.default_rng(3)
     spots = {2: [(0, 0, 0, 5)], 3: [(-0.55, 0, 0, 4), (0.45, 0, 0.1, 6), (0.0, 0, 0.62, 3)], 4: [(-0.75, 0, -0.1, 5), (0.7, 0, -0.1, 6), (0.0, 0, -0.35, 9), (-0.32, 0, 0.55, 4), (0.45, 0, 0.62, 3)]}[n]
     for x, y, z, k in spots:
         for i in range(k):
-            g += IT.coin().scale(0.95).rot(rx=90).move(x + rnd.uniform(-0.05, 0.05), -0.7 + i * 0.19, z + rnd.uniform(-0.05, 0.05))
+            g += coin().scale(0.95).rot(rx=90).move(x + rnd.uniform(-0.05, 0.05), -0.7 + i * 0.19, z + rnd.uniform(-0.05, 0.05))
     if n < 4:
-        g += IT.coin().scale(0.95).rot(ry=20, rz=12).move(0.7 if n == 2 else 0.95, -0.35, 0.75)
+        g += coin().scale(0.95).rot(ry=20, rz=12).move(0.7 if n == 2 else 0.95, -0.35, 0.75)
     return g
 
 
@@ -212,6 +222,7 @@ def items():
     return d
 
 
+FINE = dict(sp_shark=13, bubble=15, sp_fox=16, coins_1=16, coins_2=20, coins_3=22, crab=22, gull=24, rocket=22)
 VIEW = dict(rocket=(38, 0.62, 0), gull=(30, 0.8, 0), slime=(20, 0.95, 0), crab=(18, 0.9, 0), coin=(24, 1, 0), star=(12, 1, 0), storm=(14, 0.72, 0), cup_1=(14, 0.95, 0), sp_shark=(28, 0.6, 0))
 
 
@@ -265,8 +276,11 @@ def main():
         g = fn()
         if isinstance(g, dict):
             a = g
-        else:
-            a = arrays(g if n == "sp_shark" else g.oriented(), 55)
+        elif n == "coin":
+            a = arrays(g, 40)
+        else:  # about 18 cubes along the longer side
+            q = np.array([tuple(v) for v in g.v])
+            a = cubes(g if n == "sp_shark" else g.oriented(), float((q.max(0) - q.min(0)).max()) / FINE.get(n, 18))
         yaw, _, _ = VIEW.get(n, (22, 1, 0))
         shot(os.path.join(OUT, "i_%s.png" % n), 160, 160, [(a, (W1, W1), mat(0, 0, 0, yaw))])
     for n, fn in DR.LIST:
@@ -280,17 +294,9 @@ def main():
             re[used] = np.arange(len(used))
             b = {q: (v[used] if q != "tri" else re[tri]) for q, v in a.items()}
             shot(os.path.join(OUT, "d_%s.png" % n), 192, 192, [(b, (W1, W1), mat(0, 0, 0, 20))], 1.03, (0, 1.6, 12))
-    kit = None
-    for n, fn in KA.LIST:
+    for n in sorted({q[:-1] for q in BK.db() if q != "#"}):
         if go("k_" + n):
-            kit = kit or KA.kits()
-            k = fn().finish()
-            c = tuple(rgb(q) for q in BK.PAINTS[n])
-            m = mat(0, 0, 0, 38)
-            parts = [(KA.pack(k), c, m)]
-            for q, x, y, z, sx, sy, sz in k.kit_places((0, 0, 0, 0)):
-                parts.append((kit[q], c, m @ mat(x, y, z, 0, (sx, sy, sz))))
-            shot(os.path.join(OUT, "k_%s.png" % n), 288, 208, parts, 1.03, (0, 4.2, 12))
+            shot(os.path.join(OUT, "k_%s.png" % n), 288, 208, BK.parts(n, None, mat(0, 0, 0, 38)), 1.03, (0, 4.6, 12))
     for q in args:
         if q.startswith("--sheet=") and made:
             f = q[8:]

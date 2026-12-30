@@ -6,6 +6,7 @@ in mediump vec4 color;
 in mediump vec2 texcoord0;
 
 out mediump vec4 var_color;
+out highp vec4 var_pos; // where it stands without the wind, distance
 out mediump vec4 var_fog;
 
 uniform vs_uniforms
@@ -23,6 +24,8 @@ uniform vs_uniforms
 void main()
 {
     vec3 p = position.xyz;
+    vec3 eye = eye_of(mtx_view);
+    var_pos = vec4(p, length(p - eye));
     var_color = color;
     if (texcoord0.y < -0.5) {
         // falling water: light streaks that run down
@@ -41,7 +44,7 @@ void main()
         p.z += b * 0.18;
         p.y -= abs(b) * 0.05;
     }
-    var_fog = haze(p, eye_of(mtx_view));
+    var_fog = haze(p, eye);
     var_fog.a *= mix(0.55, 1.0, color.a); // what glows is seen further
     gl_Position = mtx_proj * (mtx_view * vec4(p, 1.0));
 }

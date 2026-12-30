@@ -26,14 +26,15 @@ uniform fs_uniforms
 
 void main()
 {
-    highp vec2 uv = var_pos.xz;
+    // everything is counted for the middle of a square of 1/4 m, far away the squares melt
+    highp vec2 uv = mix((floor(var_pos.xz * 4.0) + 0.5) / 4.0, var_pos.xz, smoothstep(70.0, 180.0, length(var_eye - var_pos)));
     highp vec2 m = (uv - light_box.xy) * light_box.z;
     float inside = step(0.0, min(min(m.x, m.y), min(1.0 - m.x, 1.0 - m.y)));
     float depth = -mix(-9.0, (texture(depth_map, vec2(m.x, 1.0 - m.y)).r - 0.75) * 12.0, inside);
     vec4 a = texture(waves, uv * 0.017);
     vec4 b = texture(waves, uv * 0.061 + 0.37);
 
-    vec3 view = var_eye - var_pos;
+    vec3 view = var_eye - vec3(uv.x, var_pos.y, uv.y);
     float dist = length(view);
     view /= dist;
     float calm = clamp(1.0 - dist / 260.0, 0.0, 1.0);
@@ -49,7 +50,7 @@ void main()
     vec3 n = normalize(vec3((b.r - 0.5) * 0.2, 1.0, (b.g - 0.5) * 0.2));
     col += sun_color.rgb * pow(max(dot(n, h), 0.0), 120.0) * 0.8;
     // snow blown along the shore
-    float rim = smoothstep(0.55, 0.12, depth + (b.b - 0.5) * 0.9);
+    float rim = step(depth + (b.b - 0.5) * 0.9, 0.32);
     col = mix(col, vec3(0.80, 0.84, 1.0), rim);
     vec4 fog = haze(var_pos, var_eye);
     out_fragColor = vec4(mix(col, fog.rgb, fog.a), smoothstep(-0.10, 0.05, depth));

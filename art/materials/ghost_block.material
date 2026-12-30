@@ -1,0 +1,77 @@
+name: "ghost_block"
+tags: "glow"
+vertex_program: "/art/materials/block.vp"
+fragment_program: "/art/materials/ghost_block.fp"
+vertex_space: VERTEX_SPACE_LOCAL
+vertex_constants {
+  name: "mtx_world"
+  type: CONSTANT_TYPE_WORLD
+}
+vertex_constants {
+  name: "mtx_view"
+  type: CONSTANT_TYPE_VIEW
+}
+vertex_constants {
+  name: "mtx_proj"
+  type: CONSTANT_TYPE_PROJECTION
+}
+vertex_constants {
+  name: "paint1"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1
+    y: 1
+    z: 1
+    w: 1
+  }
+}
+vertex_constants {
+  name: "paint2"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1
+    y: 1
+    z: 1
+    w: 1
+  }
+}
+vertex_constants {
+  name: "sun_dir"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: -0.55
+    y: 0.62
+    z: 0.46
+    w: 0
+  }
+}
+vertex_constants {
+  name: "fog_color"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.66
+    y: 0.89
+    z: 1
+    w: 1
+  }
+}
+vertex_constants {
+  name: "fog_sun"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1
+    y: 0.95
+    z: 0.82
+    w: 1
+  }
+}
+vertex_constants {
+  name: "fog_params"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 70
+    y: 760
+    z: 0.86
+    w: 0.9
+  }
+}

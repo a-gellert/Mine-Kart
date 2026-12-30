@@ -15,7 +15,7 @@ POINTS = [  # x, z, y, half width
 ]
 THEME = dict(
     seed=5, scale=1.06, shoulder=4.0, blend=18, margin=72,
-    tex=dict(land="snow", side="snow"), surfaces=["packed", "glaze"], tile_road=6.0, tile_land=7.0,
+    tex=dict(below="snow", land="snow", side="snow"), surfaces=["packed", "glaze"], tile_road=6.0, tile_land=7.0,
     road_tint=(0.96, 0.97, 1.0),
     water=dict(y=2.7, color=(0.45, 0.70, 0.95), material="frozen"),
     light=dict(sun=(-0.62, 0.42, 0.48), sun_power=5.0, sun_color=(1.0, 0.70, 0.56), sun_size=2.0, sky_top=(0.26, 0.28, 0.85), sky_low=(0.70, 0.50, 0.95), sky_power=1.0,

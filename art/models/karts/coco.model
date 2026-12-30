@@ -1,6 +1,0 @@
-mesh: "/art/models/karts/coco.glb"
-name: "{{NAME}}"
-materials {
-  name: "default"
-  material: "/art/materials/kart.material"
-}

@@ -6,7 +6,7 @@ local bridge = require("src.platform.test_bridge")
 
 local M = { groups = {}, order = {} }
 local FONT = 48
-local ICONS = { i_ = "icons", d_ = "icons", k_ = "icons" }
+local ICONS = { i_ = "icons", d_ = "icons", k_ = "icons", b_ = "icons" }
 local function hex(s, a) return vmath.vector4(tonumber(s:sub(1, 2), 16) / 255, tonumber(s:sub(3, 4), 16) / 255, tonumber(s:sub(5, 6), 16) / 255, a or 1) end
 M.hex = hex
 M.C = {
@@ -263,6 +263,17 @@ local function find(x, y)
 	end
 end
 
+--- Is there something of the interface under the mouse.
+function M.over(x, y)
+	if find(x, y) then return true end
+	for _, g in ipairs(M.order) do
+		if g.modal and not g.passive then return true end
+		for _, s in ipairs(g.scrolls) do if x >= s.x and x <= s.x + s.w and y <= s.y and y >= s.y - s.h then return true end end
+		for _, a in ipairs(g.walls or {}) do if math.abs(x - a[1]) < a[3] / 2 and math.abs(y - a[2]) < a[4] / 2 then return true end end
+	end
+	return false
+end
+
 local function look(b, down)
 	local k = down and 0.955 or 1
 	for i, n in ipairs(b.nodes) do
@@ -290,7 +301,7 @@ function M.pointer(phase, x, y)
 		M.drag = scroll_at(x, y)
 		M.drag_pos = M.drag and M.drag.pos
 		if b and not b.off then look(b, true) end
-		return b ~= nil or blocked ~= nil or M.drag ~= nil
+		return b ~= nil or blocked ~= nil or M.drag ~= nil or M.over(x, y)
 	elseif phase == "move" then
 		if not M.start then return false end
 		if math.abs(y - M.start.y) + math.abs(x - M.start.x) > 22 then M.start.moved = true end

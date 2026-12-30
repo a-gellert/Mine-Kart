@@ -1,11 +1,12 @@
 #version 140
 
-// Lacquer with a painted sky in it. The surface code comes in var_color.a: 0 glow, 1-3 paint, 4 glass, 5 metal, 6 skin and rubber, 7 matt.
+// Cubes: matt, with a grain of 1/16 m and a little of a painted sky. The surface code comes in var_color.a: 0 glow, 1-3 paint, 4 glass, 5 metal, 6 skin and rubber, 7 matt.
 in mediump vec3 var_normal;
 in highp vec3 var_view;
 in mediump vec4 var_color;
 in mediump vec4 var_tint;
 in mediump vec4 var_fog;
+in highp vec3 var_cell;
 
 out vec4 out_fragColor;
 
@@ -20,10 +21,17 @@ uniform fs_uniforms
     mediump vec4 amb_ground;
 };
 
+float hash3(highp vec3 p)
+{
+    highp vec3 q = fract(p * vec3(0.1031, 0.1137, 0.0977) + 0.37);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z * 7.0);
+}
+
 void main()
 {
     float code = floor(var_color.a + 0.5);
-    vec3 base = var_color.rgb;
+    vec3 base = var_color.rgb * (1.0 + (hash3(floor(var_cell)) - 0.5) * 0.13);
     vec3 col;
     if (code < 0.5) {
         col = base * 1.12;
@@ -45,13 +53,13 @@ void main()
         vec3 env = mix(amb_ground.rgb * 0.55, mix(fog_color.rgb * 1.08, mix(sky_mid.rgb, sky_top.rgb, smoothstep(0.35, 0.95, r.y)), smoothstep(0.02, 0.45, r.y)), smoothstep(-0.10, 0.06, r.y));
         float sp = max(dot(r, sun_dir.xyz), 0.0);
         if (code < 3.5) {
-            col = diff + env * (0.10 + 0.55 * f5) + sun_color.rgb * light * (pow(sp, 160.0) * 1.6 + pow(sp, 18.0) * 0.16);
+            col = diff + env * 0.10 * f5;
         } else if (code < 4.5) {
             col = mix(diff, env, 0.45 + 0.45 * f5) + sun_color.rgb * pow(sp, 120.0) * 1.5;
         } else if (code < 5.5) {
             col = base * (env * 0.95 + amb * 0.18) + base * sun_color.rgb * light * (pow(sp, 60.0) * 1.5 + lit * 0.18);
         } else if (code < 6.5) {
-            col = diff + env * (0.03 + 0.26 * f5) + sun_color.rgb * light * pow(sp, 34.0) * 0.22;
+            col = diff + env * 0.12 * f5;
         } else {
             col = diff;
         }

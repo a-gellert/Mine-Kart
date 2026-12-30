@@ -14,7 +14,7 @@ POINTS = [  # x, z, y, half width
 ]
 THEME = dict(
     seed=4, scale=1.22, shoulder=5.0, blend=15, margin=66,
-    tex=dict(land="grass", side="sand"), surfaces=["asphalt", "wood"], tile_road=5.0, tile_land=5.0,
+    tex=dict(below="beach", land="grass", side="sand"), surfaces=["asphalt", "wood"], tile_road=5.0, tile_land=5.0,
     road_tint=(1.0, 0.99, 0.97),
     water=dict(y=0.0, color=(0.10, 0.62, 0.72)),
     light=dict(sun=(-0.55, 0.62, 0.46), sun_power=6.2, sun_color=(1.0, 0.93, 0.80), sun_size=1.0, sky_top=(0.22, 0.50, 1.0), sky_low=(0.75, 0.90, 1.0), sky_power=0.62),

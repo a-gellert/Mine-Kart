@@ -5,8 +5,9 @@
 //        [--touch=1] [--dpr=2] [--platform=1] [--save=@файл.json] [--cfg=game.fake_day=3] [--gpu=1] [--steps="ready;shot:boot"]
 //
 // Шаги: ready — дождаться игры | wait:<с> | until:<js>,<с> — ждать условия | shot:<имя> | js:<выражение> | expect:<js>
-//       tap:<кнопка> — по имени из window.__game.buttons | click:<x>,<y> | gui:<x>,<y> — в единицах интерфейса 1920×1080 | press / move / release:<x>,<y> — мышь
+//       tap:<кнопка> — по имени из window.__game.buttons | click:<x>,<y> | rclick:<x>,<y> — правая кнопка | gui:<x>,<y> — в единицах интерфейса 1920×1080 | press / move / release:<x>,<y> — мышь
 //       down:<палец>,<x>,<y> | to:<палец>,<x>,<y> | up:<палец> — касания, несколько пальцев сразу
+//       film:<имя>,<с>[,<кадров в секунду>[,<команда|команда…>]] — покадровая съёмка, только с --vtime=1: игра живёт по подставным часам, кадры ровные на любой машине
 //       key:<клавиша> | hold:<клавиша>,<с> | keydown / keyup:<клавиша> | size:<w>,<h> | hide | show | fps | prof | throttle:<во сколько раз медленнее процессор> | screencast:<имя>,<с>
 // Координаты — в точках страницы. --touch=1 — телефон: касания и мобильный User-Agent.
 // --platform=1 — подставная площадка с рекламой, покупками и таблицами (tools/kart/web/fake_platform.js), журнал в window.__log.
@@ -25,7 +26,7 @@ if (!BUNDLE || BUNDLE.startsWith('--')) {
   console.error('usage: node tools/kart/web_smoke.js <bundle_dir> <out_dir> [--size=WxH] [--steps=...]');
   process.exit(2);
 }
-const opt = { size: '1280x720', secs: '8', lang: '', steps: '', cfg: '', dpr: '1', save: '', platform: '', query: '', touch: '', gpu: '1', uncap: '' };
+const opt = { size: '1280x720', secs: '8', lang: '', steps: '', cfg: '', dpr: '1', save: '', platform: '', query: '', touch: '', gpu: '1', uncap: '', vtime: '' };
 for (const a of rest) {
   const m = a.match(/^--(\w+)=([\s\S]*)$/);
   if (m) opt[m[1]] = m[2];
@@ -82,6 +83,7 @@ const LOCK = path.join(require('os').tmpdir(), 'scrap_pit_smoke.lock');
   process.on('exit', () => { try { if (fs.readFileSync(LOCK, 'utf8') === String(process.pid)) fs.unlinkSync(LOCK); } catch {} });
 })();
 
+const hasBridge = html => html.includes('bridge.initialize()');
 function patchedIndex() {
   let html = fs.readFileSync(path.join(BUNDLE, 'index.html'), 'utf8');
   const args = [];
@@ -95,18 +97,29 @@ function patchedIndex() {
   // маяк игры и журнал сообщений площадке
   const boot = `<script>
 window.__smoke = 1; window.__log = [];
+${opt.vtime ? `(function () { // свои часы: игра шагает ровно на кадр
+  var now = performance.now(), tick = 0, list = [], raf = window.requestAnimationFrame.bind(window), zero = Date.now() - now;
+  performance.now = function () { return now + Math.min(15, tick += 0.002); }; // чуть ползут: движок умеет ждать, глядя на часы
+  Date.now = function () { return Math.floor(zero + now); };
+  window.requestAnimationFrame = function (f) { list.push(f); return list.length; };
+  window.__step = function (ms) { now += ms; tick = 0; var l = list; list = []; l.forEach(function (f) { f(now); }); };
+  window.__hold = false;
+  (function loop() { raf(loop); if (!window.__hold) window.__step(1000 / 60); })();
+  window.__film = function (ms) { window.__step(ms); return document.querySelector('canvas').toDataURL('image/jpeg', 0.93).slice(23); };
+})();` : ''}
 ${opt.save ? `try { localStorage.setItem('__smoke_save', ${JSON.stringify(opt.save)}); } catch (e) {}` : ''}
 ${opt.platform ? 'window.__fake = 1;' : ''}
 ${fs.existsSync(FAKE) ? fs.readFileSync(FAKE, 'utf8') : 'function __spy() {}'}
 </script>`;
   html = html.replace('<head>', '<head>\n' + boot)
-    .replace('function startEngine() {', 'function startEngine() { if (window.bridge) __spy();')
+    .replace("kartOpen('portal');", "__spy(); kartOpen('portal');")
     // сборка для Poki ждёт их SDK: подставляем пустышку, во внешнюю сеть проверка не ходит
     .replace(/<script[^>]*src="https:[^>]*poki-sdk[^>]*><\/script>/g, `<script>
 window.PokiSDK = new Proxy({}, { get: (_, k) => function () { window.__log.push('poki:' + String(k)); if (k === 'getDeviceInfo') return { deviceCategory: 'desktop' }; if (k === 'getURLParam') return ''; return Promise.resolve(k === 'rewardedBreak'); } });
 window.addEventListener('load', () => window.poki_sdk_loaded && poki_sdk_loaded());</script>`)
     .replace(/<script[^>]*src="https:[^>]*><\/script>/g, '')
     .replace(/https:\/\/bridge\.playgama\.com\/[^'"]*playgama-bridge\.js/g, './playgama-bridge.js');
+  if (hasBridge(html) && !html.includes('__spy(); kartOpen')) console.log('[fail] подставная площадка не подключилась: в странице нет kartOpen(\'portal\')');
   if (opt.lang) {
     html = html.replace('<head>', `<head>\n<script>Object.defineProperty(navigator, 'language', { get: function () { return '${opt.lang}'; } });Object.defineProperty(navigator, 'languages', { get: function () { return ['${opt.lang}']; } });</script>`);
   }
@@ -115,7 +128,7 @@ window.addEventListener('load', () => window.poki_sdk_loaded && poki_sdk_loaded(
 
 const MIME = {
   '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm', '.css': 'text/css',
-  '.png': 'image/png', '.json': 'application/json', '.ogg': 'audio/ogg', '.jpg': 'image/jpeg',
+  '.png': 'image/png', '.json': 'application/json', '.ogg': 'audio/ogg', '.jpg': 'image/jpeg', '.webp': 'image/webp',
 };
 const srv = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
@@ -249,7 +262,7 @@ srv.listen(PORT, '127.0.0.1', async () => {
     const r = await cdp('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
     return r && r.result ? r.result.value : undefined;
   };
-  const mouse = (type, x, y) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+  const mouse = (type, x, y, button = 'left') => cdp('Input.dispatchMouseEvent', { type, x, y, button, clickCount: 1 });
   const poke = async (x, y) => {
     if (TOUCH) {
       fingers.set(9, [x, y]); await touch('touchstart', 9); await sleep(90);
@@ -325,6 +338,11 @@ srv.listen(PORT, '127.0.0.1', async () => {
         }
       }
       else if (cmd === 'shot') await shot(arg || 'step');
+      else if (cmd === 'rclick') {
+        const [x, y] = arg.split(',').map(Number);
+        await mouse('mouseMoved', x, y); await sleep(60);
+        await mouse('mousePressed', x, y, 'right'); await sleep(80); await mouse('mouseReleased', x, y, 'right');
+      }
       else if (cmd === 'click') {
         await poke(n[0], n[1]);
         await sleep(150);
@@ -388,6 +406,16 @@ srv.listen(PORT, '127.0.0.1', async () => {
         console.log('screencast:', screencast.name, screencast.n, 'frames');
         castList(screencast);
         screencast = null;
+      } else if (cmd === 'film') {
+        const [name, secs, rate, last] = arg.split(','), fps = Number(rate) || 60, count = Math.round(Number(secs) * fps), dir = path.join(OUT, name);
+        fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+        // последние команды выполняются уже при остановленных часах: первый кадр ролика идёт сразу за ними
+        await evalJs(`(function () { window.__hold = true; window.__cmd = (window.__cmd || []).concat(${JSON.stringify(last ? [last] : [])}); for (var i = 0; i < 200 && window.__cmd.length; i++) window.__step(1000 / 60); window.__step(1000 / 60); })()`);
+        const from = await evalJs('window.__snd = [], performance.now()');
+        for (let k = 0; k < count; k++) fs.writeFileSync(path.join(dir, String(k).padStart(5, '0') + '.jpg'), Buffer.from(await evalJs(`window.__film(${1000 / fps})`), 'base64'));
+        const snd = await evalJs('window.__hold = false, window.__snd');
+        fs.writeFileSync(path.join(dir, 'sounds.json'), JSON.stringify(snd.map(q => [+((q[0] - from) / 1000).toFixed(3), ...q.slice(1)])));
+        console.log('film:', name, count, 'frames,', snd.length, 'sounds');
       } else if (cmd === 'startcast') {
         screencast = { name: arg || 'cast', n: 0, list: [] };
         await cdp('Page.startScreencast', { format: 'jpeg', quality: 82, maxWidth: VW, maxHeight: VH, everyNthFrame: 1 });

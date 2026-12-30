@@ -91,6 +91,14 @@ mouse_trigger {
   action: "touch"
 }
 mouse_trigger {
+  input: MOUSE_BUTTON_2
+  action: "right_button"
+}
+mouse_trigger {
+  input: MOUSE_BUTTON_3
+  action: "right_button"
+}
+mouse_trigger {
   input: MOUSE_WHEEL_UP
   action: "wheel_up"
 }

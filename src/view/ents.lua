@@ -1,5 +1,6 @@
 -- Boxes, coins and everything thrown on the road.
 local models = require("src.view.models")
+local mesh = require("src.view.block_mesh")
 local M = {}
 M.__index = M
 local v3, v4 = vmath.vector3, vmath.vector4
@@ -21,10 +22,17 @@ function M.new(race)
 	self.movers = {}
 	for i, e in ipairs(race.movers) do self.movers[i] = { o = models.new(e.model, v3(e.x, e.y, e.z)), sh = models.new("shadow"), x = e.x, z = e.z, a = 0 } end
 	for i, e in ipairs(race.coins) do self.coins[i] = { o = models.new("coin", v3(e.x, e.y + 0.75, e.z)), k = 1 } end
+	self.loot = {}
+	for i, e in ipairs(race.loot) do
+		local o = models.new("block", v3(e.x, e.y, e.z))
+		go.set(o.url, "vertices", mesh.cube(e.id))
+		self.loot[i] = { o = o, k = 1 }
+	end
 	return self
 end
 
 function M:delete()
+	for _, q in ipairs(self.loot) do models.delete(q.o) end
 	for _, b in ipairs(self.boxes) do models.delete(b.o) models.delete(b.q) end
 	for _, c in ipairs(self.coins) do models.delete(c.o) end
 	for _, q in ipairs(self.movers) do models.delete(q.o) models.delete(q.sh) end
@@ -87,6 +95,16 @@ function M:update(dt, cx, cz)
 				go.set_scale(v3(max(0.001, c.k * 1.25)), c.o.id)
 			end
 			if c.k > 0 then go.set_rotation(rot_y(t * 3.4 + i * 0.5), c.o.id) end
+		end
+	end
+	for i, e in ipairs(race.loot) do -- a block that waits for the player: turns and jumps
+		local q = self.loot[i]
+		if q.k > 0 then
+			if e.off then q.k = max(0, q.k - dt * 7) end
+			local s = max(0.001, 4.2 * q.k)
+			go.set_position(v3(e.x, e.y - mesh.CUBE_Y * s + 0.95 + 0.16 * sin(t * 3 + i), e.z), q.o.id)
+			go.set_rotation(rot_y(t * 2 + i), q.o.id)
+			go.set_scale(v3(s), q.o.id)
 		end
 	end
 	-- things that belong to the track. style: walk (waddles across, looks where it goes), roll (a ball, the origin is its middle),

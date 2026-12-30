@@ -5,6 +5,7 @@ import random
 from mathutils import Vector
 
 import props as PR
+from blk import cotton_tree, gumdrop, marshmallow, gumrow, jelly_hill, icecream_peak  # noqa: E402,F401
 from geo import *  # noqa: F403
 
 PINK, HOT, MINT, LILAC = rgb("ff8fc4"), rgb("ff3f8e"), rgb("66e3b4"), rgb("b58cff")
@@ -130,47 +131,6 @@ def cupcake(r=1.4, c=PINK, c2=SKY, seed=1):
     return g
 
 
-def gumdrop(r=0.8, c=HOT):
-    g = lathe([(r * 0.95, -0.2), (r, r * 0.3), (r * 0.74, r * 1.05), (0.0, r * 1.36)], 7, c)
-    return PR.grad(g, 0, mul(c, 0.82), r * 1.4, tuple(lerp(a, 1.0, 0.45) for a in c))
-
-
-def jelly_hill(r=5.0, h=4.0, c=LILAC):
-    g = lathe([(r, -0.8), (r * 0.97, h * 0.3), (r * 0.82, h * 0.68), (r * 0.52, h * 0.92), (r * 0.2, h * 1.0), (0, h * 1.02)], 16, c)
-    PR.grad(g, 0, mul(c, 0.7), h, tuple(lerp(a, 1.0, 0.35) for a in c))
-    g += ellipsoid((-r * 0.4, h * 0.82, r * 0.35), (r * 0.2, h * 0.09, r * 0.12), 8, 5, WHITE_)
-    return g
-
-
-def marshmallow(L=3.4, c=PINK, seed=1):
-    """Barrier along Z: two fat marshmallows."""
-    g = Geo()
-    for i, col in enumerate((c, WHITE_)):
-        z = -L / 2 + L * (i + 0.5) / 2
-        m = lathe([(0.58, -0.25), (0.72, 0.05), (0.72, 0.8), (0.55, 1.02), (0.0, 1.06)], 9, col, sz=1.12)
-        g += PR.grad(m, 0, mul(col, 0.86), 1.0, col).move(0, 0, z)
-    return g
-
-
-def gumrow(L=3.4, seed=1):
-    g = Geo()
-    for i in range(2):
-        g += gumdrop(0.72, CANDY[(seed + i * 3) % 6]).move(0, 0, -L / 2 + L * (i + 0.5) / 2)
-    return g
-
-
-def cotton_tree(h=7.0, c=PINK, seed=1):
-    rnd = random.Random(seed)
-    g = tube([(0, -0.5, 0), (0.2, h * 0.5, 0), (0, h * 0.75, 0)], [0.34, 0.24, 0.2], 6, CREAM)
-    balls = [(0, h * 0.95, 0, h * 0.27)]
-    for i in range(5):
-        a = i * 1.256 + rnd.random()
-        balls.append((math.sin(a) * h * 0.22, h * rnd.uniform(0.82, 1.02), math.cos(a) * h * 0.22, h * rnd.uniform(0.14, 0.19)))
-    b = PR.blob(balls, h * 0.11, c)
-    PR.grad(b, h * 0.68, mul(c, 0.82), h * 1.2, tuple(lerp(a, 1.0, 0.55) for a in c))
-    return g + b
-
-
 def wafer_stick(h=5.0, c=CHOC):
     g = tube([(0, -0.3, 0), (0, h, 0)], 0.36, 9, WAFER)
     g.f = [(i, WAFER if int(g.fc(i).y * 1.6 + math.atan2(g.fc(i).x, g.fc(i).z)) % 2 else WAFER2, k) for i, _, k in g.f]
@@ -274,24 +234,6 @@ def castle_cake(seed=1):
         for k in range(3):
             a = k * 2.1
             g += ellipsoid((x + math.sin(a) * r * 0.95, y0 + h * 0.6, z + math.cos(a) * r * 0.95), (1.4, 2.2, 1.4), 7, 5, rgb("ffb428"), GLOW)
-    return g
-
-
-def icecream_peak(r=60, h=55, c=PINK, seed=1):
-    """A far mountain of ice cream."""
-    n = 30
-    rings = []
-    for k, (q, y) in enumerate(((1.0, -4), (0.8, h * 0.35), (0.62, h * 0.55), (0.5, h * 0.75), (0.3, h * 0.92), (0.1, h * 1.0), (0, h * 1.02))):
-        rings.append([V(math.sin(2 * math.pi * i / n) * r * q * (1 + 0.14 * math.sin(i * 2.3 + seed + k)), y, math.cos(2 * math.pi * i / n) * r * q * (1 + 0.14 * math.cos(i * 1.7 + k))) for i in range(n)])
-    g = loft(rings, c)
-    out = []
-    for idx, _, k in g.f:
-        p = g.fc(idx)
-        a = math.atan2(p.x, p.z)
-        top = p.y > h * (0.55 + 0.12 * math.sin(a * 5 + seed))
-        out.append((idx, WHITE_ if top else c, k))
-    g.f = out
-    g += cherry(r * 0.11).move(0, h * 0.99, 0)
     return g
 
 

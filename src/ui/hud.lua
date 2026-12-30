@@ -252,6 +252,7 @@ function E.lap(n) big(n == h.s.cfg.laps and tr("last_lap") or tr("lap_n", n), 12
 function E.finish(place) big(h.trial and tr("finish") or tr("place_" .. place), h.trial and 170 or 200, place <= 3 and C.gold or C.white, 2.4, 0.74) M.pads_off() end
 function E.word(id, icon) small(tr(id), id == "w_drift3" and C.pink or id == "w_drift2" and C.orange or id == "w_drift1" and C.blue or C.gold, icon) end
 function E.target(name, icon) small(tr("w_hit", tr("n_" .. name)), C.green, icon) end
+function E.loot(id) small("+1 " .. tr("b_" .. id), C.green, "b_" .. id) end
 function E.warn(icon) gui.play_flipbook(h.warn, icon) h.warn_t = 1.6 end
 function E.lap_time(t) small(text_time(t), C.blue, "s_clock") end
 

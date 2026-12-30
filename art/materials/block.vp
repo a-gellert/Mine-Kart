@@ -1,0 +1,39 @@
+#version 140
+
+// Kart of blocks. texcoord0: place in blocks.png, texcoord1: shade in the corners, kind (0 glow, 1 and 2 paint, 7 plain).
+in highp vec4 position;
+in highp vec2 texcoord0;
+in mediump vec2 texcoord1;
+
+out highp vec2 var_uv;
+out highp vec3 var_pos;
+out highp vec3 var_view;
+out mediump vec4 var_color;
+out mediump vec4 var_fog;
+
+uniform vs_uniforms
+{
+    highp mat4 mtx_world;
+    highp mat4 mtx_view;
+    highp mat4 mtx_proj;
+    mediump vec4 paint1;
+    mediump vec4 paint2;
+    mediump vec4 sun_dir;
+    mediump vec4 fog_color;
+    mediump vec4 fog_sun;
+    highp vec4 fog_params;
+};
+#include "/art/materials/fog.glsl"
+
+void main()
+{
+    vec4 w = mtx_world * vec4(position.xyz, 1.0);
+    vec3 eye = eye_of(mtx_view);
+    var_uv = texcoord0;
+    var_pos = w.xyz - eye;
+    var_view = eye - w.xyz;
+    vec3 c = texcoord1.y > 0.5 && texcoord1.y < 1.5 ? paint1.rgb : texcoord1.y > 1.5 && texcoord1.y < 2.5 ? paint2.rgb : vec3(1.0);
+    var_color = vec4(c * texcoord1.x, step(0.5, texcoord1.y));
+    var_fog = haze(w.xyz, eye);
+    gl_Position = mtx_proj * (mtx_view * w);
+}

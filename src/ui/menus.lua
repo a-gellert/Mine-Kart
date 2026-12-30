@@ -13,6 +13,10 @@ local karts = require("src.data.karts_db")
 local drivers = require("src.data.drivers_db")
 local shop = require("src.data.shop_db")
 local hud = require("src.ui.hud")
+local blocks = require("src.data.blocks_db")
+local frames = require("src.data.frames_db")
+local B = require("src.sim.build")
+local Wk = require("src.game.workshop")
 local tr, num = i18n.t, i18n.num
 local M = {}
 local C, v3 = K.C, vmath.vector3
@@ -69,8 +73,9 @@ function pages.home()
 	-- bottom
 	local can = false
 	for _, p in ipairs(karts.parts) do local c = P.upgrade_price(p) if c and c <= P.data.coins then can = true end end
-	K.button({ id = "garage", x = 250, y = 116, w = 400, h = 150, kind = "green", text = tr("m_garage"), size = 56, icon = "s_wheel", isize = 78, badge = can or nil, on = send("page", "garage") })
-	K.button({ id = "shop", x = 640, y = 116, w = 330, h = 150, kind = "pink", text = tr("m_shop"), size = 50, icon = "s_cart", isize = 70, on = send("page", "shop") })
+	K.button({ id = "build", x = 226, y = 116, w = 380, h = 156, kind = "main", text = tr("m_build"), size = 48, icon = "b_panel", icolor = C.white, isize = 92, badge = not P.data.tips.build or nil, on = send("page", "build") })
+	K.button({ id = "garage", x = 580, y = 116, w = 310, h = 150, kind = "green", text = tr("m_garage"), size = 46, icon = "s_wheel", isize = 70, badge = can or nil, on = send("page", "garage") })
+	K.button({ id = "shop", x = 905, y = 116, w = 320, h = 150, kind = "pink", text = tr("m_shop"), size = 42, icon = "s_cart", isize = 62, on = send("page", "shop") })
 	-- left side
 	local _, ready = R.gift_state(P.data, portal.time(), portal.zone())
 	local y = H * 0.56
@@ -168,19 +173,26 @@ local function price_button(o)
 		on = poor and function() app.send("poor") end or o.on })
 end
 
-local function bars(id, x, y, w)
-	-- stats of a kart, the light part: what the upgrades add
+local function bars(id, x, y, w, more, armor)
+	-- stats of a kart, the light part: what the upgrades add; more: what its blocks give besides the ones from the factory
 	local k = karts.by_id[id]
 	local L = P.levels(id)
-	local rows = { { "speed", k.speed, L.engine, "ff8a3a" }, { "accel", k.accel, L.accel, "5cd0ff" }, { "grip", k.grip, L.tires, "9cf04a" }, { "weight", k.weight, 0, "c89aff" } }
+	if not more then
+		local e = P.owns("kart", id) and P.effect(id) or B.stock_effect(id)
+		more, armor = B.more(id, e), e.armor
+	end
+	local rows = { { "speed", k.speed + more.speed, L.engine, "ff8a3a", more.speed }, { "accel", k.accel + more.accel, L.accel, "5cd0ff", more.accel }, { "grip", k.grip + more.grip, L.tires, "9cf04a", more.grip },
+		{ "weight", k.weight + more.weight, 0, "c89aff", more.weight }, { "armor", armor * 14, 0, "ffd23a" } }
 	for i, r in ipairs(rows) do
-		local yy = y - (i - 1) * 50
-		K.text(x, yy, tr("s_" .. r[1]), 28, C.white, { pivot = "w", w = w * 0.40 })
+		local yy = y - (i - 1) * 44
+		K.text(x, yy, tr("s_" .. r[1]), 27, C.white, { pivot = "w", w = w * 0.40 })
 		local bx, bw = x + w * 0.43, w * 0.57
-		K.box(bx + bw / 2, yy, bw, 34, "bar_bg")
-		local f = min(1, (r[2] + r[3] * 0.8) / 14)
-		if r[3] > 0 then K.box(bx + 5, yy, max(26, (bw - 10) * f), 24, "bar", K.hex("ffffff"), { pivot = "w" }) end
-		K.box(bx + 5, yy, max(26, (bw - 10) * r[2] / 14), 24, "bar", K.hex(r[4]), { pivot = "w" })
+		K.box(bx + bw / 2, yy, bw, 32, "bar_bg")
+		local f = max(0, min(1, (r[2] + r[3] * 0.8) / 14))
+		if r[3] > 0 then K.box(bx + 5, yy, max(26, (bw - 10) * f), 22, "bar", K.hex("ffffff"), { pivot = "w" }) end
+		K.box(bx + 5, yy, max(26, (bw - 10) * max(0, min(1, r[2] / 14))), 22, "bar", K.hex(r[4]), { pivot = "w" })
+		local d = r[5] or 0
+		if math.abs(d) >= 0.05 then K.text(bx + bw + 12, yy, ("%+.1f"):format(d), 25, d > 0 and C.green or C.red, { pivot = "w" }) end
 	end
 end
 
@@ -225,9 +237,12 @@ function pages.garage()
 			if price then price_button({ id = "up_" .. part, x = bx, y = y, w = 220, h = 108, price = price, size = 42, on = send("upgrade", part) })
 			else K.text(bx, y, tr("max"), 44, C.gold) end
 		end
-		K.text(lx, 292, tr("k_" .. P.data.kart), 54, C.white, { w = lx * 1.7 })
-		bars(P.data.kart, lx - 220, 236, 440)
+		K.text(lx, 304, tr("k_" .. P.data.kart), 54, C.white, { w = lx * 1.7 })
+		bars(P.data.kart, lx - 240, 244, 440)
 		return
+	end
+	if tab == "kart" and P.owns("kart", kart) then
+		K.button({ id = "build", x = 660, y = H - 78, w = 400, h = 108, kind = "main", icon = "b_panel", icolor = C.white, isize = 86, text = tr("m_build"), size = 50, badge = not P.data.tips.build or nil, on = send("page", "build") })
 	end
 	-- a grid of things
 	local list = tab == "kart" and karts.list or tab == "driver" and drivers.list or tab == "paint" and shop.paints or shop.trails
@@ -247,9 +262,9 @@ function pages.garage()
 			if tab == "kart" then K.icon(x - 10, y + 14, 128, "k_" .. it.id)
 			elseif tab == "driver" then K.icon(x, y + 26, 134, "d_" .. it.id)
 			elseif tab == "paint" then
-				local g = P.item("kart", P.data.kart) and require("src.data.gen.kart_geo")[P.data.kart].paint
-				local a = it.a and K.hex(it.a) or vmath.vector4(g[1][1], g[1][2], g[1][3], 1)
-				local b = it.b and K.hex(it.b) or vmath.vector4(g[2][1], g[2][2], g[2][3], 1)
+				local g = require("src.data.frames_db").list[P.data.kart].paint
+				local a = K.hex(it.a or g[1])
+				local b = K.hex(it.b or g[2])
 				K.box(x, y + 16, 108, 108, "round", C.navy)
 				K.box(x, y + 16, 98, 98, "round", a)
 				K.box(x + 20, y - 4, 52, 52, "round", C.navy)
@@ -274,7 +289,7 @@ function pages.garage()
 	local it = P.item(tab, sel)
 	local own = P.owns(tab, sel)
 	local name = tab == "driver" and "n_" .. (pv.driver or P.data.driver) or "k_" .. kart
-	local y0 = own and (tab == "driver" and 236 or 292) or 380
+	local y0 = own and (tab == "driver" and 236 or 304) or 424
 	K.text(lx, y0, tr(name), 54, C.white, { w = lx * 1.7 })
 	if tab == "driver" then
 		local d = sel
@@ -282,11 +297,82 @@ function pages.garage()
 		K.box(lx, y0 - 116, bw, 150, "panel")
 		K.icon(lx - bw / 2 + 80, y0 - 116, 112, "i_sp_" .. d)
 		K.text(lx - bw / 2 + 150, y0 - 116, tr("sp_" .. d), 29, C.white, { pivot = "w", wrap = true, w = bw - 180, h = 120 })
-	else bars(kart, lx - 220, y0 - 56, 440) end
+	else bars(kart, lx - 240, y0 - 60, 440) end
 	if not own then
 		local two = tab == "kart" and portal.rewarded_supported()
 		price_button({ id = "buy", x = lx - (two and 160 or 0), y = 96, w = 290, h = 128, price = it.price, size = 50, on = send("buy", { tab, sel }) })
 		if two then K.button({ id = "try", x = lx + 160, y = 96, w = 300, h = 128, kind = "violet", icon = "i_ad", icolor = C.white, text = tr("try"), size = 34, on = send("try", sel) }) end
+	end
+end
+
+-- ================================================================= workshop
+local TOOLS = { { "mirror", "s_mirror" }, { "erase", "s_close" }, { "undo", "s_retry" }, { "stock", "s_home" } }
+function pages.build()
+	local W, H = V.w, V.h
+	local id = Wk.block
+	local b = blocks.by_id[id]
+	top("garage", tr("m_build"))
+	local g = K.cur
+	local pw = min(620, W * 0.42)
+	local px = W - pw / 2 - 20
+	local ptop = H - 150
+	-- the chosen block: what it does, how many are left, where to get more
+	local ch = 300
+	K.box(px, 20 + ch / 2, pw, ch, "panel")
+	local tint = id == "panel" and 1 or id == "panel2" and 2
+	local fp = shop.by.paint[P.data.paint[Wk.kart] or "stock"]
+	local colors = { K.hex(fp and fp.a or frames.list[Wk.kart].paint[1]), K.hex(fp and fp.b or frames.list[Wk.kart].paint[2]) }
+	local function pic(x, y, size, q, dim)
+		local t = q == "panel" and colors[1] or q == "panel2" and colors[2] or C.white
+		return K.icon(x, y, size, q == "panel2" and "b_panel" or "b_" .. q, dim and vmath.vector4(t.x * 0.45, t.y * 0.45, t.z * 0.55, 1) or t)
+	end
+	pic(px - pw / 2 + 92, 20 + ch - 88, 124, id)
+	local tx, tw = px - pw / 2 + 168, pw - 200
+	K.text(tx, 20 + ch - 56, tr("b_" .. id), 38, C.white, { pivot = "w", w = tw })
+	K.text(tx, 20 + ch - 122, tr("bd_" .. (tint and "panel" or id)), 26, C.dim, { pivot = "w", wrap = true, w = tw, h = 84 })
+	if b.free then K.text(px, 78, tr("wb_free"), 32, C.green, { w = pw - 80 })
+	else
+		local left = Wk.left(id)
+		K.text(px - pw / 2 + 40, 100, tr("wb_left"), 26, C.dim, { pivot = "w", w = pw * 0.40 })
+		K.text(px - pw / 2 + 40, 62, tr("wb_of", left, P.block_count(id)), 36, left > 0 and C.white or C.red, { pivot = "w", w = pw * 0.40 })
+		local poor = P.data.coins < b.price
+		K.button({ id = "buy_block", x = px + pw / 4 - 16, y = 80, w = pw / 2 - 20, h = 106, kind = poor and "off" or "green", icon = "i_coin", icolor = C.white, isize = 52, text = num(b.price), size = 38, sub = tr("wb_pack", b.pack), on = poor and send("poor") or send("buy_block", id) })
+	end
+	-- the palette
+	local ph = ptop - ch - 34
+	K.box(px, 34 + ch + ph / 2, pw, ph, "panel")
+	local cols = 5
+	local cw = (pw - 56) / cols
+	local rows = math.ceil(#blocks.list / cols)
+	K.scroll("blocks", px - pw / 2 + 22, ptop - 22, pw - 56, ph - 44, rows * (cw + 8), function()
+		for i, q in ipairs(blocks.list) do
+			local x, y = ((i - 1) % cols + 0.5) * cw, -(floor((i - 1) / cols) + 0.5) * (cw + 8)
+			local left = Wk.left(q.id)
+			K.button({ id = "b_" .. q.id, x = x, y = y, w = cw - 8, h = cw, img = id == q.id and Wk.tool == "put" and "card_on" or "card", on = send("block", q.id) })
+			pic(x, y + (q.free and 0 or 10), cw * 0.66, q.id, left < 1)
+			if not q.free then K.text(x + cw / 2 - 18, y - cw / 2 + 24, tostring(left), 28, left > 0 and C.white or C.red, { pivot = "e" }) end
+		end
+	end)
+	-- what came out
+	g.walls = { { px, H / 2 - 60, pw, H - 140 }, { 270, 176, 560, 330 } }
+	K.box(270, 176, 540, 326, "panel")
+	bars(Wk.kart, 34, 290, 400, Wk.more, Wk.effect.armor)
+	K.text(34, 58, tr("wb_count"), 27, C.white, { pivot = "w", w = 170 })
+	K.text(206, 58, Wk.total .. " / " .. blocks.limit, 32, Wk.total >= blocks.limit and C.red or C.gold, { pivot = "w" })
+	-- tools
+	local lx = 96
+	for i, t in ipairs(TOOLS) do
+		local on = t[1] == "mirror" and Wk.mirror or t[1] == "erase" and Wk.tool == "erase"
+		local y = H - 230 - (i - 1) * 128
+		K.button({ id = "tool_" .. t[1], x = lx, y = y, w = 130, h = 116, img = on and "tab_on" or "tab", icon = t[2], isize = 62, on = send("tool", t[1]) })
+		K.text(lx, y - 38, tr("wt_" .. t[1]), 21, C.white, { w = 116 })
+	end
+	local free = W - pw - 20 - 560
+	K.button({ id = "drive", x = 560 + free / 2, y = 88, w = min(400, free - 20), h = 132, kind = "main", icon = "s_flag", isize = 70, text = tr("wb_drive"), size = 44, on = send("drive") })
+	if P.data.races < 6 and Wk.total == #frames.list[Wk.kart].stock and #Wk.back == 0 then
+		local w = min(900, W - pw - 230)
+		K.box(180 + w / 2, H - 208, w, 116, "panel")
+		K.text(180 + w / 2, H - 208, tr(app.touch and "wb_tip_touch" or "wb_tip"), 28, C.white, { wrap = true, w = w - 50, h = 90 })
 	end
 end
 

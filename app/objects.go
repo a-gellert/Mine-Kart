@@ -1,52 +1,4 @@
 embedded_components {
-  id: "kart_bath"
-  type: "factory"
-  data: "prototype: \"/art/objects/kart_bath.go\"\n"
-  ""
-}
-embedded_components {
-  id: "kart_bee"
-  type: "factory"
-  data: "prototype: \"/art/objects/kart_bee.go\"\n"
-  ""
-}
-embedded_components {
-  id: "kart_buggy"
-  type: "factory"
-  data: "prototype: \"/art/objects/kart_buggy.go\"\n"
-  ""
-}
-embedded_components {
-  id: "kart_coco"
-  type: "factory"
-  data: "prototype: \"/art/objects/kart_coco.go\"\n"
-  ""
-}
-embedded_components {
-  id: "kart_dragster"
-  type: "factory"
-  data: "prototype: \"/art/objects/kart_dragster.go\"\n"
-  ""
-}
-embedded_components {
-  id: "kart_hotrod"
-  type: "factory"
-  data: "prototype: \"/art/objects/kart_hotrod.go\"\n"
-  ""
-}
-embedded_components {
-  id: "kart_truck"
-  type: "factory"
-  data: "prototype: \"/art/objects/kart_truck.go\"\n"
-  ""
-}
-embedded_components {
-  id: "kart_ufo"
-  type: "factory"
-  data: "prototype: \"/art/objects/kart_ufo.go\"\n"
-  ""
-}
-embedded_components {
   id: "driver_bull"
   type: "factory"
   data: "prototype: \"/art/objects/driver_bull.go\"\n"
@@ -113,42 +65,6 @@ embedded_components {
   ""
 }
 embedded_components {
-  id: "engine0"
-  type: "factory"
-  data: "prototype: \"/art/objects/engine0.go\"\n"
-  ""
-}
-embedded_components {
-  id: "engine1"
-  type: "factory"
-  data: "prototype: \"/art/objects/engine1.go\"\n"
-  ""
-}
-embedded_components {
-  id: "engine2"
-  type: "factory"
-  data: "prototype: \"/art/objects/engine2.go\"\n"
-  ""
-}
-embedded_components {
-  id: "side0"
-  type: "factory"
-  data: "prototype: \"/art/objects/side0.go\"\n"
-  ""
-}
-embedded_components {
-  id: "side1"
-  type: "factory"
-  data: "prototype: \"/art/objects/side1.go\"\n"
-  ""
-}
-embedded_components {
-  id: "side2"
-  type: "factory"
-  data: "prototype: \"/art/objects/side2.go\"\n"
-  ""
-}
-embedded_components {
   id: "wheel0"
   type: "factory"
   data: "prototype: \"/art/objects/wheel0.go\"\n"
@@ -164,24 +80,6 @@ embedded_components {
   id: "wheel2"
   type: "factory"
   data: "prototype: \"/art/objects/wheel2.go\"\n"
-  ""
-}
-embedded_components {
-  id: "wing0"
-  type: "factory"
-  data: "prototype: \"/art/objects/wing0.go\"\n"
-  ""
-}
-embedded_components {
-  id: "wing1"
-  type: "factory"
-  data: "prototype: \"/art/objects/wing1.go\"\n"
-  ""
-}
-embedded_components {
-  id: "wing2"
-  type: "factory"
-  data: "prototype: \"/art/objects/wing2.go\"\n"
   ""
 }
 embedded_components {
@@ -350,5 +248,11 @@ embedded_components {
   id: "node"
   type: "factory"
   data: "prototype: \"/art/objects/node.go\"\n"
+  ""
+}
+embedded_components {
+  id: "block"
+  type: "factory"
+  data: "prototype: \"/art/objects/block.go\"\n"
   ""
 }

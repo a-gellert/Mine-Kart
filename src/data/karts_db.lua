@@ -1,4 +1,4 @@
--- Karts: four stats from 1 to 10. Upgrades add to them, see src/meta/garage rules in upgrade below.
+-- Frames of the karts: four stats from 1 to 10 with the blocks they are sold with. Upgrades and other blocks add to them.
 -- speed: top speed, accel: how fast it is back after a hit, grip: steering and grass, weight: who pushes whom.
 local M = {}
 
@@ -19,9 +19,13 @@ M.parts = { "engine", "accel", "tires", "turbo" }
 M.max_level = 5
 M.prices = { 150, 350, 700, 1300, 2300 }
 
---- Real numbers of the race: base is the speed class in metres per second.
-function M.physics(id, levels, base)
+--- Real numbers of the race: base is the speed class in metres per second,
+-- blocks: what the blocks give more or less than the ones from the factory (src/sim/build.lua, M.more).
+function M.physics(id, levels, base, blocks)
 	local k = M.by_id[id]
+	if blocks then
+		k = { speed = k.speed + blocks.speed, accel = k.accel + blocks.accel, grip = k.grip + blocks.grip, weight = math.max(1, k.weight + blocks.weight) }
+	end
 	local L = levels or {}
 	local e, a, t, b = L.engine or 0, L.accel or 0, L.tires or 0, L.turbo or 0
 	return {
@@ -30,8 +34,8 @@ function M.physics(id, levels, base)
 		turn = 1.20 + k.grip * 0.022 + t * 0.022,
 		grass = 0.56 + k.grip * 0.008 + t * 0.022,
 		weight = 0.7 + k.weight * 0.09,
-		charge = 0.94 + k.accel * 0.008 + b * 0.05,
-		boost = 1 + b * 0.055,
+		charge = 0.94 + k.accel * 0.008 + b * 0.05 + (blocks and blocks.charge or 0),
+		boost = 1 + b * 0.055 + (blocks and blocks.boost or 0),
 	}
 end
 

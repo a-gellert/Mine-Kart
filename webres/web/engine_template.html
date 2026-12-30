@@ -6,6 +6,9 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, minimal-ui, shrink-to-fit=no, viewport-fit=cover">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <title>{{project.title}}</title>
+        <script async src="playgama-bridge.js"></script>
+        <link rel="preload" href="dmloader.js" as="script">
+        <script>/*kart-load*/</script>
         <style type="text/css">
             body {
                 position: fixed;
@@ -156,48 +159,33 @@
         <script id="engine-loader" type="text/javascript" src="dmloader.js"></script>
         <script id="engine-setup" type="text/javascript"></script>
         <script type="text/javascript">
-            ProgressView = {
-                addProgress: function () {},
-                updateProgress: function (p) { bootProgress(p); },
-                removeProgress: function () { bootProgress(100); }
+            ProgressView = { addProgress: function () {}, updateProgress: function () {}, removeProgress: function () {} };
+            window.kartProgress = function (p) {
+                bootProgress(p);
+                if (kartGate.portal) try { bridge.setGameLoadingProgress(Math.round(p)); } catch (e) {}
             };
             CUSTOM_PARAMETERS['unsupported_webgl_callback'] = function () { bootFail(2); };
             CUSTOM_PARAMETERS['start_error'] = function (e) { console.error(e); bootFail(0); };
         </script>
         <script id="engine-start" type="text/javascript" merge="keep">
-// Playgama Bridge first, then the engine. The Bridge file is a part of the build (the
-            // bridge-defold extension puts it there): the game does not wait for a foreign server,
-            // and a portal tests exactly the code that was published.
-            var engineStarted = false;
-
-            function startEngine() {
-                if (engineStarted) return;
-                engineStarted = true;
-                EngineLoader.load("canvas", "{{exe-name}}");
-            }
-
+// The game opens when three things are ready: the engine, the pictures and the Bridge. None waits for
+            // another to begin. The Bridge file is a part of the build (the bridge-defold extension puts it there):
+            // the game does not wait for a foreign server, and a portal tests exactly the code that was published.
             function initializeBridge() {
                 if (!window.bridge) { bootFail(0); return; }
                 bridge.engine = 'defold';
                 bridge.gameVersion = '{{project.version}}';
-                bridge.initialize().then(function () {
-                    if (typeof ProgressUpdater !== 'undefined') {
-                        bridge.setGameLoadingProgress(0);
-                        ProgressUpdater.addListener(function (p) { bridge.setGameLoadingProgress(p); });
-                    }
-                    startEngine();
-                }).catch(function (e) {
+                bridge.initialize().then(function () { kartOpen('portal'); }).catch(function (e) {
                     console.error('bridge init failed', e);
                     bootFail(0);
                 });
             }
-
+            kartStart(function () { bootFail(0); });
             (function () {
-                var s = document.createElement('script');
-                s.src = './playgama-bridge.js';
+                if (window.bridge) { initializeBridge(); return; }
+                var s = document.querySelector('script[src="playgama-bridge.js"]');
                 s.onload = initializeBridge;
                 s.onerror = function () { bootFail(0); };
-                document.head.appendChild(s);
             })();
         </script>
     </body>

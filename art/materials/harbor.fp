@@ -26,13 +26,14 @@ uniform fs_uniforms
 
 void main()
 {
-    highp vec2 uv = var_pos.xz;
-    highp float t = time.x;
+    // everything is counted for the middle of a square of 1/4 m, far away the squares melt
+    highp vec2 uv = mix((floor(var_pos.xz * 4.0) + 0.5) / 4.0, var_pos.xz, smoothstep(80.0, 200.0, length(var_eye - var_pos)));
+    highp float t = floor(time.x * 10.0) / 10.0;
     vec4 a = texture(waves, uv * 0.040 + vec2(t * 0.012, t * 0.016));
     vec4 b = texture(waves, uv * 0.10 - vec2(t * 0.020, t * 0.008));
     vec2 s = a.rg + b.rg - 1.0;
 
-    vec3 view = var_eye - var_pos;
+    vec3 view = var_eye - vec3(uv.x, var_pos.y, uv.y);
     float dist = length(view);
     view /= dist;
     vec3 col = mix(water_shallow.rgb, water_deep.rgb, clamp(a.b * 1.4 - 0.2, 0.0, 1.0));
@@ -40,7 +41,7 @@ void main()
     col = mix(col, mix(fog_color.rgb, sky_top.rgb, 0.4), f * f * f * 0.5);
 
     // streaks towards the viewer: columns by the direction from the eye, broken by the ripples
-    float az = atan(var_pos.x - var_eye.x, var_pos.z - var_eye.z) * 16.0 + s.x * 1.1;
+    float az = atan(uv.x - var_eye.x, uv.y - var_eye.z) * 16.0 + s.x * 1.1;
     float c = floor(az);
     float h = fract(sin(c * 12.9898) * 43758.5453);
     float w = smoothstep(0.55, 0.0, abs(fract(az) - 0.5));

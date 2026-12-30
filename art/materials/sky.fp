@@ -30,20 +30,28 @@ void main()
     vec3 low = mix(fog_color.rgb, fog_sun.rgb, s * s * s);
     vec3 col = mix(low, sky_mid.rgb, smoothstep(0.0, 0.20, h));
     col = mix(col, sky_top.rgb, smoothstep(0.14, 0.75, h));
-    col += sun_color.rgb * (pow(s, 6.0) * 0.14 + pow(s, 48.0) * 0.30);
     // soft rays that turn slowly
     vec3 side = normalize(cross(sun_dir.xyz, vec3(0.0, 1.0, 0.0)));
     vec3 up = cross(side, sun_dir.xyz);
+    // the sun is a square, the glow around it goes in square steps
+    vec2 q0 = abs(vec2(dot(d, side), dot(d, up)));
+    float sq = s > 0.0 ? max(q0.x, q0.y) : 9.0;
+    float glow = floor(clamp(1.0 - sq / 0.62, 0.0, 1.0) * 9.0) / 9.0;
+    col += sun_color.rgb * (pow(s, 6.0) * 0.10 + glow * glow * glow * 0.42);
     float a = atan(dot(d, up), dot(d, side));
     float ray = 0.5 + 0.5 * sin(a * 11.0 + time.x * 0.10) * sin(a * 7.0 - time.x * 0.07);
     col += sun_color.rgb * ray * pow(s, 14.0) * 0.22 * sky_extra.w;
-    float z = sky_extra.z;
-    col = mix(col, sun_color.rgb * 1.15 + 0.12, smoothstep(z, z + 0.0006, s));
+    float z = sqrt(max(1.0 - sky_extra.z * sky_extra.z, 0.0)) * 1.12;
+    // the moon has dark squares on it
+    vec2 mq = floor(vec2(dot(d, side), dot(d, up)) / max(z, 0.001) * 4.0);
+    float spot = step(0.70, hash21(mq + 11.0)) * 0.22 * step(0.01, sky_extra.x);
+    col = mix(col, (sun_color.rgb * 1.15 + 0.12) * (1.0 - spot), sky_extra.z < 1.0 ? smoothstep(z, z - 0.0015, sq) : 0.0);
     if (sky_extra.x > 0.0) {
         vec2 q = d.xz / (h + 0.35) * 70.0;
         vec2 g = floor(q);
         float r = hash21(g);
-        float dotp = smoothstep(0.42, 0.0, length(fract(q) - 0.5));
+        vec2 e = abs(fract(q) - 0.5);
+        float dotp = step(max(e.x, e.y), 0.16 + 0.14 * fract(r * 57.0));
         col += vec3(step(0.965, r)) * dotp * sky_extra.x * smoothstep(0.03, 0.25, h) * (0.65 + 0.35 * sin(time.x * 2.0 + r * 90.0));
     }
     if (sky_extra.y < 0.0) { // searchlights of the night city

@@ -6,7 +6,7 @@ function M.hex(s, a) return vmath.vector4(tonumber(s:sub(1, 2), 16) / 255, tonum
 function M.dress(look)
 	local p = db.by.paint[look.paint or "stock"]
 	local t = db.by.trail[look.trail or "stock"]
-	return { driver = look.driver, kart = look.kart, levels = look.levels, paint1 = p and p.a and M.hex(p.a) or nil, paint2 = p and p.b and M.hex(p.b) or nil,
+	return { driver = look.driver, kart = look.kart, levels = look.levels, build = look.build, paint1 = p and p.a and M.hex(p.a) or nil, paint2 = p and p.b and M.hex(p.b) or nil,
 		trail = t and t.c and (t.c == "rainbow" and "rainbow" or M.hex(t.c)) or nil }
 end
 return M

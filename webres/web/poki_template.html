@@ -64,7 +64,8 @@
                 user-select: none;
             }
         </style>
-        <script defer src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js" onload="poki_sdk_loaded()"></script>
+        <link rel="preload" href="dmloader.js" as="script">
+        <script>/*kart-load*/</script>
         <script>
             if (typeof globalThis === 'undefined') {
                 window.globalThis = window;
@@ -121,7 +122,11 @@
             if (window.location.href.startsWith("file://")) {
                 if (runningFromFileWarning) runningFromFileWarning.style.display = "block";
             } else {
-                EngineLoader.load("canvas", "{{exe-name}}");
+                kartOpen("portal"); // Poki itself says when to begin: runFunc below
+                kartStart(function () { // no connection: once more from the start
+                    try { if (sessionStorage.kartAgain) return; sessionStorage.kartAgain = 1; } catch (e) { return; }
+                    setTimeout(function () { location.reload(); }, 3000);
+                });
                 if (runningFromFileWarning && runningFromFileWarning.parentNode) {
                     runningFromFileWarning.parentNode.removeChild(runningFromFileWarning);
                 }

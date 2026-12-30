@@ -1,5 +1,6 @@
 """Cycles pictures of the vertex coloured models: previews, icons, store art."""
 import math
+import os
 
 import bpy
 import numpy as np
@@ -119,7 +120,7 @@ def scene(w, h, samples=48, sky=((0.35, 0.62, 1.0), (1.0, 0.98, 0.95)), sun=(-0.
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
     sc.render.threads_mode = "FIXED"
-    sc.render.threads = 10
+    sc.render.threads = int(os.environ.get("KART_THREADS", 10))
     sc.cycles.samples = samples
     sc.cycles.use_denoising = True
     sc.cycles.max_bounces = 5

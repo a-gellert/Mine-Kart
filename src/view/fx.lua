@@ -65,13 +65,11 @@ function M.kart(view, theme)
 	local id = factory.create("/fx#kart")
 	go.set_parent(id, view.root.id)
 	local self = setmetatable({ id = id, view = view, on = {}, jets = {}, theme = theme, jet = 0, icy = 0, bub = 0, cld = 0, rock = 0 }, K)
-	local e = view.geo.engine
-	local lv = view.look.levels and view.look.levels.engine or 0
 	for i = 1, 2 do
 		local o = models.new("jet")
 		go.set_parent(o.id, view.ch.id)
 		local s = i == 1 and 1 or -1
-		self.jets[i] = { o = o, x = s * 0.20, y = e[1] + (lv > 4 and 0.18 or lv > 0 and 0.12 or 0.05), z = e[2] - (lv > 0 and 0.38 or 0.22) }
+		self.jets[i] = { o = o, x = s * 0.11, y = 0.30, z = -1.32 } -- the pipe of the frame
 		go.set_position(v3(self.jets[i].x, self.jets[i].y, self.jets[i].z), o.id)
 		msg.post(o.url, "disable")
 	end
@@ -133,7 +131,7 @@ function K:update(race, k, dt, near)
 		end
 	elseif self.lit then self.lit = false for _, j in ipairs(self.jets) do msg.post(j.o.url, "disable") end end
 	-- ribbons behind the rear wheels
-	local rear = view.geo.rear
+	local rear = view.geo.wheels.rear
 	local s = view.SCALE
 	local on = (k.drift ~= 0 and k.tier > 0 and M.TIER[k.tier]) or (power > 0 and c) or nil
 	if k.resp > 0 or not k.ground and k.hop then on = nil end
@@ -162,10 +160,10 @@ function K:update(race, k, dt, near)
 	if o then go.set_scale(v3(1.05 * q, 1.05 * q, 1.15 * q), o.id) end
 end
 
+-- What hangs on the kart goes away together with it: an object taken off in the same frame would be deleted all the same,
+-- so it must not get back to the stock.
 function K:delete()
-	for _, m in ipairs({ "bubble", "ice", "cloud", "rocket" }) do
-		if self[m] then go.set_parent(self[m].id, nil) models.give(self[m]) end
-	end
+	for _, m in ipairs({ "bubble", "ice", "cloud", "rocket" }) do self[m] = nil end
 end
 
 function M.update(dt, t)

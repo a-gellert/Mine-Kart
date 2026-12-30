@@ -1,13 +1,14 @@
+# Чего в игре нет, того нет и в движке: физика, карты тайлов, запись видео, WAV, распаковка BasisU.
 platforms:
   wasm-web:
     context:
-      excludeLibs: [record, profile, profilerext, profiler_remotery, profiler_js, font_richtext, record_script]
-      excludeSymbols: [ResourceTypeTileMap, ComponentTypeTileMap, ScriptLibTileMap, ProfilerBasic, ProfilerRemotery, ProfilerJS, ScriptRecord]
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold, record, record_script, profile, profilerext, profiler_remotery, profiler_js, graphics_transcoder_basisu, basis_transcoder, font_richtext, decoder_wav]
+      excludeSymbols: [ScriptBullet3DExt, ScriptBox2DExt, ResourceTypeTileMap, ComponentTypeTileMap, ScriptLibTileMap, ProfilerBasic, ProfilerRemotery, ProfilerJS, ScriptTypesExt, ScriptRecord, AudioDecoderWav, ResourceTypeWav]
       symbols: []
-      libs: [profile_null, profilerext_null, font_richtext_null]
+      libs: [physics_null, profile_null, profilerext_null, graphics_transcoder_null, font_richtext_null]
   wasm_pthread-web:
     context:
-      excludeLibs: [record, profile, profilerext, profiler_remotery, profiler_js, font_richtext, record_script]
-      excludeSymbols: [ResourceTypeTileMap, ComponentTypeTileMap, ScriptLibTileMap, ProfilerBasic, ProfilerRemotery, ProfilerJS, ScriptRecord]
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold, record, record_script, profile, profilerext, profiler_remotery, profiler_js, graphics_transcoder_basisu, basis_transcoder, font_richtext, decoder_wav]
+      excludeSymbols: [ScriptBullet3DExt, ScriptBox2DExt, ResourceTypeTileMap, ComponentTypeTileMap, ScriptLibTileMap, ProfilerBasic, ProfilerRemotery, ProfilerJS, ScriptTypesExt, ScriptRecord, AudioDecoderWav, ResourceTypeWav]
       symbols: []
-      libs: [profile_null, profilerext_null, font_richtext_null]
+      libs: [physics_null, profile_null, profilerext_null, graphics_transcoder_null, font_richtext_null]

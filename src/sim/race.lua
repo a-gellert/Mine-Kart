@@ -5,6 +5,7 @@ local rng = require("src.sim.rng")
 local karts_db = require("src.data.karts_db")
 local items = require("src.sim.items")
 local ai = require("src.sim.ai")
+local B = require("src.sim.build")
 
 local M = {}
 M.__index = M
@@ -15,6 +16,7 @@ local GRAVITY, GLIDE = 26, 6.5
 local RADIUS = 0.95
 local TIERS = { 0.72, 1.65, 2.80 }
 local TIER_BOOST = { 0.65, 1.15, 1.9 }
+local LOSS = { flip = 7, spin = 4, freeze = 2 } -- blocks that fall off after a hit
 M.TIERS = TIERS
 M.COUNT = 3.6 -- seconds before GO
 
@@ -22,12 +24,12 @@ local function clamp(v, a, b) return v < a and a or v > b and b or v end
 local function wrap(a) return (a + pi) % (2 * pi) - pi end
 M.wrap = wrap
 
---- opt: track (sim.track), racers = { { driver, kart, levels, human, skill, assist } }, laps, base (m/s), seed, items (false = none), level 0..1
+--- opt: track (sim.track), racers = { { driver, kart, levels, build, human, skill, assist } }, laps, base (m/s), seed, items (false = none), level 0..1
 function M.new(opt)
 	local t = opt.track
 	local self = setmetatable({
 		track = t, laps = opt.laps or 3, base = opt.base or 29, rnd = rng.new(opt.seed or 1), level = opt.level or 0.5,
-		time = 0, count = M.COUNT, phase = "count", karts = {}, order = {}, ents = {}, ev = {}, tick = 0, finished = 0, no_items = opt.items == false, kind = opt.kind,
+		brnd = rng.new((opt.seed or 1) + 77), time = 0, count = M.COUNT, phase = "count", karts = {}, order = {}, ents = {}, ev = {}, tick = 0, finished = 0, no_items = opt.items == false, kind = opt.kind,
 	}, M)
 	local L = t.length
 	for n, r in ipairs(opt.racers) do
@@ -38,7 +40,7 @@ function M.new(opt)
 		local x, y, z, yaw, i = t:point(1, s, u)
 		local k = {
 			n = n, driver = r.driver, kart = r.kart, human = r.human, skill = r.skill or 0.5, assist = r.assist or 0, name = r.name,
-			ph = karts_db.physics(r.kart, r.levels, self.base), levels = r.levels or {},
+			levels = r.levels or {}, b = B.new(r.kart, r.build and B.decode(r.kart, r.build) or B.stock(r.kart)),
 			road = 1, i = i, s = s, u = u, x = x, y = y, z = z, yaw = yaw, ox = x, oy = y, oz = z, oyaw = yaw,
 			v = 0, vy = 0, px = 0, pz = 0, gv = 0, ground = true, air = 0, st = 0, slip = 0, oslip = 0,
 			lap = -1, prog = s, dist = s - L, place = n, coins = 0, best = nil, laps = {}, lap_t = 0,
@@ -47,11 +49,14 @@ function M.new(opt)
 			inp = { steer = 0, gas = false, brake = false, drift = false, item = false, back = false },
 			stat = { hits = 0, taken = 0, drifts = 0, boosts = 0, tricks = 0, coins = 0, items = 0, falls = 0, top = 0 },
 		}
+		self:refit(k)
 		self.karts[n] = k
 		self.order[n] = k
 		if k.human then self.me = k end
 	end
+	self.seed = opt.seed
 	items.setup(self)
+	items.loot(self, 4)
 	return self
 end
 
@@ -63,6 +68,33 @@ function M:drain()
 	local e = self.ev
 	self.ev = {}
 	return e
+end
+
+-- ------------------------------------------------------------------- blocks
+--- The numbers of a kart follow the blocks that are still on it.
+function M:refit(k)
+	local e = k.b.eff
+	local ph = karts_db.physics(k.kart, k.levels, self.base, B.more(k.kart, e))
+	ph.armor, ph.bounce, ph.ram, ph.magnet, ph.glide = e.armor, e.bounce, e.ram, e.magnet, e.glide
+	k.ph = ph
+end
+
+--- About n blocks fall off on the side where (wx, wz), a direction in the world, points to.
+function M:smash(k, n, wx, wz)
+	local c, s = cos(k.yaw), sin(k.yaw)
+	local d = max(0.01, sqrt(wx * wx + wz * wz))
+	local list = B.smash(k.b, n, (wx * c - wz * s) / d, (wx * s + wz * c) / d, self.brnd)
+	if #list == 0 then return end
+	self:refit(k)
+	k.stat.lost = (k.stat.lost or 0) + #list
+	self:emit("break", k, list)
+	for _, q in ipairs(list) do
+		if q[2] == "dynamite" then items.explode(self, k.x, k.y, k.z, 6.5, k) break end
+	end
+end
+
+function M:rebuild(k)
+	if B.restore(k.b) then self:refit(k) self:emit("rebuild", k) end
 end
 
 -- ------------------------------------------------------------------- what happens to a kart
@@ -98,6 +130,7 @@ function M:hit(k, kind, by, src)
 		k.v = k.v * 0.25
 		k.vy, k.ground = 8.5, false
 	else k.stun = 1.7 k.v = k.v * 0.5 end
+	k.stun = k.stun * (1.12 - 0.30 * k.ph.armor)
 	k.stun0 = k.stun
 	k.inv = k.stun + (k.human and 2.2 or 1.3)
 	local lost = min(3, k.coins)
@@ -105,6 +138,8 @@ function M:hit(k, kind, by, src)
 	k.stat.taken = k.stat.taken + 1
 	if by and by ~= k then by.stat.hits = by.stat.hits + 1 end
 	self:emit("hit", k, kind, by, src)
+	local a = self.brnd:next() * 2 * pi
+	if by and by ~= k and (src == "ram" or src == "shock") then self:smash(k, LOSS[kind], by.x - k.x, by.z - k.z) else self:smash(k, LOSS[kind], sin(a), cos(a)) end
 	if lost > 0 then self:emit("lose_coins", k, lost) end
 	return true
 end
@@ -272,7 +307,10 @@ local function wall(self, k, r, a, b, f, lim, side)
 		k.bumped = self.time
 		self:emit("bump", k, out, side)
 	end
-	if out > 9 then stop_drift(k) end
+	if out > 9 then
+		stop_drift(k)
+		if self.time - (k.dented or -9) > 1 then k.dented = self.time self:smash(k, 1, rx * side, rz * side) end
+	end
 end
 
 local function move(self, k)
@@ -340,7 +378,7 @@ local function move(self, k)
 	else
 		k.air = k.air + DT
 		local g = GRAVITY
-		if k.glide and k.vy < 3 then g = GLIDE end
+		if k.glide and k.vy < 3 then g = GLIDE * (1 - 0.25 * k.ph.glide) end
 		k.vy = k.vy - g * DT
 		if k.glide then k.vy = max(k.vy, -5.5) end
 		k.y = k.y + k.vy * DT
@@ -391,6 +429,7 @@ local function track_progress(self, k)
 				k.place = self.finished
 				self:emit("finish", k, k.place)
 			else self:emit("lap", k, k.lap + 1, lt) end
+			self:rebuild(k)
 		end
 	elseif d > L * 0.5 then k.lap = k.lap - 1 end
 	k.prog = p
@@ -476,16 +515,21 @@ local function collide(self)
 					local rel = (sin(a.yaw) * a.v + a.px - sin(b.yaw) * b.v - b.px) * nx + (cos(a.yaw) * a.v + a.pz - cos(b.yaw) * b.v - b.pz) * nz
 					if rel > 0 then
 						local p = min(9, 2.2 + rel * 0.75)
+						local pa, pb = p * (1 + 0.8 * b.ph.bounce) * (1 - 0.4 * a.ph.bounce), p * (1 + 0.8 * a.ph.bounce) * (1 - 0.4 * b.ph.bounce) -- slime
 						-- sideways: a push; from behind: the front one is pushed, the back one loses speed
 						local fa = sin(a.yaw) * nx + cos(a.yaw) * nz
 						local fb = sin(b.yaw) * nx + cos(b.yaw) * nz
-						a.px, a.pz = a.px - nx * p * ka * (1 - abs(fa) * 0.6), a.pz - nz * p * ka * (1 - abs(fa) * 0.6)
-						b.px, b.pz = b.px + nx * p * kb * (1 - abs(fb) * 0.6), b.pz + nz * p * kb * (1 - abs(fb) * 0.6)
+						a.px, a.pz = a.px - nx * pa * ka * (1 - abs(fa) * 0.6), a.pz - nz * pa * ka * (1 - abs(fa) * 0.6)
+						b.px, b.pz = b.px + nx * pb * kb * (1 - abs(fb) * 0.6), b.pz + nz * pb * kb * (1 - abs(fb) * 0.6)
 						a.v = a.v - rel * fa * ka * 0.5
 						b.v = b.v + rel * fb * kb * 0.5
 						if self.time - (a.touched or -9) > 0.3 then
 							a.touched = self.time
 							self:emit("touch", a, rel, b)
+							if rel > 3 then -- obsidian knocks blocks off the others
+								if a.ph.ram > 0.15 and b.inv <= 0 then self:smash(b, a.ph.ram > 0.5 and 2 or 1, -nx, -nz) end
+								if b.ph.ram > 0.15 and a.inv <= 0 then self:smash(a, b.ph.ram > 0.5 and 2 or 1, nx, nz) end
+							end
 						end
 					end
 				end

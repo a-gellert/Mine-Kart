@@ -5,6 +5,7 @@ import random
 from mathutils import Vector, noise as mnoise
 
 import props as PR
+from blk import jtree, canopy, bigleaf, vine_clump, fernpalm, mountain, wall_piece, ruin_wall, torch  # noqa: E402,F401
 from geo import *  # noqa: F403
 
 STONE = (rgb("a39a7c"), rgb("bcb08a"), rgb("8a8268"), rgb("cfc29a"))
@@ -54,18 +55,6 @@ def leaf(g, base, yaw, L, w, up, col, m=5, ragged=0.0, rnd=None):
     return g
 
 
-def bigleaf(seed=1, size=2.6, n=6):
-    """A plant of huge leaves near the ground."""
-    rnd = random.Random(seed)
-    g = Geo()
-    cols = [(LEAF[0], LEAF[1]), (rgb("14663a"), rgb("5cc23e")), (LEAF[1], LEAF[2])]
-    for j in range(n):
-        a = 2 * math.pi * j / n + rnd.uniform(-0.3, 0.3)
-        L = size * rnd.uniform(0.7, 1.15)
-        leaf(g, V(0, 0.2, 0), a, L, size * 0.24 * rnd.uniform(0.8, 1.2), rnd.uniform(0.7, 1.5), cols[rnd.randrange(3)], 4, 0.22 if seed % 2 else 0.0)
-    return g
-
-
 def flower(seed=1, c=rgb("ff4a6e")):
     """A giant tropical flower on a tuft."""
     rnd = random.Random(seed)
@@ -74,83 +63,6 @@ def flower(seed=1, c=rgb("ff4a6e")):
         a = i * math.pi / 3
         leaf(g, V(0, 1.0, 0), a, 1.15, 0.42, 0.7, (mul(c, 0.8), mul(c, 1.2)), 3)
     g += ellipsoid((0, 1.3, 0), (0.28, 0.22, 0.28), 8, 5, FLAME2, GLOW)
-    return g
-
-
-def jtree(h=16.0, seed=1):
-    """Huge rain forest tree: buttress roots, a crooked trunk, a flat wide crown, vines."""
-    rnd = random.Random(seed)
-    g = Geo()
-    k = 6
-    lean = rnd.uniform(-1.6, 1.6)
-    pts = [V(lean * (i / k) ** 2 + 0.3 * math.sin(i * 1.9 + seed), h * i / k, 0.3 * math.cos(i * 1.3 + seed)) for i in range(k + 1)]
-    rad = [1.25 - 0.75 * (i / k) + (0.6 if i == 0 else 0) for i in range(k + 1)]
-    t = loft([ring(p.x, p.y - (0.6 if i == 0 else 0), p.z, r, r, 6) for i, (p, r) in enumerate(zip(pts, rad))], BARK[0])
-    g += PR.grad(t, 0, BARK[0], h, BARK[1])
-    for i in range(5):
-        a = i * 1.256 + rnd.random()
-        dx, dz = math.sin(a), math.cos(a)
-        g += tube([(dx * 0.7, 2.6, dz * 0.7), (dx * 1.8, 0.8, dz * 1.8), (dx * 3.3, -0.3, dz * 3.3)], [0.45, 0.34, 0.12], 5, mul(BARK[0], 1.15), caps=False)
-    top = pts[-1]
-    crowns = [(top.x, top.y + 0.6, top.z, 5.6)]
-    for i in range(4):
-        a = i * 1.57 + rnd.random()
-        r = rnd.uniform(3.0, 4.0)
-        c = (top.x + math.sin(a) * 4.8, top.y - rnd.uniform(0.3, 2.2), top.z + math.cos(a) * 4.8, r)
-        crowns.append(c)
-        g += tube([tuple(pts[-2]), (c[0], c[1] - r * 0.3, c[2])], [0.42, 0.18], 5, BARK[0], caps=False)
-    for q, (x, y, z, r) in enumerate(crowns):
-        e = ellipsoid((x, y, z), (r, r * 0.48, r), 8, 5)
-        o = Vector((seed * 2.1, q * 3.7, 0))
-        e.v = [v + (v - V(x, y, z)) * (0.5 * mnoise.noise(v * 0.55 + o)) for v in e.v]
-        g += PR.grad(e, y - r * 0.5, LEAF[0], y + r * 0.55, LEAF[2] if q % 2 == 0 else LEAF[1])
-        for j in range(1 if q else 2):  # vines that hang from the crown
-            a = rnd.random() * 6.28
-            vx, vz = x + math.sin(a) * r * 0.75, z + math.cos(a) * r * 0.75
-            L = rnd.uniform(3.0, min(7.0, y - 5.0 if y > 8 else 3.0))
-            g += tube([(vx, y - 1.0, vz), (vx + 0.25, y - 1.0 - L * 0.5, vz), (vx, y - 1.0 - L, vz + 0.2)], 0.07, 3, MOSS[2], caps=False)
-            for i in range(2):
-                p = V(vx + 0.1, y - 1.6 - L * i / 3.2, vz)
-                leaf(g, p, a + i * 2.1, 0.8, 0.28, 0.2, (LEAF[1], LEAF[2]), 1)
-    return g
-
-
-def canopy(seed=1, h=10.0):
-    """Cheap tree for the thick forest behind."""
-    rnd = random.Random(seed)
-    g = tube([(0, -0.5, 0), (0, h * 0.6, 0)], [0.55, 0.3], 5, BARK[0], caps=False)
-    for i in range(4):
-        x, z = (0, 0) if i == 0 else (math.sin(i * 2.1) * 2.6, math.cos(i * 2.1) * 2.6)
-        y = h * (0.85 if i == 0 else 0.66) + rnd.uniform(-0.6, 0.6)
-        r = 3.6 if i == 0 else 2.8
-        e = ellipsoid((x, y, z), (r, r * 0.8, r), 7, 4)
-        o = Vector((seed * 4.1, i * 1.3, 0))
-        e.v = [v + (v - V(x, y, z)) * (0.45 * mnoise.noise(v * 0.7 + o)) for v in e.v]
-        g += PR.grad(e, y - r * 0.7, rgb("0b4a34"), y + r * 0.8, LEAF[1] if seed % 2 else rgb("6fae3a"))
-    return g
-
-
-def vine_clump(seed=1):
-    rnd = random.Random(seed)
-    g = Geo()
-    for i in range(10):
-        a = rnd.random() * 6.28
-        r = rnd.uniform(0.2, 1.4)
-        leaf(g, V(math.sin(a) * r, 0.1, math.cos(a) * r), a, rnd.uniform(0.7, 1.4), 0.3, rnd.uniform(0.8, 1.6), (LEAF[1], LEAF[2]), 3)
-    return g
-
-
-def fernpalm(h=7.0, seed=1):
-    """Tree fern: a thin trunk and a fan of long ragged fronds."""
-    rnd = random.Random(seed)
-    g = Geo()
-    lean = rnd.uniform(-1.2, 1.2)
-    pts = [V(lean * (i / 5) ** 2, h * i / 5, 0) for i in range(6)]
-    g += PR.grad(loft([ring(p.x, p.y - (0.5 if i == 0 else 0), p.z, 0.34 - 0.03 * i, 0.34 - 0.03 * i, 6) for i, p in enumerate(pts)], BARK[0]), 0, BARK[0], h, BARK[1])
-    for j in range(9):
-        a = j * 0.698 + rnd.uniform(-0.2, 0.2)
-        leaf(g, pts[-1], a, rnd.uniform(3.2, 4.4), 0.85, rnd.uniform(0.45, 0.95), (LEAF[1], rgb("b4e044")), 7, 0.4)
-    g += ellipsoid((pts[-1].x, h + 0.2, 0), (0.55, 0.45, 0.55), 7, 4, rgb("c9822e"))
     return g
 
 
@@ -187,39 +99,6 @@ def fallen(seed=1):
     return g
 
 
-def wall_piece(seed=1, L=3.0, h=0.9, moss=0.25):
-    """Barrier of old blocks along Z."""
-    rnd = random.Random(seed)
-    g = Geo()
-    z = -L / 2
-    for i in range(2):
-        d = L / 2
-        hh = h * rnd.uniform(0.8, 1.3)
-        g += block((rnd.uniform(-0.05, 0.05), hh / 2 - 0.2, z + d / 2), (0.75, hh + 0.2, d - 0.16), stone_color(rnd, moss))
-        z += d
-    if seed % 2:
-        g += ellipsoid((0, h * 1.05, rnd.uniform(-0.8, 0.8)), (0.5, 0.2, 0.8), 6, 3, MOSS[1])
-    return g
-
-
-def ruin_wall(seed=1, L=4.0, h=3.6):
-    rnd = random.Random(seed)
-    g = Geo()
-    rows = 3
-    for j in range(rows):
-        n = 2
-        hh = h / rows
-        for i in range(n):
-            if j == rows - 1 and rnd.random() < 0.45:
-                continue
-            g += block((0, hh * (j + 0.5) - 0.1, -L / 2 + L * (i + 0.5) / n + (0.3 if j % 2 else -0.3)), (1.1 - j * 0.08, hh - 0.08, L / n - 0.1), stone_color(rnd, 0.18))
-    for i in range(3):
-        z = rnd.uniform(-L / 2, L / 2)
-        g += tube([(-0.62, h * rnd.uniform(0.7, 1.0), z), (-0.66, h * 0.3, z + 0.3)], 0.07, 3, MOSS[2], caps=False)
-        leaf(g, V(-0.6, h * rnd.uniform(0.3, 0.7), z), -math.pi / 2, 0.9, 0.35, 0.3, (LEAF[1], LEAF[2]), 3)
-    return g
-
-
 def arch(half=7.0, h=7.6, seed=1):
     """Broken stone arch over a road that runs along Z."""
     rnd = random.Random(seed)
@@ -239,15 +118,6 @@ def arch(half=7.0, h=7.6, seed=1):
             leaf(g, V(x + 0.2, h - L, 0.9), rnd.random() * 6, 0.6, 0.24, 0.1, (LEAF[1], LEAF[2]), 2)
     g += block((0, h + 0.75, 1.15), (1.5, 1.0, 0.25), rgb("3fe0c0"))
     g.f[-6:] = [(i, c, GLOW) for i, c, _ in g.f[-6:]]
-    return g
-
-
-def torch(h=2.4):
-    g = lathe([(0.34, -0.3), (0.26, 0.2), (0.2, h - 0.3), (0.45, h), (0.5, h + 0.18)], 8, STONE[2], cap1=True)
-    g += lathe([(0.3, h + 0.15), (0.46, h + 0.5), (0.3, h + 0.95), (0.1, h + 1.3), (0.0, h + 1.55)], 7, FLAME, GLOW)
-    for i in range(2):
-        a = i * 3.1
-        g += cone((math.sin(a) * 0.3, h + 0.3, math.cos(a) * 0.3), (math.sin(a) * 0.42, h + 1.0, math.cos(a) * 0.42), 0.14, 5, FLAME2, GLOW)
     return g
 
 
@@ -471,20 +341,6 @@ def cliffwall(w=26.0, h=20.0, seed=1):
 
 
 # ------------------------------------------------------------------ far away
-def mountain(r=80, h=60, seed=1, c=(rgb("1f6a55"), rgb("5fa06a"))):
-    n = 16
-    rings = []
-    o = Vector((seed * 3.7, 0, seed))
-    for k, (q, y) in enumerate(((1.0, -4), (0.78, h * 0.25), (0.55, h * 0.55), (0.34, h * 0.8), (0.14, h * 0.96), (0.0, h))):
-        rg = []
-        for i in range(n):
-            a = 2 * math.pi * i / n
-            f = 1 + 0.4 * mnoise.noise(Vector((math.sin(a) * 1.7, k * 0.4, math.cos(a) * 1.7)) + o)
-            rg.append(V(math.sin(a) * r * q * f, y * (0.85 + 0.3 * f) if k > 1 else y, math.cos(a) * r * q * f))
-        rings.append(rg)
-    return PR.grad(loft(rings, c[0]), 0, c[0], h, c[1])
-
-
 def far_temple(w=60, lh=8, layers=5):
     g = Geo()
     for k in range(layers):

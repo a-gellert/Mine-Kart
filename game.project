@@ -37,7 +37,7 @@ max_count = 1024
 split_meshes = 1
 
 [mesh]
-max_count = 32
+max_count = 160
 
 [sound]
 max_component_count = 128

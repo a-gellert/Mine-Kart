@@ -1,4 +1,58 @@
 images {
+  image: "/art/ui/icons/b_cloud.png"
+}
+images {
+  image: "/art/ui/icons/b_diamond.png"
+}
+images {
+  image: "/art/ui/icons/b_dynamite.png"
+}
+images {
+  image: "/art/ui/icons/b_glass.png"
+}
+images {
+  image: "/art/ui/icons/b_glow.png"
+}
+images {
+  image: "/art/ui/icons/b_gold.png"
+}
+images {
+  image: "/art/ui/icons/b_ice.png"
+}
+images {
+  image: "/art/ui/icons/b_iron.png"
+}
+images {
+  image: "/art/ui/icons/b_magnet.png"
+}
+images {
+  image: "/art/ui/icons/b_motor.png"
+}
+images {
+  image: "/art/ui/icons/b_obsidian.png"
+}
+images {
+  image: "/art/ui/icons/b_panel.png"
+}
+images {
+  image: "/art/ui/icons/b_piston.png"
+}
+images {
+  image: "/art/ui/icons/b_rubber.png"
+}
+images {
+  image: "/art/ui/icons/b_slime.png"
+}
+images {
+  image: "/art/ui/icons/b_spark.png"
+}
+images {
+  image: "/art/ui/icons/b_stone.png"
+}
+images {
+  image: "/art/ui/icons/b_wood.png"
+}
+images {
   image: "/art/ui/icons/d_bull.png"
 }
 images {

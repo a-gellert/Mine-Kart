@@ -5,7 +5,7 @@
   python -B tools/kart/tracks.py
 
 - app/tracks/<id>.collection: трасса и её музыка. Коллекции, кроме первой (beach), собираются в отдельные
-  пакеты packs/<id>.zip и докачиваются, когда нужны (src/view/packs.lua, tools/kart/build.py);
+  пакеты packs/<id>.z и докачиваются, когда нужны (src/view/packs.lua, tools/kart/build.py);
 - app/tracks.go: загрузчики этих коллекций и небо;
 - src/data/tracks.lua: геометрия для правил гонки.
 """

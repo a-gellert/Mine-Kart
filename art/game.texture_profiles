@@ -1,14 +1,14 @@
 path_settings {
-  path: "/art/textures/**"
+  path: "/art/textures/t_waves.png"
   profile: "tiles"
+}
+path_settings {
+  path: "/art/textures/**"
+  profile: "pixels"
 }
 path_settings {
   path: "/art/tracks/**"
   profile: "maps"
-}
-path_settings {
-  path: "/art/ui/icons.atlas"
-  profile: "icons"
 }
 path_settings {
   path: "**"
@@ -19,9 +19,22 @@ profiles {
   platforms {
     os: OS_ID_GENERIC
     formats {
+      format: TEXTURE_FORMAT_RGBA
+      compressor: "Uncompressed"
+      compressor_preset: "UNCOMPRESSED"
+    }
+    mipmaps: true
+    max_texture_size: 256
+  }
+}
+profiles {
+  name: "pixels"
+  platforms {
+    os: OS_ID_GENERIC
+    formats {
       format: TEXTURE_FORMAT_RGB
-      compressor: "BasisU"
-      compressor_preset: "BASISU_MEDIUM"
+      compressor: "Uncompressed"
+      compressor_preset: "UNCOMPRESSED"
     }
     mipmaps: true
   }
@@ -46,18 +59,6 @@ profiles {
       format: TEXTURE_FORMAT_RGBA
       compressor: "Uncompressed"
       compressor_preset: "UNCOMPRESSED"
-    }
-    mipmaps: false
-  }
-}
-profiles {
-  name: "icons"
-  platforms {
-    os: OS_ID_GENERIC
-    formats {
-      format: TEXTURE_FORMAT_RGBA
-      compressor: "BasisU"
-      compressor_preset: "BASISU_HIGH"
     }
     mipmaps: false
   }

@@ -1,22 +1,26 @@
 ## Title
-Turbo Paws: Kart Racing
+Turbo Paws: Block Kart Racing
 
 ## Short
-Race karts with wild animals: drifts, rockets, coconuts, 6 tracks and 5 cups
+Build a kart out of blocks and race it: drifts, rockets, 6 tracks and 5 cups
 
 ## SEO
-3D kart racing. Eight animal drivers, each with a special move. Drift sparks, items on the track, engine and tire upgrades, cups, quick races and time trials. Works on desktop and phone.
+Race karts you build yourself. The workshop has 19 kinds of blocks: planks, motors, slime, dynamite. Drift sparks, items on the track, eight animal drivers, cups and time trials. Works on desktop and phone.
 
 ## Description
-The fox sets the road on fire behind him. The frog jumps and throws aside everyone around. The panda rolls up into a ball. And you sit at the wheel, choosing who gets the coconut.
+Karts here are built out of blocks. Add a motor and nobody catches you on the straight. Cover yourself in stone and you are hard to push, but slow to get going. Stick dynamite on the back and let them try to ram you.
 
-Eight karts, three laps. Rainbow boxes stand on the road: drive through one and you get an item. It may be a boost, a puddle of slime, a crab that chases a rival by itself, or a rocket if you are stuck in last place.
+The workshop has 19 kinds of blocks, and one kart holds 110 of them. Slime bounces rivals off, a magnet pulls coins in, a cloud keeps you in the air longer after a ramp. If you don't feel like starting from scratch, take a ready buggy, a bathtub on wheels or a flying saucer and rebuild it.
+
+In the race rockets and coconuts come at you. A hit knocks blocks off onto the road, and on the next lap your kart is whole again. Blocks for the workshop lie right on the track, so grab them.
+
+Animals do the driving. The fox sets the road on fire behind him, the frog jumps and throws aside everyone around, the panda rolls up into a ball.
 
 Hold the drift in bends. Blue sparks fly from the wheels first, then orange, then pink. The longer you hold, the harder the kick. Ramps let you do tricks, and a trick gives a boost too.
 
 There are six tracks: a shark bay, a jungle temple, a valley of sweets, a snowy peak, a lava mine and a city at night. In the later cups some tracks are mirrored, so a bend you know turns out to be on the other side.
 
-Races pay coins. Spend them on karts and drivers, paint the body, change the wheel trail and upgrade the engine, acceleration, tires and turbo. Yes, the flying saucer is for sale.
+Races pay coins. Spend them on blocks, karts and drivers, paint the body, change the wheel trail and upgrade the engine, acceleration, tires and turbo.
 
 To test yourself, pick a time trial. The ghost of your best run will be on the track.
 
@@ -25,7 +29,9 @@ Desktop. Arrows or WASD: steer and gas. Space or Shift: drift in bends, tricks o
 
 Phone. The kart drives itself. Steering arrows are on the left, or switch them to a stick. Drift, item and brake are on the right. There is a left-handed layout in the settings.
 
+In the workshop: click to place a block, right click to take it off, drag to turn the kart. On a phone tap to place blocks and use the “Remove” button to take them off.
+
 Press gas on the count of one and your kart shoots off the line first.
 
 ## Keywords
-kart, racing, drift, animals, cars, tracks, items, 3d, cup, turbo, upgrade
+kart, racing, blocks, build, voxel, drift, animals, cars, tracks, items, 3d, cup, turbo, upgrade

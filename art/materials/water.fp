@@ -26,8 +26,9 @@ uniform fs_uniforms
 
 void main()
 {
-    highp vec2 uv = var_pos.xz;
-    highp float t = time.x;
+    // everything is counted for the middle of a square of 1/4 m, far away the squares melt
+    highp vec2 uv = mix((floor(var_pos.xz * 4.0) + 0.5) / 4.0, var_pos.xz, smoothstep(60.0, 160.0, length(var_eye - var_pos)));
+    highp float t = floor(time.x * 12.0) / 12.0;
     vec4 a = texture(waves, uv * 0.045 + vec2(t * 0.011, t * 0.017));
     vec4 b = texture(waves, uv * 0.11 - vec2(t * 0.022, t * 0.009));
     vec2 s = (a.rg + b.rg - 1.0);
