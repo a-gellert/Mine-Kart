@@ -120,17 +120,66 @@ end
 
 local function racing() return app.screen == "race" and not app.popup and not app.gate end
 
-local KEYS = {}
-for _, n in ipairs({ "gas", "brake", "left", "right", "drift", "item", "back" }) do KEYS[hash(n)] = n end
+-- What a key means: alone all of them are his, two players share the keyboard.
+local function keys(list)
+	local out = {}
+	for what, all in pairs(list) do for id in all:gmatch("%S+") do out[hash("k_" .. id)] = what end end
+	return out
+end
+local ALONE = keys({ gas = "w up", brake = "s down", left = "a left", right = "d right", drift = "space lshift rshift", item = "e f x lctrl rctrl", back = "q c" })
+local SHARED = {
+	keys({ gas = "w", brake = "s", left = "a", right = "d", drift = "space", item = "e f", back = "q" }),
+	keys({ gas = "up", brake = "down", left = "left", right = "right", drift = "enter kp_enter kp_0", item = "l period kp_1", back = "k kp_2" }),
+}
+SHARED[2][hash("enter")] = "drift"
+local PAD = { [hash("gp_gas")] = "gas", [hash("gp_brake")] = "brake", [hash("gp_drift")] = "drift", [hash("gp_item")] = "item", [hash("gp_back")] = "back" }
+local GPON, GPOFF = hash("gp_on"), hash("gp_off")
+
+--- Which of the players this key belongs to and what it does.
+local function meaning(id)
+	if not app.duo then return ALONE[id], 1 end
+	for n = 1, 2 do if SHARED[n][id] then return SHARED[n][id], n end end
+end
+
+-- gamepads: a single one goes to the second player, two are for both in the order of their numbers
+local pads = {}
+local function pad_seen(i)
+	for _, q in ipairs(pads) do if q == i then return end end
+	pads[#pads + 1] = i
+	table.sort(pads)
+	if app.duo then hud.release_all() end
+end
+local function pad_lost(i)
+	for n, q in ipairs(pads) do if q == i then table.remove(pads, n) hud.release_all() return end end
+end
+local function pad_owner(i)
+	if not app.duo then return 1 end
+	if #pads > 1 and pads[1] == i then return 1 end
+	return 2
+end
 local TOUCH, MULTI, PAUSE, ESC, ENTER = hash("touch"), hash("multi"), hash("pause"), hash("esc"), hash("enter")
 local WUP, WDN, RIGHT = hash("wheel_up"), hash("wheel_down"), hash("right_button")
 local GPL, GPR, GPU, GPD, GPA, GPB = hash("gp_left"), hash("gp_right"), hash("gp_up"), hash("gp_down"), hash("gp_a"), hash("gp_b")
+
+--- A key goes down or up; two keys can mean the same.
+local function press_key(c, what, id, a)
+	c.keys = c.keys or {}
+	if a.pressed then
+		c.keys[id] = what
+		c[what] = true
+		if what == "item" then c.item_tap = true end -- a tap shorter than a frame counts too
+	elseif a.released then
+		c.keys[id] = nil
+		c[what] = false
+		for _, q in pairs(c.keys) do if q == what then c[what] = true end end
+	end
+end
 
 local function keyboard()
 	if app.touch then app.touch = false app.rev = (app.rev or 0) + 1 end
 end
 
-local MAIN = { "resume", "next", "ok", "gift_take", "cups" }
+local MAIN = { "resume", "next", "ok", "gift_take", "cups" } -- what Enter does
 local function confirm()
 	local g = K.order[#K.order]
 	for i = #K.order, 1, -1 do
@@ -147,7 +196,7 @@ local function escape()
 	if app.screen == "race" then
 		if app.popup == "pause" then app.send("resume") elseif app.popup then app.send("popup") else app.send("pause") end
 	elseif app.popup then if app.popup ~= "unlock" then app.send("popup") end
-	elseif app.screen == "menu" and app.page ~= "home" then app.send("page", app.page == "build" and "garage" or "home") end
+	elseif app.screen == "menu" and app.page ~= "home" then app.send("page", app.page == "build" and "garage" or app.page == "duo_tracks" and "duo" or "home") end
 end
 
 function on_input(self, id, a)
@@ -208,12 +257,17 @@ function on_input(self, id, a)
 		return true
 	end
 	if id == PAUSE or id == ESC then if a.pressed then keyboard() escape() end return true end
+	if id == GPON or id == GPOFF then
+		if id == GPON then pad_seen(a.gamepad or 0) else pad_lost(a.gamepad or 0) end
+		return true
+	end
+	if a.gamepad and a.pressed then pad_seen(a.gamepad) end
 	if id == ENTER or id == GPA then
 		if a.pressed and not racing() then confirm() return true end
-		if id == ENTER then return true end
+		if id == ENTER and not app.duo then return true end
 	end
 	if id == GPB and a.pressed and not racing() then escape() return true end
-	local c = app.ctl
+	local c = app.ctls[pad_owner(a.gamepad)]
 	if id == GPL or id == GPR then
 		if a.pressed then keyboard() end
 		c.axis = a.released and 0 or (a.value or 0) * (id == GPL and -1 or 1)
@@ -222,16 +276,19 @@ function on_input(self, id, a)
 		c.gas = not a.released
 		return true
 	elseif id == GPU then c.gas_up = not a.released return true end
-	local n = KEYS[id]
-	if n then
+	local what, n = PAD[id], nil
+	if not what then
+		what, n = meaning(id)
+		c = app.ctls[n or 1]
+	end
+	if what then
 		if a.pressed then
 			app.woke = true
 			keyboard()
-			if racing() then
-				if n == "gas" or n == "drift" then scene.skip() end
-				c[n] = true
-			end
-		elseif a.released then c[n] = false end
+			if not racing() then return true end
+			if what == "gas" or what == "drift" then scene.skip() end
+		end
+		press_key(c, what, id, a)
 		return true
 	end
 end

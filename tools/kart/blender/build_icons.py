@@ -220,8 +220,59 @@ def noads():
     return g
 
 
+def boo():
+    """The ghost that nobody can touch."""
+    c, d, k = (rgb("eef2ff"), P), (rgb("aab8ff"), P), (rgb("2a2550"), S)
+    g = Cells(0.12)
+    for y in range(0, 14):
+        r = 6 if y < 9 else (6, 6, 5, 4, 2)[y - 9]
+        for x in range(-r, r):
+            for z in range(-4 if y < 11 else -2, 4 if y < 11 else 2):
+                g.put(x, y, z, *(c if (x + y) % 7 else d))
+    for i, x in enumerate((-6, -3, 0, 3)):
+        g.box(x, x + 2, -2 + i % 2, 0, -3, 3, *c)
+    for x in (-4, 1):
+        g.box(x, x + 3, 6, 10, 3, 5, *k).box(x + 1, x + 2, 8, 9, 4, 6, W1, G)
+    g.box(-2, 2, 2, 5, 3, 5, *k).box(-1, 1, 2, 3, 4, 6, rgb("ff6f9a"), S)
+    g.box(-9, -6, 4, 7, -1, 2, *c).box(6, 9, 6, 9, -1, 2, *c)
+    return g.geo((0, 6 * 0.12, 0), low=-99)
+
+
+def wrap():
+    """A roll of bandage with a loose end."""
+    a, b = (rgb("f4e6c4"), P), (rgb("c9ae7c"), P)
+    g = Cells(0.12)
+    for y in range(-7, 7):
+        for x in range(-7, 7):
+            q = ((x + .5) ** 2 + (y + .5) ** 2) ** 0.5
+            if 2.4 < q < 7.1:
+                g.box(x, x + 1, y, y + 1, -4, 4, *(b if int(q * 1.0) % 2 else a))
+    g.box(5, 8, -7, 1, -4, 4, *a).box(6, 13, -9, -7, -4, 4, *b).box(11, 14, -7, -5, -4, 4, *a)
+    return g.geo(low=-99)
+
+
+def flock():
+    import movers_farm
+    m = movers_farm.MOVERS["sheep"]
+    return m().rot(ry=-32).move(0, 0, 0) + m().scale(0.8).rot(ry=-32).move(1.5, 0.35, -1.5) + m().scale(0.8).rot(ry=-32).move(-1.7, 0.35, -1.3)
+
+
+def rainbow():
+    g = Cells(0.11)
+    cols = [rgb(q) for q in ("ff4a5a", "ff9a2e", "ffe23a", "4ed86a", "3aa8ff", "9a5cff")]
+    for y in range(0, 13):
+        for x in range(-13, 13):
+            q = ((x + .5) ** 2 + (y + .5) ** 2) ** 0.5
+            i = int((12.6 - q) / 1.15)
+            if 0 <= i < 6 and q < 12.6:
+                g.box(x, x + 1, y, y + 1, -2, 2, cols[i], P)
+    for s0 in (-12, 5):
+        g.box(s0, s0 + 7, -3, 1, -3, 4, W1, P).box(s0 + 1, s0 + 5, 1, 3, -2, 3, W1, P)
+    return g.geo((0, 0.5, 0), low=-99) + star(0.55, 0.52, 0.2, Y, P).move(0, 0.15, 0.4)
+
+
 def items():
-    d = dict(nitro=nitro, nitro3=nitro3, storm=storm, sp_fox=flame3, sp_frog=spring, sp_penguin=flake, sp_cat=magnet, sp_bull=horns, sp_robot=emp,
+    d = dict(nitro=nitro, nitro3=nitro3, storm=storm, sp_fox=flame3, sp_frog=spring, sp_penguin=flake, sp_cat=magnet, sp_bull=horns, sp_robot=emp, sp_ghost=boo, sp_mummy=wrap, sp_sheep=flock, sp_unicorn=rainbow,
              star=star, coin=coins, coins_1=lambda: coins(2), coins_2=lambda: coins(3), coins_3=lambda: coins(4), gift=gift, ad=tv, noads=noads)
     for n in ("slime", "coconut", "crab", "bomb", "rocket", "gull"):
         d[n] = getattr(IT, n)
@@ -285,7 +336,7 @@ def main():
         g = fn()
         if isinstance(g, dict):
             a = g
-        elif n == "coin":
+        elif n == "coin" or n in ("sp_ghost", "sp_mummy", "sp_sheep", "sp_unicorn"):  # cubes already
             a = arrays(g, 40)
         else:  # about 18 cubes along the longer side
             q = np.array([tuple(v) for v in g.v])

@@ -12,7 +12,7 @@ M.TIER = { v4(0.25, 0.65, 1.0, 1), v4(1.0, 0.55, 0.10, 1), v4(1.0, 0.30, 0.90, 1
 local JET = {
 	drift1 = v4(0.08, 0.45, 1, 1), drift2 = v4(1, 0.42, 0.04, 1), drift3 = v4(1, 0.14, 0.75, 1), nitro = v4(0.04, 0.48, 1, 1), pad = v4(1, 0.58, 0.06, 1),
 	start = v4(1, 0.38, 0.05, 1), trick = v4(1, 0.20, 0.75, 1), fire = v4(1, 0.35, 0.05, 1), star = v4(1, 0.68, 0.08, 1), draft = v4(0.22, 0.62, 1, 1), ice = v4(0.20, 0.75, 1, 1),
-	wave = v4(0.25, 0.80, 1, 1), cat = v4(0.80, 0.50, 1, 1),
+	wave = v4(0.25, 0.80, 1, 1), cat = v4(0.80, 0.50, 1, 1), ghost = v4(0.55, 0.50, 1, 1), hook = v4(1, 0.80, 0.40, 1), sheep = v4(0.45, 1, 0.30, 1),
 }
 local SURF = { default = v4(0.95, 0.84, 0.62, 1), jungle = v4(0.55, 0.72, 0.30, 1), candy = v4(1, 0.85, 0.92, 1), snow = v4(0.95, 0.98, 1, 1), mine = v4(0.62, 0.50, 0.46, 1), neon = v4(0.45, 0.50, 0.75, 1),
 	desert = v4(0.96, 0.78, 0.48, 1), farm = v4(0.80, 0.66, 0.36, 1), castle = v4(0.48, 0.56, 0.62, 1), sky = v4(0.95, 0.95, 1, 1) }
@@ -42,7 +42,12 @@ function M.play(name, x, y, z, scale, tint)
 	at = at % N + 1
 	local id = pool[at]
 	go.set_position(v3(x, y, z), id)
-	go.set_rotation(rot_y((cam.state.look or 0) + pi), id)
+	local s = cam.state
+	if cam.count == 2 then -- to the player who is closer
+		local b = cam.states[2]
+		if (x - (b.x or 0)) ^ 2 + (z - (b.z or 0)) ^ 2 < (x - (s.x or 0)) ^ 2 + (z - (s.z or 0)) ^ 2 then s = b end
+	end
+	go.set_rotation(rot_y((s.look or 0) + pi), id)
 	go.set_scale(scale or 1, id)
 	local url = msg.url(nil, id, name)
 	particlefx.play(url)
@@ -114,13 +119,13 @@ function K:update(race, k, dt, near)
 	self:loop("drift", near and k.drift ~= 0 and k.tier > 0 and k.ground, M.TIER[k.tier])
 	self:loop("smoke", near and k.drift ~= 0 and k.ground and k.tier == 0)
 	self:loop("dust", near and k.off and moving, SURF[self.theme] or SURF.default)
-	self:loop("stun", near and k.stun > 0 and k.stunkind ~= "freeze")
-	self:loop("magic", near and (k.star > 0 or k.magnet > 0), k.star > 0 and JET.star or JET.cat)
-	self:loop("gloom", near and k.storm > 0)
+	self:loop("stun", near and (k.stun > 0 and k.stunkind ~= "freeze" or k.flat > 0))
+	self:loop("magic", near and (k.star > 0 or k.magnet > 0 or k.ghost > 0 or k.rkind ~= nil), k.star > 0 and JET.star or JET.cat)
+	self:loop("gloom", near and (k.storm > 0 or k.tied > 0))
 	-- jets
 	local power = (k.boost > 0 or k.rocket > 0) and 1 or 0
 	self.jet = self.jet + (power - self.jet) * min(1, dt * (power > 0 and 16 or 7))
-	local mine = view.look.trail
+	local mine = k.rkind or view.look.trail
 	local c = mine == "rainbow" and rainbow(t) or mine or JET[k.bkind] or JET.nitro
 	self:loop("jet", near and self.jet > 0.3)
 	if self.jet > 0.03 then
@@ -140,7 +145,7 @@ function K:update(race, k, dt, near)
 	for side = 1, -1, -2 do
 		local x = view.x + (fx * rear[2] + fz * rear[1] * side) * s
 		local z = view.z + (fz * rear[2] - fx * rear[1] * side) * s
-		trails.feed(k.n * 4 + side, x, view.y + 0.14, z, fz * 0.26, -fx * 0.26, on and near and v4(on.x, on.y, on.z, 0.62) or nil, t)
+		trails.feed(k.n * 4 + side, x, view.y + 0.14, z, fz * (k.rkind and 0.7 or 0.26), -fx * (k.rkind and 0.7 or 0.26), on and near and v4(on.x, on.y, on.z, 0.62) or nil, t)
 	end
 	-- things over the kart
 	local o, q = hang(self, "bub", "bubble", view.ch.id, k.shield > 0, dt, function(m) models.anim(m, v4(0.5, k.n, 0, 0)) go.set_position(v3(0, 0.66, 0), m.id) go.set_rotation(vmath.quat(), m.id) end)
@@ -157,7 +162,7 @@ function K:update(race, k, dt, near)
 		go.set_rotation(rot_y(pi + sin(t * 1.3) * 0.3), o.id)
 		go.set_scale(v3(0.85 * q), o.id)
 	end
-	o, q = hang(self, "rock", "rocket", view.root.id, k.rocket > 0, dt, function(m) go.set_position(v3(0, 0.42, 0.2), m.id) go.set_rotation(vmath.quat(), m.id) end)
+	o, q = hang(self, "rock", "rocket", view.root.id, k.rocket > 0 and not k.rkind, dt, function(m) go.set_position(v3(0, 0.42, 0.2), m.id) go.set_rotation(vmath.quat(), m.id) end)
 	if o then go.set_scale(v3(1.05 * q, 1.05 * q, 1.15 * q), o.id) end
 end
 
@@ -186,13 +191,16 @@ function M.update(dt, t)
 end
 
 --- The air of the place in front of the camera.
-local air
-function M.air(name)
-	if air then go.delete(air) air = nil end
+local air = {}
+function M.air(name, two)
+	for _, id in ipairs(air) do go.delete(id) end
+	air = {}
 	if not name then return end
-	air = factory.create("/fx#air")
-	go.set_parent(air, "/camera")
-	particlefx.play(msg.url(nil, air, name))
+	for n = 1, two and 2 or 1 do
+		air[n] = factory.create("/fx#air")
+		go.set_parent(air[n], n == 1 and "/camera" or "/camera2")
+		particlefx.play(msg.url(nil, air[n], name))
+	end
 end
 
 M.emitters = require("src.data.gen.fx_emitters")

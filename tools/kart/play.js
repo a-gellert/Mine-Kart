@@ -16,6 +16,9 @@ const start = `ready;${until(`${G}&&${G}.ready`)};wait:0.4`;
 const race = (track, mirror = false) => `${c(`go quick ${track} ${mirror}`)};${calm}`;
 const finish = `${c('skip 200')};${until(`${G}.popup=='unlock'||${G}.screen=='result'`, 25)}`;
 const menu = `${c('go leave')};${calm}`;
+// подставные геймпады: __pad(номер, { b: нажатые кнопки, x: стик }); без точек с запятой, ими разделяются шаги
+const PADS = `js:window.__pads=[null,null,null,null],navigator.getGamepads=()=>window.__pads,window.__pad=(i,s={},fresh=!window.__pads[i],on=k=>(s.b||[]).includes(k))=>(window.__pads[i]={id:'Standard Gamepad',index:i,connected:true,mapping:'standard',timestamp:performance.now(),`
+  + `axes:[s.x||0,0,0,0],buttons:[...Array(17).keys()].map(k=>({pressed:on(k),touched:on(k),value:on(k)?1:0}))},fresh&&window.dispatchEvent(Object.assign(new Event('gamepadconnected'),{gamepad:window.__pads[i]})),i)`;
 const PC = ['--size=1280x720'], PHONE = ['--size=844x390', '--touch=1', '--dpr=2'], FAKE = '--platform=1';
 const TRACKS = ['beach', 'jungle', 'candy', 'snow', 'mine', 'neon'], NEW = ['desert', 'farm', 'castle', 'sky'];
 
@@ -46,6 +49,30 @@ const S = {
   tracks2: [[...PC], [start, ...NEW.map((t, i) => `${race(t, i % 2 === 1)};${c('skip 25')};wait:0.6;shot:${t};${c('wait glide')};wait:0.3;shot:${t}_air;${finish};wait:0.5;expect:${G}.track=='${t}'`)]],
   pages: [[...PC, FAKE], [start, menu, c('go popup', 'stars 1', 'go page cups'), 'wait:0.8', 'shot:cups', c('go page quick'), 'wait:0.8', 'shot:quick', c('go mirror true'), 'wait:0.6', 'shot:mirror', c('go page trial'), 'wait:0.8', 'shot:trial', c('stars 0', 'go page quick'), 'wait:0.6', 'shot:locked']],
   pages_phone: [[...PHONE, FAKE], [start, menu, c('go popup', 'stars 1', 'go page cups'), 'wait:0.8', 'shot:cups', c('go page quick'), 'wait:0.8', 'shot:quick', c('go page trial'), 'wait:0.8', 'shot:trial']],
+  // гонка на вылет: отсчёт, вылет соперника, вылет игрока, победа
+  knock: [[...PC, FAKE], [start, menu, c('go popup'), 'wait:0.5', 'shot:home', 'tap:knock', 'wait:0.8', 'shot:page', c('go knock beach false'), calm, until(`${G}.phase=='race'`), `expect:${G}.mode=='knock'&&${G}.alive==8`, c('auto 1', 'skip 6', 'lead 10', 'clock 4.4'), 'wait:1', 'shot:count',
+    until(`${G}.alive==7`, 8), 'wait:0.35', 'shot:gone', `expect:!${G}.out`, c('auto 0', 'clock 9'), 'wait:7', c('clock 0.4'), until(`${G}.out`, 5), 'wait:0.4', 'shot:out', until(`${G}.screen=='result'`, 12), 'wait:2.5', 'shot:lost', `expect:${G}.races==1`,
+    'tap:again', 'wait:1', until(`${G}.screen=='race'`), calm, until(`${G}.phase=='race'`), c('auto 1', 'skip 4'), ...[1, 2, 3, 4, 5, 6, 7].flatMap(n => [c('lead 14', 'clock 0.2'), until(`${G}.alive==${8 - n}`, 6)]), 'wait:0.6', 'shot:won', until(`${G}.screen=='result'`, 12), 'wait:2.5', `expect:${G}.place==1`, 'shot:first']],
+  // вдвоём: выбор, клавиши обоих, предметы, итог; потом на вылет
+  duo: [[...PC, FAKE], [start, menu, c('go popup', 'all', 'go page duo'), 'wait:0.8', 'shot:setup', 'tap:driver2_next', 'wait:0.3', 'tap:kart2_next', 'wait:0.3', `js:window.__p2=${G}.p2`, 'tap:kart2_next', 'wait:0.3', `expect:${G}.p2!=window.__p2`, 'shot:chosen', 'tap:next', 'wait:0.8', 'shot:tracks',
+    c('go duo candy false'), calm, 'shot:intro', until(`${G}.phase=='race'`), `expect:${G}.duo`, 'wait:2.5', `expect:${G}.v>12&&${G}.v2>12`, 'shot:go', c('as 1', 'item nitro', 'as 2', 'item coconut'), until(`${G}.item2=='coconut'`, 3), `expect:${G}.item=='nitro'&&${G}.item2=='coconut'`, 'shot:items', 'key:KeyL', 'wait:0.2', `expect:${G}.item2==''||${G}.stun2>0`, 'wait:1.5', 'key:KeyL', until(`${G}.item2==''`, 3), `expect:${G}.item2==''&&${G}.item=='nitro'`, 'key:KeyE', until(`${G}.item==''`, 3),
+    'keydown:ArrowLeft', 'keydown:Enter', 'wait:0.5', `expect:${G}.drift2!=0&&${G}.drift==0`, 'shot:drift', 'keyup:Enter', 'keyup:ArrowLeft', 'keydown:KeyK', 'wait:0.4', 'shot:back', 'keyup:KeyK', 'key:Escape', 'wait:0.5', `expect:${G}.paused`, 'shot:pause', 'tap:resume', c('skip 30'), 'wait:1.5', 'shot:mid', c('skip 200'), until(`${G}.screen=='result'`, 20), 'wait:2.5', 'shot:result', `expect:!${G}.duo`,
+    'tap:next', 'wait:1', calm, `expect:${G}.page=='duo'`]],
+  duo_knock: [[...PC, FAKE], [start, menu, c('go popup', 'all', 'go two_knock true', 'go duo castle true'), 'wait:1', until(`${G}.screen=='race'`), calm, until(`${G}.phase=='race'`), c('as 1', 'auto 1', 'as 2', 'auto 1', 'skip 5', 'as 1', 'lead 12', 'as 2', 'clock 4.2'), 'wait:1', 'shot:count', 'wait:4', ...[1, 2, 3, 4, 5, 6].flatMap(() => [c('as 1', 'lead 14', 'clock 0.2'), 'wait:0.4']), 'wait:0.5', 'shot:second_out', 'wait:3', 'shot:watch',
+    ...[1, 2, 3, 4, 5, 6].flatMap(() => [c('lead 14', 'clock 0.2'), 'wait:0.4']), until(`${G}.screen=='result'`, 15), 'wait:2.5', 'shot:result']],
+  // геймпады: один у второго игрока, два делятся по номерам, в меню работают крестик и кружок
+  pads: [[...PC, FAKE], [start, menu, c('go popup'), PADS, 'js:window.__pad(0)', 'wait:0.4', c('go duo beach false'), 'wait:1', until(`${G}.screen=='race'`), calm, until(`${G}.phase=='race'`), 'wait:2.5', 'js:window.__pad(0,{b:[5],x:-1})', 'wait:0.5', `expect:${G}.drift2!=0&&${G}.drift==0`, 'shot:one', 'js:window.__pad(0)', 'wait:0.4',
+    c('as 1', 'item nitro', 'as 2', 'item nitro'), until(`${G}.item2=='nitro'`, 3), 'js:window.__pad(0,{b:[2]})', until(`${G}.item2==''`, 3), `expect:${G}.item=='nitro'`, 'js:window.__pad(0)', 'js:window.__pad(1)', 'wait:0.4', 'js:window.__pad(0,{b:[2]})', until(`${G}.item==''`, 3), 'js:window.__pad(0)',
+    'js:window.__pad(1,{b:[5],x:1})', 'wait:0.5', `expect:${G}.drift2!=0&&${G}.drift==0`, 'shot:two', 'js:window.__pad(1)', 'js:window.__pad(0,{b:[9]})', 'wait:0.4', `expect:${G}.paused`, 'js:window.__pad(0)', 'wait:0.2', 'js:window.__pad(0,{b:[0]})', 'wait:0.4', `expect:!${G}.paused`]],
+  // длинные слова в новых окнах на всех языках
+  duo_lang: [[...PC, FAKE], [start, menu, c('go popup', 'all'), ...['ru', 'en', 'tr', 'es', 'pt', 'de'].flatMap(l => [c('go lang ' + l, 'go page home'), 'wait:0.6', `shot:${l}_home`, c('go page duo'), 'wait:0.6', `shot:${l}_duo`])]],
+  // новые гонщики и блоки на дороге
+  fresh: [[...PC], [start, menu, c('all', 'blocks 20', 'look ghost buggy 3'), race('castle'), until(`${G}.phase=='race'`), c('auto 1', 'skip 8', 'pack 8 2 12 -2 16 1 20 0 -8 2 -12 -2 5 -3', 'item special'), 'wait:0.1', c('use'), 'wait:0.7', 'shot:ghost', 'wait:1.2', 'shot:ghost2',
+    menu, c('look mummy buggy 3'), race('desert'), until(`${G}.phase=='race'`), c('auto 1', 'skip 8', 'pack 14 1 22 -2 30 1 36 0 -8 2 -12 -2 40 -3', 'item special'), 'wait:0.1', c('use'), 'wait:0.35', 'shot:mummy', 'wait:0.5', 'shot:mummy2',
+    menu, c('look sheep buggy 3'), race('farm'), until(`${G}.phase=='race'`), c('auto 1', 'skip 8', 'pack 14 1 22 -2 30 1 36 0 -8 2 -12 -2 40 -3', 'item special'), 'wait:0.1', c('use'), 'wait:0.4', 'shot:sheep', 'wait:0.5', 'shot:sheep2',
+    menu, c('look unicorn buggy 3'), race('sky'), until(`${G}.phase=='race'`), c('auto 1', 'skip 8', 'item special'), 'wait:0.1', c('use'), 'wait:1', 'shot:unicorn', 'wait:1', 'shot:unicorn2']],
+  // новые блоки на карте: мастерская, выстрел пушки, шипы, прыжок
+  parts: [[...PC, FAKE], [start, menu, c('go popup', 'blocks 20', 'fit cannon 3 prop 4 spring 4 spikes 6', 'go page build'), 'wait:1', c('go block cannon'), 'wait:0.4', 'shot:build', 'tap:drive', 'wait:1', until(`${G}.screen=='race'`), calm, until(`${G}.phase=='race'`), c('auto 1', 'skip 6', 'pack 14 0 24 0 32 1 40 -1 -8 2 -12 -2 46 2'), 'wait:0.8', 'shot:a', 'wait:0.8', 'shot:b', 'wait:0.8', 'shot:c', 'wait:0.8', 'shot:d']],
   nopack: [[...PC, '--cfg=packs.url=nowhere/'], [start, c('go quick snow false'), 'wait:7', until(`${G}.screen=='menu'`, 20), calm, 'wait:0.5', 'shot:sorry', `expect:${G}.track=='beach'`]],
 };
 for (const l of ['ru', 'en', 'tr', 'es', 'pt', 'de']) {

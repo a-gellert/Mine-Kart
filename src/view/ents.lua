@@ -7,8 +7,8 @@ local v3, v4 = vmath.vector3, vmath.vector4
 local rot_x, rot_y, rot_z = vmath.quat_rotation_x, vmath.quat_rotation_y, vmath.quat_rotation_z
 local sin, cos, max, min, abs, pi = math.sin, math.cos, math.max, math.min, math.abs, math.pi
 
-local MODEL = { slime = "slime", coconut = "coconut", crab = "crab", bomb = "bomb", wave = "wave", gull = "gull", fire = "fire" }
-local SIZE = { slime = 1.25, coconut = 1.35, crab = 1.45, bomb = 1.5, gull = 1.8, fire = 1.25 }
+local MODEL = { slime = "slime", coconut = "coconut", crab = "crab", bomb = "bomb", wave = "wave", gull = "gull", fire = "fire", lamb = "sheep", ball = "ball" }
+local SIZE = { slime = 1.25, coconut = 1.35, crab = 1.45, bomb = 1.5, gull = 1.8, fire = 1.25, ball = 1.3 }
 local FLAT = { slime = 0, fire = 0 }
 
 function M.new(race)
@@ -61,8 +61,8 @@ function M:remove(e)
 	self.list[e] = nil
 end
 
---- cx, cz: the camera; things far away are not touched every frame.
-function M:update(dt, cx, cz)
+--- near(x, z, r2): is it close to a camera; things far away are not touched every frame. cx, cz: the eyes the question marks look at.
+function M:update(dt, cx, cz, near)
 	local race = self.race
 	local t = race.time + race.count
 	self.t = (self.t or 0) + dt
@@ -72,7 +72,7 @@ function M:update(dt, cx, cz)
 	for i, e in ipairs(race.boxes) do
 		local b = self.boxes[i]
 		local dx, dz = e.x - cx, e.z - cz
-		if dx * dx + dz * dz < 14000 then
+		if near(e.x, e.z, 14000) then
 			local want = e.off > 0 and 0 or 1
 			if b.k ~= want then b.k = want > b.k and min(1, b.k + dt * 4) or max(0, b.k - dt * 9) end
 			local s = max(0.001, b.k * (1.2 + 0.3 * sin(b.k * pi)))
@@ -87,8 +87,7 @@ function M:update(dt, cx, cz)
 	end
 	for i, e in ipairs(race.coins) do
 		local c = self.coins[i]
-		local dx, dz = e.x - cx, e.z - cz
-		if dx * dx + dz * dz < 9000 then
+		if near(e.x, e.z, 9000) then
 			local want = e.off > 0 and 0 or 1
 			if c.k ~= want then
 				c.k = want > c.k and min(1, c.k + dt * 4) or max(0, c.k - dt * 6)
@@ -111,8 +110,7 @@ function M:update(dt, cx, cz)
 	-- drive (a vehicle, looks along its way), slide (keeps the direction of the road)
 	for i, e in ipairs(race.movers) do
 		local q = self.movers[i]
-		local dx, dz = e.x - cx, e.z - cz
-		if dx * dx + dz * dz < 40000 then
+		if near(e.x, e.z, 40000) then
 			local y, rot, k = e.y, nil, 1
 			if e.roll then k = max(0, min(1, e.w * 14, (1 - e.w) * 14)) end
 			local mx, mz = e.x - q.x, e.z - q.z
@@ -155,6 +153,8 @@ function M:update(dt, cx, cz)
 			rot = rot_y(e.yaw + sin(q.t * 22) * 0.18) * rot_z(sin(q.t * 30) * 0.10)
 			y = y - 0.3 + abs(sin(q.t * 26)) * 0.16
 		elseif e.kind == "bomb" then rot = rot_y(e.yaw) * rot_x(q.t * 7)
+		elseif e.kind == "ball" then rot = rot_y(e.yaw) * rot_x(q.t * 16)
+		elseif e.kind == "lamb" then rot = rot_y(e.yaw) * rot_x(-sin(e.t * 18) * 0.18)
 		elseif e.kind == "gull" then
 			rot = rot_y(e.yaw)
 			local d = race.track:ahead(e.s, e.target.prog)
@@ -183,7 +183,7 @@ function M:update(dt, cx, cz)
 			go.set_scale(v3(s * k * w, s * k * (2 - w), s * k * w), q.o.id)
 		elseif e.kind ~= "wave" then go.set_scale(v3(max(s * k, 0.001)), q.o.id) end
 		if q.sh then
-			local gy = e.kind == "bomb" and e.ty + (e.fy - 1 - e.ty) * (1 - min(1, e.t / e.fuse)) or e.kind == "gull" and e.y - 6 or e.y - (e.kind == "coconut" and 0.5 or 0.3)
+			local gy = e.kind == "bomb" and e.ty + (e.fy - 1 - e.ty) * (1 - min(1, e.t / e.fuse)) or e.kind == "gull" and e.y - 6 or e.kind == "ball" and e.y - 0.9 or e.kind == "lamb" and e.y - abs(sin(e.t * 9)) * 0.7 or e.y - (e.kind == "coconut" and 0.5 or 0.3)
 			go.set_position(v3(x, gy + 0.04, z), q.sh.id)
 			go.set_scale(v3(1.7, 1, 1.7), q.sh.id)
 		end

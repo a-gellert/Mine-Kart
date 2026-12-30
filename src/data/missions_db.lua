@@ -13,5 +13,6 @@ return {
 	{ id = "special", goal = { 2, 5, 10 }, coins = { 120, 200, 320 } },
 	{ id = "clean", goal = { 1, 2, 4 }, coins = { 200, 320, 480 } },
 	{ id = "loot", goal = { 3, 8, 16 }, coins = { 120, 200, 320 } },
+	{ id = "outlast", goal = { 5, 15, 30 }, coins = { 140, 240, 380 } },
 	{ id = "draft", goal = { 2, 5, 10 }, coins = { 140, 240, 360 } },
 }

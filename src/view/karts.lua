@@ -81,7 +81,8 @@ function M:set_tint(r, g, b, flash)
 	if abs(t.x - r) + abs(t.y - g) + abs(t.z - b) + abs(t.w - flash) < 0.03 then return end
 	t.x, t.y, t.z, t.w = r, g, b, flash
 	local v = v4(r, g, b, flash)
-	for i = 1, #self.parts do go.set(self.parts[i].url, TINT, v) end
+	-- the blocks of a ghost have no light of the place
+	for _, o in ipairs(self.parts) do if not (self.plain and o == self.body) then go.set(o.url, TINT, v) end end
 end
 
 --- Stands still: garage and podium. yaw in radians.
@@ -111,6 +112,18 @@ function M:material(m, blocks)
 	for _, o in ipairs(self.parts) do go.set(o.url, "material", o == self.body and blocks or m) end
 	go.set_scale(v3(0.001), self.shadow.id)
 end
+--- Turns into a ghost for a while and back.
+function M:haunt(m, blocks)
+	if m then
+		self.plain = {}
+		for i, o in ipairs(self.parts) do self.plain[i] = go.get(o.url, "material") go.set(o.url, "material", o == self.body and blocks or m) end
+	elseif self.plain then
+		for i, o in ipairs(self.parts) do go.set(o.url, "material", self.plain[i]) end
+		self.plain = nil
+		for _, o in ipairs(self.parts) do models.paint(o, self.paint1, self.paint2) end
+		self.tint.w = -1
+	end
+end
 function M:ghost(x, y, z, yaw, dt, t)
 	go.set_position(v3(x, y, z), self.root.id)
 	go.set_rotation(rot_y(yaw), self.root.id)
@@ -136,6 +149,12 @@ local lit = v3(1)
 --- k: kart of the simulation, f: fraction of a step for smooth motion.
 function M:pose(race, k, f, dt, far)
 	local track = race.track
+	if k.out then -- the others vanish at once, the kart of a player stays where it fell apart
+		if not k.human then
+			if not self.gone then self.gone = true go.set_position(v3(0, -400, 0), self.root.id) go.set_scale(v3(0.001), self.shadow.id) end
+			return
+		end
+	end
 	local x, y, z = k.ox + (k.x - k.ox) * f, k.oy + (k.y - k.oy) * f, k.oz + (k.z - k.oz) * f
 	local yaw = k.oyaw + wrap(k.yaw - k.oyaw) * f
 	local slip = k.oslip + (k.slip - k.oslip) * f
@@ -170,6 +189,7 @@ function M:pose(race, k, f, dt, far)
 	local sq = max(-0.28, min(0.28, self.squash))
 	local lean = -k.st * 0.055 - k.drift * 0.07
 	local bob = (k.ground and k.off and abs(k.v) > 4) and sin(race.time * 46 + k.n) * 0.035 or sin(race.time * 38 + k.n * 2) * 0.006
+	if k.flat > 0 then lean = lean + sin(race.time * 21) * 0.07 end
 	local q = rot_z(lean) * rot_x(-(k.boost > 0 and 0.07 or 0) + (k.inp.brake and k.v > 3 and 0.05 or 0))
 	local cy = sq * 0.5 + bob
 	if self.geo.wheels.hover then cy = cy + 0.05 * sin(race.time * 5 + k.n) end
@@ -229,7 +249,7 @@ function M:pose(race, k, f, dt, far)
 	local L = self.light
 	self:set_tint(L.x, L.y, L.z, flash)
 	-- the shadow
-	if k.nofloor or k.resp > 1.0 then go.set_scale(v3(0.001), self.shadow.id)
+	if k.nofloor or k.resp > 1.0 and not k.out then go.set_scale(v3(0.001), self.shadow.id)
 	else
 		local a, b, t = T.locate(r, k.s)
 		local h = track:height(k.road, a, b, t, r.closed and k.s % r.length or k.s, k.u)

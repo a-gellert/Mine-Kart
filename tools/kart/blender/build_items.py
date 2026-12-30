@@ -15,7 +15,7 @@ OUT = os.path.join(ROOT, "art", "models", "items")
 W1 = (1.0, 1.0, 1.0)
 AO = 0.30  # shade in the corners between cubes
 WIDE = 6.5  # half of the road, metres
-CUBE = dict(coconut=0.115, crab=0.09, slime=0.10, bomb=0.10, rocket=0.13, cloud=0.15)
+CUBE = dict(ball=0.08, coconut=0.115, crab=0.09, slime=0.10, bomb=0.10, rocket=0.13, cloud=0.15)
 
 
 def ball(c, r, color, code=SKIN, n=14, m=9, **k):
@@ -190,6 +190,25 @@ def cloud():
     return g
 
 
+def ball_():
+    """Out of the cannon block."""
+    g = lathe([(0.0, -0.30), (0.17, -0.26), (0.28, -0.12), (0.30, 0.0), (0.28, 0.12), (0.17, 0.26), (0.0, 0.30)], 14, rgb("3a4058"), PAINT)
+    g.paint(rgb("ffb02e"), METAL, lambda c: abs(c.y) < 0.07)
+    return g
+
+
+def bandage():
+    """One metre of it along +Z, from the origin: a twisted ribbon of cubes, stretched by the game."""
+    k = Grid(0.05)
+    a, b = (rgb("f0dfb8"), SKIN), (rgb("cdb383"), SKIN)
+    for z in range(20):
+        t = z // 2 % 4
+        c = (a if z // 2 % 2 else b)
+        w, h = ((1, 0), (1, 0), (0, 1), (0, 1))[t]
+        k.box(-w, w - (0 if w else 0), -h, h, z, z, *c)
+    return k.mesh()
+
+
 def bubble():
     a = arrays(ball((0, 0, 0), 1.0, rgb("9fe8ff"), MATTE, 26, 16), 180)
     a["col"][:, 3] = 0.0
@@ -284,7 +303,7 @@ def shadow():
     return raw([(-0.5, 0, -0.5), (0.5, 0, -0.5), (0.5, 0, 0.5), (-0.5, 0, 0.5)], [(0, 0), (1, 0), (1, 1), (0, 1)], [(1, 1, 1, 1)] * 4, [(0, 2, 1), (0, 3, 2)])
 
 
-SOLID = dict(question=question, coin=coin, coconut=coconut, crab=crab, slime=slime, bomb=bomb, gull=gull, rocket=rocket, cloud=cloud, wave=wave)
+SOLID = dict(ball=ball_, bandage=bandage, question=question, coin=coin, coconut=coconut, crab=crab, slime=slime, bomb=bomb, gull=gull, rocket=rocket, cloud=cloud, wave=wave)
 GLASSY = dict(box=box, bubble=bubble, ice=ice)
 FLAMES = dict(jet=jet, ring=ringfx, fire=fire)
 

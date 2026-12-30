@@ -35,11 +35,11 @@ function M.throw(id, p, v, floor, a, b, light, size)
 end
 
 --- The blocks of a kart fly away from its middle. e: list of { key, block }.
-function M.burst(view, e, k, floor)
+function M.burst(view, e, k, floor, most)
 	local a, b = view.paint1, view.paint2
 	local vx, vz = sin(k.yaw) * k.v * 0.55, cos(k.yaw) * k.v * 0.55
 	for i, q in ipairs(e) do
-		if i > 12 then break end
+		if i > (most or 12) then break end
 		local p = view:cell(q[1])
 		local dx, dz = p.x - k.x, p.z - k.z
 		M.throw(q[2], p, v3(vx + dx * (3 + rnd() * 4), 4 + rnd() * 6, vz + dz * (3 + rnd() * 4)), floor, a, b, view.light)

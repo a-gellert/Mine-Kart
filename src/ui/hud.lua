@@ -8,6 +8,7 @@ local bridge = require("src.platform.test_bridge")
 local scene = require("src.game.scene")
 local P = require("src.meta.profile")
 local T = require("src.sim.track")
+local hud2 = require("src.ui.hud2")
 local tr = i18n.t
 local M = {}
 local v3, C = vmath.vector3, K.C
@@ -20,14 +21,14 @@ M.time = text_time
 
 function M.close()
 	K.close("hud") K.close("pads") K.close("big") K.close("lines")
+	hud2.close()
 	h = {}
 	M.release_all()
 end
 
 function M.release_all()
 	fingers = {}
-	local c = app.ctl
-	c.left, c.right, c.axis, c.gas, c.brake, c.drift, c.item, c.back, c.item_tap = false, false, 0, false, false, false, false, false, false
+	for _, c in ipairs(app.ctls) do c.left, c.right, c.axis, c.gas, c.brake, c.drift, c.item, c.back, c.item_tap, c.gas_up = false, false, 0, false, false, false, false, false, false, false c.keys = {} end
 end
 
 local ITEMS = { "nitro", "slime", "coconut", "bubble", "crab", "bomb", "rocket", "storm", "gull" }
@@ -59,12 +60,13 @@ local function build_map(s, x, y, size)
 	K.box(sx, sy, 24, 12, "check_bg", nil, { rot = math.deg(math.atan2(r.fz[1], r.fx[1] * mx)) + 90 })
 	h.dots = {}
 	for i, q in ipairs(s.race.karts) do
-		if q ~= s.me then h.dots[i] = K.icon(0, 0, 38, "d_" .. q.driver) end
+		if not q.human then h.dots[i] = K.icon(0, 0, s.duo and 32 or 38, "d_" .. q.driver) end
 	end
 	if s.gview then h.gdot = K.box(0, 0, 26, 26, "round", K.hex("7fe8ff", 0.9)) end
-	if s.me then
-		h.dot_bg = K.box(0, 0, 62, 62, "round", C.gold)
-		h.dots[s.me.n] = K.icon(0, 0, 52, "d_" .. s.me.driver)
+	h.dot_bg = {}
+	for n, q in ipairs(s.race.humans) do
+		h.dot_bg[q.n] = K.box(0, 0, s.duo and 54 or 62, s.duo and 54 or 62, "round", s.duo and hud2.COLORS[n] or C.gold)
+		h.dots[q.n] = K.icon(0, 0, s.duo and 44 or 52, "d_" .. q.driver)
 	end
 end
 
@@ -76,6 +78,8 @@ function M.build()
 	local W, H = V.w, V.h
 	local touch = app.touch
 	h.s, h.trial = s, s.cfg.mode == "trial"
+	if s.duo then hud2.build(s, build_map) return end
+	h.knock = s.race.knock
 	local lines = K.open("lines")
 	lines.passive = true
 	h.lines = {}
@@ -90,7 +94,7 @@ function M.build()
 	-- lap and coins
 	local bx, by = touch and (h.trial and 150 or 330) or 150, touch and H - 72 or 70
 	K.box(bx, by, 220, 72, "plate")
-	K.icon(bx - 70, by, 48, "s_flag")
+	K.icon(bx - 70, by, 48, h.knock and "s_person" or "s_flag")
 	h.lap = K.text(bx + 26, by + 1, "", 42, C.white)
 	local cx, cy = touch and bx or bx + 236, touch and by - 82 or by
 	K.box(cx, cy, 200, 72, "plate")
@@ -100,6 +104,11 @@ function M.build()
 		K.box(W / 2, H - 62, 330, 84, "plate")
 		h.time = K.text(W / 2, H - 60, "0:00.00", 54, C.white)
 		if s.cfg.record then K.text(W / 2, H - 128, tr("best") .. " " .. text_time(s.cfg.record), 30, C.blue) end
+	end
+	if h.knock then
+		K.box(W / 2, H - 66, 290, 100, "plate")
+		K.icon(W / 2 - 96, H - 66, 80, "i_bomb")
+		h.clock = K.text(W / 2 + 34, H - 65, "", 66, C.white)
 	end
 	-- item
 	local ix, iy = touch and W - 170 or 128, touch and 470 or H - 128
@@ -245,7 +254,9 @@ local function small(s, color, icon)
 end
 
 local E = {}
-function E.ready() if h.s.cfg.tutor then M.say_tip(app.touch and "tip_start_touch" or "tip_start") end end
+function E.ready()
+	if h.knock and (P.data.tips.knock or 0) < 2 then P.data.tips.knock = (P.data.tips.knock or 0) + 1 h.knock_tip = 9 M.say_tip("tip_knock") end
+	if h.s.cfg.tutor then M.say_tip(app.touch and "tip_start_touch" or "tip_start") end end
 function E.count(n) big(tostring(n), 330, n == 1 and C.orange or C.gold, 0.55, 0.6) end
 function E.go() big(tr("go"), 260, C.green, 0.7, 0.6) if h.s.cfg.tutor then M.say_tip(nil) end end
 function E.lap(n) big(n == h.s.cfg.laps and tr("last_lap") or tr("lap_n", n), 120, n == h.s.cfg.laps and C.pink or C.white, 1.3, 0.70) end
@@ -253,6 +264,9 @@ function E.finish(place) big(h.trial and tr("finish") or tr("place_" .. place), 
 function E.word(id, icon) small(tr(id), id == "w_drift3" and C.pink or id == "w_drift2" and C.orange or id == "w_drift1" and C.blue or C.gold, icon) end
 function E.target(name, icon) small(tr("w_hit", tr("n_" .. name)), C.green, icon) end
 function E.loot(id) small("+1 " .. tr("b_" .. id), C.green, "b_" .. id) end
+function E.last() big(tr("kn_last"), 110, C.red, 1.6, 0.70) end
+function E.out() big(tr("kn_out"), 170, C.red, 2.4, 0.72) M.pads_off() end
+function E.gone(name) small(tr("kn_gone", tr("n_" .. name)), C.white, "d_" .. name) end
 function E.warn(icon) gui.play_flipbook(h.warn, icon) h.warn_t = 1.6 end
 function E.lap_time(t) small(text_time(t), C.blue, "s_clock") end
 
@@ -292,12 +306,35 @@ local function tutor(me, race, dt)
 end
 
 -- ============================================================= every frame
+--- Everybody on the map; who is out goes away.
+local function dots(s, race)
+	for i, k in ipairs(race.karts) do
+		local n = h.dots[i]
+		if n then
+			local x, y = h.at(k.x, k.z)
+			gui.set_position(n, v3(x, y, 0))
+			if h.dot_bg[i] then gui.set_position(h.dot_bg[i], v3(x, y, 0)) end
+			if k.out then
+				gui.delete_node(n)
+				if h.dot_bg[i] then gui.delete_node(h.dot_bg[i]) end
+				h.dots[i], h.dot_bg[i] = nil, nil
+			end
+		end
+	end
+end
 function M.tick(dt)
 	local s = h.s
 	if not s or s ~= scene.current() then return end
 	local race, me, L = s.race, s.me, h.last
-	for _, e in ipairs(app.feed) do if E[e.id] then E[e.id](e.a, e.b) end end
+	local feed = app.feed
 	app.feed = {}
+	if s.duo then hud2.feed(feed) hud2.tick(dt) dots(s, race) return end
+	for _, e in ipairs(feed) do if E[e.id] then E[e.id](e.a, e.b) end end
+	if h.clock then hud2.clock(h.clock, race, h) end
+	if h.knock_tip then
+		h.knock_tip = h.knock_tip - dt
+		if h.knock_tip <= 0 then h.knock_tip = nil if h.tip_id == "tip_knock" then M.say_tip(nil) end end
+	end
 	if h.place and L.place ~= me.place then
 		local up = L.place and me.place < L.place
 		L.place = me.place
@@ -307,8 +344,8 @@ function M.tick(dt)
 		gui.set_scale(h.place, h.place_s * (up and 1.5 or 0.7))
 		gui.animate(h.place, "scale", h.place_s, gui.EASING_OUTBACK, 0.35)
 	end
-	local lap = max(1, min(me.lap + 1, s.cfg.laps))
-	if L.lap ~= lap then L.lap = lap gui.set_text(h.lap, lap .. "/" .. s.cfg.laps) end
+	local lap = h.knock and race.alive or max(1, min(me.lap + 1, s.cfg.laps))
+	if L.lap ~= lap then L.lap = lap gui.set_text(h.lap, h.knock and lap .. "/" .. #race.karts or lap .. "/" .. s.cfg.laps) end
 	if L.coins ~= me.coins then
 		if L.coins then gui.cancel_animations(h.coin_i, "scale") gui.set_scale(h.coin_i, v3(1.5)) gui.animate(h.coin_i, "scale", v3(1), gui.EASING_OUTBACK, 0.3) end
 		L.coins = me.coins
@@ -345,14 +382,7 @@ function M.tick(dt)
 	local cnt = me.item and me.count > 1 and "×" .. me.count or ""
 	if L.count ~= cnt then L.count = cnt gui.set_text(h.count, cnt) end
 	-- map
-	for i, k in ipairs(race.karts) do
-		local n = h.dots[i]
-		if n then
-			local x, y = h.at(k.x, k.z)
-			gui.set_position(n, v3(x, y, 0))
-			if k == me then gui.set_position(h.dot_bg, v3(x, y, 0)) end
-		end
-	end
+	dots(s, race)
 	if h.gdot and s.gview then
 		local p = go and s.ghost and require("src.game.ghost").at(s.ghost, race.phase == "count" and 0 or race.time)
 		if p then local x, _, z = require("src.game.ghost").at(s.ghost, race.phase == "count" and 0 or race.time) local mx, my = h.at(x, z) gui.set_position(h.gdot, v3(mx, my, 0)) end

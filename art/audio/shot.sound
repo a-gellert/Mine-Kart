@@ -1,0 +1,3 @@
+sound: "/art/audio/shot.ogg"
+group: "master"
+gain: 1.0

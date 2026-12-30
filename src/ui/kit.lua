@@ -165,7 +165,10 @@ function M.button(o)
 	local size = o.size or math.min(46, o.h * 0.42)
 	local col = o.tcolor or (o.off and hex("e4ebf8")) or C.text
 	local iw = o.icon and (o.isize or o.h * 0.56) or 0
-	if o.text then
+	if o.text and o.stack then -- the picture above the word
+		b.nodes[#b.nodes + 1] = M.icon(o.x, o.y + dy + o.h * 0.17, iw, o.icon, o.icolor or col)
+		b.nodes[#b.nodes + 1] = M.text(o.x, o.y + dy - o.h * 0.25, o.text, size, col, { w = o.w - 26 })
+	elseif o.text then
 		local tw = math.min(M.text_w(o.text, size), o.w - 36 - (iw > 0 and iw + 10 or 0))
 		local full = tw + (iw > 0 and iw + 12 or 0)
 		local x0 = o.x - full / 2

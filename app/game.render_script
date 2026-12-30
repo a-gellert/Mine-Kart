@@ -2,6 +2,7 @@
 --
 -- msg.post("@render:", "theme", { id = "beach" })     src/data/themes_db.lua
 -- msg.post("@render:", "mirror", { on = true })       the whole world left to right (mirror cups)
+-- msg.post("@render:", "split", { on = true })        two halves side by side: /camera and /camera2
 local themes = require("src.data.themes_db")
 
 local NAMES = { "sun_dir", "sun_color", "fog_color", "fog_sun", "fog_params", "sky_top", "sky_mid", "sky_extra",
@@ -34,6 +35,7 @@ function init(self)
 	self.ident = vmath.matrix4()
 	self.flip = vmath.matrix4()
 	self.flip.m00 = -1
+	self.cams = { msg.url("main:/camera#camera"), msg.url("main:/camera2#camera") }
 	set_theme(self, "beach")
 end
 
@@ -42,41 +44,54 @@ local function find_camera()
 	for i = #list, 1, -1 do if camera.get_enabled(list[i]) then return list[i] end end
 end
 
+local function draw_world(self, view, proj)
+	local P, draw = self.pred, { constants = self.const }
+	if self.mirror then proj = self.flip * proj end
+	render.set_view(view)
+	render.set_projection(proj)
+	draw.frustum = proj * view
+	render.disable_state(graphics.STATE_BLEND)
+	render.disable_state(graphics.STATE_CULL_FACE)
+	render.enable_state(graphics.STATE_DEPTH_TEST)
+	render.set_depth_mask(true)
+	render.set_depth_func(graphics.COMPARE_FUNC_LEQUAL)
+	render.draw(P.model, draw)
+	render.set_depth_mask(false)
+	render.draw(P.sky, { constants = self.const })
+	render.enable_state(graphics.STATE_BLEND)
+	render.set_blend_func(graphics.BLEND_FACTOR_SRC_ALPHA, graphics.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA)
+	render.draw(P.water, { constants = self.const })
+	render.draw(P.shadow, draw)
+	render.set_blend_func(graphics.BLEND_FACTOR_ONE, graphics.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA)
+	render.draw(P.glow, draw)
+	render.draw(P.tile, draw)
+	render.draw(P.particle, draw)
+	render.disable_state(graphics.STATE_DEPTH_TEST)
+	render.draw_debug3d()
+end
+
 function update(self, dt)
 	local w, h = render.get_window_width(), render.get_window_height()
 	if w <= 0 or h <= 0 then return end
 	self.time = (self.time + (dt or 1 / 60)) % 3600
 	self.const.time = vmath.vector4(self.time, self.wind, 0, 0)
-	local P, draw = self.pred, { constants = self.const }
+	local P = self.pred
 	render.set_depth_mask(true)
 	render.set_stencil_mask(0xff)
 	render.clear(self.clear)
 	render.set_viewport(0, 0, w, h)
 
-	local cam = find_camera()
-	if cam then
-		local view, proj = camera.get_view(cam), camera.get_projection(cam)
-		if self.mirror then proj = self.flip * proj end
-		render.set_view(view)
-		render.set_projection(proj)
-		draw.frustum = proj * view
-		render.disable_state(graphics.STATE_BLEND)
-		render.disable_state(graphics.STATE_CULL_FACE)
-		render.enable_state(graphics.STATE_DEPTH_TEST)
-		render.set_depth_func(graphics.COMPARE_FUNC_LEQUAL)
-		render.draw(P.model, draw)
-		render.set_depth_mask(false)
-		render.draw(P.sky, { constants = self.const })
-		render.enable_state(graphics.STATE_BLEND)
-		render.set_blend_func(graphics.BLEND_FACTOR_SRC_ALPHA, graphics.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA)
-		render.draw(P.water, { constants = self.const })
-		render.draw(P.shadow, draw)
-		render.set_blend_func(graphics.BLEND_FACTOR_ONE, graphics.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA)
-		render.draw(P.glow, draw)
-		render.draw(P.tile, draw)
-		render.draw(P.particle, draw)
-		render.disable_state(graphics.STATE_DEPTH_TEST)
-		render.draw_debug3d()
+	if self.split then
+		local half = math.floor(w / 2)
+		for n = 1, 2 do
+			local cam = self.cams[n]
+			render.set_viewport((n - 1) * half, 0, half, h)
+			draw_world(self, camera.get_view(cam), vmath.matrix4_perspective(camera.get_fov(cam), half / h, 0.3, 1100))
+		end
+		render.set_viewport(0, 0, w, h)
+	else
+		local cam = find_camera()
+		if cam then draw_world(self, camera.get_view(cam), camera.get_projection(cam)) end
 	end
 
 	render.disable_state(graphics.STATE_DEPTH_TEST)
@@ -94,8 +109,9 @@ function update(self, dt)
 	render.set_depth_mask(true)
 end
 
-local THEME, MIRROR = hash("theme"), hash("mirror")
+local THEME, MIRROR, SPLIT = hash("theme"), hash("mirror"), hash("split")
 function on_message(self, id, m)
 	if id == THEME then set_theme(self, m.id)
-	elseif id == MIRROR then self.mirror = m.on end
+	elseif id == MIRROR then self.mirror = m.on
+	elseif id == SPLIT then self.split = m.on end
 end

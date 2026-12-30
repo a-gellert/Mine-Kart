@@ -110,6 +110,7 @@ sign('music', '<path d="M34 18L78 10V62A11 11 0 1 1 68 52V30L44 34V72A11 11 0 1 
 sign('bolt', '<path d="M56 8L22 54H44L38 88L74 40H52Z"/>');
 sign('brush', '<path d="M76 10L86 20L52 60L38 46ZM34 50L48 64C46 80 30 86 12 84C22 78 18 58 34 50Z"/>');
 sign('person', '<circle cx="48" cy="30" r="17"/><path d="M16 84C16 62 30 54 48 54S80 62 80 84Z"/>');
+sign('two', '<circle cx="30" cy="32" r="14"/><path d="M4 80C4 60 15 52 30 52S56 60 56 80Z"/><circle cx="68" cy="38" r="12"/><path d="M62 80C62 68 60 62 56 56C76 48 92 60 92 80Z"/>');
 sign('wheel', '<path fill-rule="evenodd" d="M48 10A38 38 0 1 0 48 86A38 38 0 1 0 48 10ZM48 24A24 24 0 0 1 71 42L56 44A9 9 0 0 0 40 44L25 42A24 24 0 0 1 48 24ZM24 52L40 54L44 72A24 24 0 0 1 24 52ZM72 52A24 24 0 0 1 52 72L56 54Z"/>');
 sign('mirror', '<path d="M44 14V82H52V14ZM36 26V70L8 70ZM60 26V70L88 70Z"/>');
 sign('trophy', '<path d="M26 12H70V20H86C86 40 78 50 66 52C62 60 56 62 54 64V74H66V84H30V74H42V64C40 62 34 60 30 52C18 50 10 40 10 20H26Z"/>');

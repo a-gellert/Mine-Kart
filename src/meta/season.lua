@@ -12,6 +12,7 @@ function M.rivals(mine, class, seed)
 	local list = {}
 	for _, d in ipairs(drivers.list) do if d.id ~= mine then list[#list + 1] = d.id end end
 	for i = #list, 2, -1 do local j = r:int(1, i) list[i], list[j] = list[j], list[i] end
+	while #list > 7 do list[#list] = nil end
 	local pool = {}
 	for _, k in ipairs(karts.list) do pool[#pool + 1] = k.id end
 	local out = {}

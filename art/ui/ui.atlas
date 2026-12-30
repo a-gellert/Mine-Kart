@@ -173,6 +173,9 @@ images {
   image: "/art/ui/ui/s_person.png"
 }
 images {
+  image: "/art/ui/ui/s_two.png"
+}
+images {
   image: "/art/ui/ui/s_wheel.png"
 }
 images {

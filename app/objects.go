@@ -23,6 +23,18 @@ embedded_components {
   ""
 }
 embedded_components {
+  id: "driver_ghost"
+  type: "factory"
+  data: "prototype: \"/art/objects/driver_ghost.go\"\n"
+  ""
+}
+embedded_components {
+  id: "driver_mummy"
+  type: "factory"
+  data: "prototype: \"/art/objects/driver_mummy.go\"\n"
+  ""
+}
+embedded_components {
   id: "driver_panda"
   type: "factory"
   data: "prototype: \"/art/objects/driver_panda.go\"\n"
@@ -44,6 +56,18 @@ embedded_components {
   id: "driver_shark"
   type: "factory"
   data: "prototype: \"/art/objects/driver_shark.go\"\n"
+  ""
+}
+embedded_components {
+  id: "driver_sheep"
+  type: "factory"
+  data: "prototype: \"/art/objects/driver_sheep.go\"\n"
+  ""
+}
+embedded_components {
+  id: "driver_unicorn"
+  type: "factory"
+  data: "prototype: \"/art/objects/driver_unicorn.go\"\n"
   ""
 }
 embedded_components {
@@ -80,6 +104,18 @@ embedded_components {
   id: "wheel2"
   type: "factory"
   data: "prototype: \"/art/objects/wheel2.go\"\n"
+  ""
+}
+embedded_components {
+  id: "ball"
+  type: "factory"
+  data: "prototype: \"/art/objects/ball.go\"\n"
+  ""
+}
+embedded_components {
+  id: "bandage"
+  type: "factory"
+  data: "prototype: \"/art/objects/bandage.go\"\n"
   ""
 }
 embedded_components {

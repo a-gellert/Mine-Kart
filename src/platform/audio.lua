@@ -13,7 +13,7 @@ local SFX = {
 	item = { 0.6, 0.02 }, throw = { 0.55, 0.08 }, bonk = { 0.6, 0.08 }, explosion = { 0.8, 0.08 }, shield = { 0.55, 0.03 }, pop = { 0.6, 0.05 }, freeze = { 0.6, 0.04 }, thunder = { 0.8, 0.05 },
 	slime = { 0.6, 0.08 }, gull = { 0.4, 0.05 }, magnet = { 0.5, 0.03 }, trick = { 0.6, 0.04 }, count = { 0.7, 0 }, go = { 0.8, 0 }, lap = { 0.6, 0 }, final_lap = { 0.7, 0 }, win = { 0.8, 0 },
 	lose = { 0.6, 0 }, place_up = { 0.35, 0.02, 0.4 }, place_down = { 0.3, 0.02, 0.4 }, cheer = { 0.55, 0.04 }, click = { 0.8, 0.03 }, back = { 0.8, 0.03 }, deny = { 0.55, 0.02 }, buy = { 0.7, 0.02 },
-	upgrade = { 0.7, 0.02 }, unlock = { 0.8, 0 }, star = { 0.6, 0 }, whoosh = { 0.45, 0.06 },
+	upgrade = { 0.7, 0.02 }, unlock = { 0.8, 0 }, star = { 0.6, 0 }, whoosh = { 0.45, 0.06 }, boo = { 0.6, 0.05 }, shot = { 0.6, 0.06 }, sheep = { 0.6, 0.08 },
 }
 
 local function silent() return next(reasons) ~= nil end

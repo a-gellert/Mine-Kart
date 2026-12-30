@@ -24,13 +24,17 @@ local function clamp(v, a, b) return v < a and a or v > b and b or v end
 local function wrap(a) return (a + pi) % (2 * pi) - pi end
 M.wrap = wrap
 
---- opt: track (sim.track), racers = { { driver, kart, levels, build, human, skill, assist } }, laps, base (m/s), seed, items (false = none), level 0..1
+--- opt: track (sim.track), racers = { { driver, kart, levels, build, human, skill, assist } }, laps, base (m/s), seed, items (false = none), level 0..1,
+-- knock = { first, every } (seconds): no laps, the last one is out every time the clock runs down, the one who is left wins.
+-- There may be several humans: race.humans, race.me is the first of them.
 function M.new(opt)
 	local t = opt.track
 	local self = setmetatable({
 		track = t, laps = opt.laps or 3, base = opt.base or 29, rnd = rng.new(opt.seed or 1), level = opt.level or 0.5,
-		brnd = rng.new((opt.seed or 1) + 77), time = 0, count = M.COUNT, phase = "count", karts = {}, order = {}, ents = {}, ev = {}, tick = 0, finished = 0, no_items = opt.items == false, kind = opt.kind,
+		brnd = rng.new((opt.seed or 1) + 77), time = 0, count = M.COUNT, phase = "count", karts = {}, order = {}, ents = {}, ev = {}, tick = 0, finished = 0, no_items = opt.items == false, kind = opt.kind, humans = {},
 	}, M)
+	if opt.knock then self.knock = { t = opt.knock.first, every = opt.knock.every, first = opt.knock.first } self.laps = 999 end
+	self.alive = #opt.racers
 	local L = t.length
 	for n, r in ipairs(opt.racers) do
 		local row = n - 1
@@ -45,14 +49,14 @@ function M.new(opt)
 			v = 0, vy = 0, px = 0, pz = 0, gv = 0, ground = true, air = 0, st = 0, slip = 0, oslip = 0,
 			lap = -1, prog = s, dist = s - L, place = n, coins = 0, best = nil, laps = {}, lap_t = 0,
 			drift = 0, charge = 0, tier = 0, boost = 0, bpow = 1.3, stun = 0, inv = 0, shield = 0, star = 0, storm = 0, emp = 0, rocket = 0,
-			magnet = 0, resp = 0, draft = 0, roll = 0, rub = 1, stuck = 0, fire = 0, wrong = 0,
+			ghost = 0, flat = 0, tied = 0, gun = 3, magnet = 0, resp = 0, draft = 0, roll = 0, rub = 1, stuck = 0, fire = 0, wrong = 0,
 			inp = { steer = 0, gas = false, brake = false, drift = false, item = false, back = false },
 			stat = { hits = 0, taken = 0, drifts = 0, boosts = 0, tricks = 0, coins = 0, items = 0, falls = 0, top = 0 },
 		}
 		self:refit(k)
 		self.karts[n] = k
 		self.order[n] = k
-		if k.human then self.me = k end
+		if k.human then self.humans[#self.humans + 1] = k self.me = self.me or k end
 	end
 	self.seed = opt.seed
 	items.setup(self)
@@ -76,6 +80,7 @@ function M:refit(k)
 	local e = k.b.eff
 	local ph = karts_db.physics(k.kart, k.levels, self.base, B.more(k.kart, e))
 	ph.armor, ph.bounce, ph.ram, ph.magnet, ph.glide = e.armor, e.bounce, e.ram, e.magnet, e.glide
+	ph.spring, ph.prop, ph.spikes, ph.cannon = e.spring, e.prop, e.spikes, e.cannon
 	k.ph = ph
 end
 
@@ -113,7 +118,7 @@ end
 
 --- kind: spin, flip, freeze. Returns true when it worked.
 function M:hit(k, kind, by, src)
-	if k.resp > 0 or k.star > 0 or k.rocket > 0 then return false end
+	if k.resp > 0 or k.star > 0 or k.rocket > 0 or k.ghost > 0 then return false end
 	if k.shield > 0 then
 		k.shield = 0
 		k.inv = max(k.inv, 0.7)
@@ -122,7 +127,7 @@ function M:hit(k, kind, by, src)
 	end
 	if k.inv > 0 or k.stun > 0 then return false end
 	stop_drift(k)
-	k.boost, k.glide, k.trick = 0, nil, nil
+	k.boost, k.glide, k.trick, k.hook = 0, nil, nil, nil
 	k.stunkind = kind
 	if kind == "spin" then k.stun = 0.95 k.v = k.v * 0.55
 	elseif kind == "flip" then
@@ -147,9 +152,9 @@ end
 function M:fall(k, splash)
 	if k.resp > 0 then return end
 	stop_drift(k)
-	k.resp = 1.75
-	k.stun, k.boost, k.star, k.rocket, k.glide, k.trick = 0, 0, 0, 0, nil, nil
-	k.coins = max(0, k.coins - 2)
+	k.resp = 1.0 + 0.75 * (1 - 0.7 * k.ph.prop) -- propellers bring it back sooner and nothing is lost on the way
+	k.stun, k.boost, k.star, k.rocket, k.ghost, k.glide, k.trick, k.hook = 0, 0, 0, 0, 0, nil, nil, nil
+	if k.ph.prop < 0.25 then k.coins = max(0, k.coins - 2) end
 	k.stat.falls = k.stat.falls + 1
 	self:emit("fall", k, splash)
 end
@@ -202,12 +207,15 @@ local function drive(self, k)
 	local off = k.ground and (k.u < -r.wl[k.i] or k.u > r.wr[k.i])
 	k.off = off
 	local mult = 1 + k.coins * 0.004
-	if off and k.boost <= 0 and k.star <= 0 and k.rocket <= 0 then mult = mult * ph.grass end
+	if off and k.boost <= 0 and k.star <= 0 and k.rocket <= 0 and k.ghost <= 0 then mult = mult * ph.grass end
 	if k.storm > 0 then mult = mult * 0.74 end
 	if k.emp > 0 then mult = mult * 0.72 end
 	if k.magnet > 0 then mult = mult * 1.06 end
+	if k.ghost > 0 then mult = mult * 1.10 end
+	if k.flat > 0 then mult = mult * 0.84 end
+	if k.tied > 0 then mult = mult * 0.74 end
 	if k.boost > 0 then mult = mult * k.bpow end
-	if k.rocket > 0 then mult = max(mult, 1) * 1.42 end
+	if k.rocket > 0 then mult = max(mult, 1) * (k.rpow or 1.42) end
 	local top = ph.vmax * mult * k.rub
 	k.top = top
 	if free then
@@ -235,7 +243,7 @@ local function drive(self, k)
 		if k.ground and k.rocket <= 0 then
 			if k.ramp then k.trickask = 0.3
 			else
-				k.ground, k.vy, k.hop = false, 3.5, true
+				k.ground, k.vy, k.hop = false, 3.5 * (1 + 0.9 * ph.spring), true -- springs jump over slime and fire
 				self:emit("hop", k)
 			end
 		else k.trickask = 0.3 end
@@ -254,6 +262,7 @@ local function drive(self, k)
 		k.charge, k.tier = 0, 0
 		self:emit("drift", k)
 	end
+	if ph.prop > 0 and free and not k.ground and not k.hop then k.v = max(k.v, min(k.v + 16 * ph.prop * DT, top * 1.2)) end
 	local turn = 0
 	if k.drift ~= 0 then
 		local into = steer * k.drift
@@ -393,7 +402,7 @@ local function move(self, k)
 				if not hop then self:emit("land", k, hard) end
 				if k.trick then
 					k.trick = nil
-					self:give_boost(k, 0.85 * k.ph.boost, 1.27, "trick")
+					self:give_boost(k, 0.85 * k.ph.boost * (1 + 0.8 * k.ph.spring), 1.27, "trick")
 				end
 				if k.frog then k.frog = nil items.shock(self, k) end
 			end
@@ -441,10 +450,20 @@ local function track_progress(self, k)
 end
 
 local function step_kart(self, k)
+	if k.out then
+		k.ox, k.oy, k.oz, k.oyaw, k.oslip = k.x, k.y, k.z, k.yaw, k.slip
+		if not k.ground then
+			local _, y = self.track:point(k.road, k.s, k.u)
+			k.vy = k.vy - GRAVITY * DT
+			k.y = k.y + k.vy * DT
+			if k.y <= y then k.y, k.ground = y, true end
+		end
+		return
+	end
 	k.ox, k.oy, k.oz, k.oyaw, k.oslip = k.x, k.y, k.z, k.yaw, k.slip
 	if k.resp > 0 then
 		local was = k.resp
-		k.resp = k.resp - DT
+		k.resp = k.resp - DT * (was > 1.0 and 1 or 1 + 0.8 * k.ph.prop)
 		if was > 1.0 and k.resp <= 1.0 then self:put_back(k)
 		elseif k.resp > 1.0 then
 			k.vy = max(-18, k.vy - GRAVITY * DT)
@@ -465,7 +484,19 @@ local function step_kart(self, k)
 	drop_timer(k, "storm")
 	drop_timer(k, "emp")
 	drop_timer(k, "magnet")
-	if drop_timer(k, "rocket") then self:emit("rocket_end", k) k.boost = max(k.boost, 0.5) end
+	drop_timer(k, "flat")
+	drop_timer(k, "tied")
+	if drop_timer(k, "ghost") then self:emit("ghost_end", k) k.inv = max(k.inv, 0.5) end
+	if k.hook then -- the mummy: a bandage between two karts pulls one and holds the other
+		local q = k.hook
+		k.hook_t = k.hook_t - DT
+		if k.hook_t <= 0 or q.resp > 0 or q.finished or q.dist - k.dist < 3.5 then
+			k.hook = nil
+			self:emit("unhook", k, q)
+			self:give_boost(k, 0.7, 1.26, "hook")
+		else k.boost, k.bpow, q.tied = max(k.boost, 0.1), 1.5, max(q.tied, 0.15) end
+	end
+	if drop_timer(k, "rocket") then self:emit("rocket_end", k) k.boost, k.rpow, k.rkind = max(k.boost, 0.5), nil, nil end
 	if not k.human or k.auto or k.rocket > 0 then ai.think(self, k, DT) elseif k.assist > 0 then ai.assist(self, k) end
 	items.kart(self, k, DT)
 	drive(self, k)
@@ -500,7 +531,10 @@ local function collide(self)
 				local b = K[j]
 				local dx, dz = b.x - a.x, b.z - a.z
 				local d2 = dx * dx + dz * dz
-				if b.resp <= 0 and d2 < 4 * RADIUS * RADIUS and abs(a.y - b.y) < 1.7 then
+				if b.resp <= 0 and d2 < 4 * RADIUS * RADIUS and abs(a.y - b.y) < 1.7 and (a.ghost > 0 or b.ghost > 0) then
+					if a.ghost > 0 then items.scare(self, a, b) end
+					if b.ghost > 0 then items.scare(self, b, a) end
+				elseif b.resp <= 0 and d2 < 4 * RADIUS * RADIUS and abs(a.y - b.y) < 1.7 then
 					local d = max(sqrt(d2), 0.05)
 					local nx, nz = dx / d, dz / d
 					local sa, sb = a.star > 0 or a.rocket > 0, b.star > 0 or b.rocket > 0
@@ -530,6 +564,7 @@ local function collide(self)
 								if a.ph.ram > 0.15 and b.inv <= 0 then self:smash(b, a.ph.ram > 0.5 and 2 or 1, -nx, -nz) end
 								if b.ph.ram > 0.15 and a.inv <= 0 then self:smash(a, b.ph.ram > 0.5 and 2 or 1, nx, nz) end
 							end
+							if rel > 1.2 then items.prick(self, a, b) items.prick(self, b, a) end
 						end
 					end
 				end
@@ -615,17 +650,65 @@ function M:step()
 	for i = 1, #self.karts do draft(self, self.karts[i]) end
 	items.step(self, DT)
 	standings(self)
-	local me = self.me
-	if me and me.finished and self.phase == "race" then
+	if self.phase == "race" then
+		if self.knock then self:knock_step() end
+		self:ending()
+	end
+end
+
+-- ------------------------------------------------------------------- the race for survival
+--- The last one falls apart and leaves the race.
+function M:drop(k)
+	if k.resp > 1 then self:put_back(k) end
+	k.out, k.out_t, k.place = true, self.time, self.alive
+	k.v, k.boost, k.star, k.rocket, k.ghost, k.stun, k.shield, k.storm, k.flat, k.tied, k.inv, k.magnet, k.emp, k.drift, k.tier, k.st = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	k.trick, k.glide, k.hop = nil, nil, nil
+	self.alive = self.alive - 1
+	k.resp, k.item, k.hook, k.fire = 1e9, nil, nil, 0
+	k.dist = -1e6 * k.place
+	self:emit("out", k, k.place)
+end
+
+function M:knock_step()
+	local q = self.knock
+	local was = q.t
+	q.t = was - DT
+	for n = 5, 1, -1 do if was > n and q.t <= n then self:emit("knock_tick", self.order[self.alive], n) end end
+	if q.t > 0 then return end
+	self:drop(self.order[self.alive])
+	q.t = q.every
+	if self.alive == 1 then
+		local k = self.order[1]
+		k.finished, k.place, self.finished = self.time, 1, 1
+		self:emit("finish", k, 1)
+	end
+end
+
+M.WAIT = 30 -- seconds the second player has after the first one came
+--- The race is over when there is no human on the road.
+function M:ending()
+	local left, came = 0, nil
+	for _, k in ipairs(self.humans) do
+		if k.finished or k.out then
+			k.auto = true
+			came = math.min(came or 1e9, k.finished or 1e9)
+		else left = left + 1 end
+	end
+	if #self.humans == 0 then return end
+	if left == 0 or self.knock and self.alive == 1 or came and self.time - came > M.WAIT then
 		self.phase = "over"
-		me.auto = true
-		self:emit("over", me)
+		self:emit("over", self.me)
 	end
 end
 
 --- Order at the finish: those who are still driving get the time they would need.
 function M:results()
 	local out = {}
+	if self.knock then -- how long everybody holds out is known from the place
+		local n = #self.karts
+		for i, k in ipairs(self.order) do out[i] = { k = k, time = self.knock.first + (n - max(i, 2)) * self.knock.every, place = i } end
+		return out
+	end
 	for i, k in ipairs(self.order) do
 		local t = k.finished
 		if not t then

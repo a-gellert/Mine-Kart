@@ -36,4 +36,11 @@ return {
 	stripe = 33,
 	checker = 34,
 	diamond = 35,
+	spring = 36,
+	spring_top = 37,
+	prop = 38,
+	prop_top = 39,
+	spikes = 40,
+	cannon = 41,
+	cannon_top = 42,
 }

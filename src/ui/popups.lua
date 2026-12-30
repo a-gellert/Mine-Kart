@@ -9,6 +9,7 @@ local R = require("src.meta.rewards")
 local Mi = require("src.meta.missions")
 local cups = require("src.data.cups_db")
 local hud = require("src.ui.hud")
+local hud2 = require("src.ui.hud2")
 local tr, num = i18n.t, i18n.num
 local M = {}
 local C, v3 = K.C, vmath.vector3
@@ -146,9 +147,10 @@ local function row(q, i, x, y, w, h, t)
 	local bg = K.box(x, y, w, h - 6, q.me and "tab_on" or "tab", nil, { slice = 24 })
 	local all = { bg }
 	local function put(n) all[#all + 1] = n return n end
+	if q.pn then put(K.box(x - w / 2 + 116, y, h * 0.86, h * 0.86, "round", hud2.COLORS[q.pn])) end
 	put(K.text(x - w / 2 + 46, y, tostring(i), h * 0.56, i == 1 and C.gold or C.white))
 	put(K.icon(x - w / 2 + 116, y, h * 1.02, "d_" .. q.driver))
-	put(K.text(x - w / 2 + 166, y, q.me and tr("you") or tr("n_" .. q.driver), h * 0.48, C.white, { pivot = "w", w = w * 0.38 }))
+	put(K.text(x - w / 2 + 166, y, q.pn and tr("player_n", q.pn) or q.me and tr("you") or tr("n_" .. q.driver), h * 0.48, C.white, { pivot = "w", w = w * 0.38 }))
 	if q.gain then
 		put(K.text(x + w / 2 - 176, y, "+" .. q.gain, h * 0.46, C.green))
 		put(K.text(x + w / 2 - 70, y, tostring(q.points), h * 0.56, C.gold))
@@ -182,7 +184,7 @@ function M.result()
 		if r.table then K.text(tx, H - 62, tr("cup_race", r.race, r.races), 44, C.white, { w = tw }) else K.text(tx, H - 62, tr("t_" .. r.track), 44, C.white, { w = tw }) end
 		for i, q in ipairs(r.table or r.list) do row(q, i, tx, H - 140 - (i - 1) * rh, tw, rh) end
 		local lx = (W - tw - 40) / 2
-		local n = K.text(lx, H - 190, tr("place_" .. r.place), 170, r.place <= 3 and C.gold or C.white, { w = lx * 1.8 })
+		local n = K.text(lx, H - 190, r.pn and tr("duo_win", r.pn) or tr("place_" .. r.place), r.pn and 110 or 170, r.place <= 3 and C.gold or C.white, { w = lx * 1.8 })
 		K.pop(n, 2, 0.35)
 		if r.tip then K.text(lx, H - 320, tr(r.tip), 32, C.white, { wrap = true, w = lx * 1.6, h = 110 }) end
 	end

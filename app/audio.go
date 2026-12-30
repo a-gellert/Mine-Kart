@@ -198,3 +198,19 @@ components {
   id: "wind"
   component: "/art/audio/wind.sound"
 }
+components {
+  id: "boo"
+  component: "/art/audio/boo.sound"
+}
+components {
+  id: "sheep"
+  component: "/art/audio/sheep.sound"
+}
+components {
+  id: "shot"
+  component: "/art/audio/shot.sound"
+}
+components {
+  id: "engine2"
+  component: "/art/audio/engine.sound"
+}

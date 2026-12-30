@@ -18,12 +18,14 @@ local function open_vis(name)
 	vis = { name = name, step = d.step, rows = #d.rows, at = 0, url = msg.url("track_" .. name, "/track", "ready") }
 end
 --- s: metres along the main road, nil: everything is shown (the menu looks from anywhere).
-function M.look(s)
+-- s2: the place of the second player.
+function M.look(s, s2)
 	if not vis then return end
 	local row = s and math.floor(s / vis.step) % vis.rows + 1 or 0
-	if row == vis.at then return end
-	vis.at = row
-	msg.post(vis.url, "look", { name = vis.name, row = row })
+	local row2 = s2 and math.floor(s2 / vis.step) % vis.rows + 1 or row
+	if row == vis.at and row2 == vis.at2 then return end
+	vis.at, vis.at2 = row, row2
+	msg.post(vis.url, "look", { name = vis.name, row = row, row2 = row2 })
 end
 
 local function drop()

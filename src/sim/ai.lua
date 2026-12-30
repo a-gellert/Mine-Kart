@@ -24,9 +24,13 @@ local function branch_ahead(t, k)
 end
 
 local function rubber(race, k)
-	local me = race.me
-	if not me or k == me then return 1 end
-	local gap = k.dist - me.dist -- > 0: ahead of the player
+	local gap -- > 0: ahead of the player, of the nearest one when there are two
+	for _, q in ipairs(race.humans) do
+		if q == k then return 1 end
+		local d = k.dist - q.dist
+		if not q.out and (not gap or abs(d) < abs(gap)) then gap = d end
+	end
+	if not gap then return 1 end
 	local lv = race.level
 	local base = 0.905 + 0.085 * lv + (k.skill - 0.5) * 0.055
 	if gap > 0 then return base - min(gap / 90, 1) * (0.10 - 0.045 * lv) end
@@ -43,7 +47,7 @@ local function decide_item(race, k, dt)
 	local straight = abs(bend(r, k.s, 6, 34)) < 1 / 90
 	local ahead, behind = 1e9, 1e9
 	for _, q in ipairs(race.karts) do
-		if q ~= k then
+		if q ~= k and not q.out then
 			local d = q.dist - k.dist
 			if d > 0 then ahead = min(ahead, d) else behind = min(behind, -d) end
 		end
@@ -57,7 +61,9 @@ local function decide_item(race, k, dt)
 	elseif id == "special" then
 		local d = k.driver
 		if d == "penguin" or d == "frog" then return ahead < 11 or behind < 9 or late end
-		if d == "shark" then return ahead < 45 or late end
+		if d == "shark" or d == "sheep" then return ahead < 40 or late end
+		if d == "ghost" then return ahead < 16 or behind < 5 or late end
+		if d == "mummy" then return (ahead > 10 and ahead < 60 and straight) or late end
 		return straight or late
 	end
 	return true
@@ -117,7 +123,7 @@ function M.think(race, k, dt)
 		end
 	end
 	-- things to go around
-	if k.star <= 0 and k.rocket <= 0 then
+	if k.star <= 0 and k.rocket <= 0 and k.ghost <= 0 then
 		local function avoid(e, rad)
 			if e.road == k.road and not e.dead then
 				local d = e.s - k.s

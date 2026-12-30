@@ -52,20 +52,25 @@ const calm = `wait:1.1;until:${G}.ready&&!${G}.curtain,40`;
 const race = (id, mirror = false) => `${c('speed 1', `go quick ${id} ${mirror}`)};${calm}`;
 const RICH = [c('go leave'), calm, c('go popup', 'all', 'stars 3', 'coins 12400', 'blocks 60'), 'wait:0.4'];
 const SLOW = 'speed 0.12'; // искры и пламя успевают разгореться, а машина почти стоит
+// на вылет: три секунды до взрыва последнего
+const KNOCK = [c('speed 1', 'go knock castle false'), calm, c('skip 5', 'at 300 -1|pack 7 -2.8 12 0.6 17 -3 -5 -3.2 24 0.5 30 -2 -9 -2|clock 3.2|item bomb|nitro 1|boom 3 5|speed 0.12'), 'wait:1.5'].join(';');
+// вдвоём на одном экране: только снимки с компьютера
+const DUO = [c('speed 1', 'look cat buggy 3', 'go two_knock false', 'go duo candy false'), calm, c('skip 5', 'as 1', 'at 150 -2', 'as 2', 'at 143 2', 'as 1|pack 10 -2.8 16 1 -20 0 22 -2 30 0 36 -2|item rocket|nitro 1|as 2|item bomb|nitro 1|speed 0.12'), 'wait:1.6', 'shot:6_duo', c('as 1', 'speed 1')].join(';');
 const SHOTS = {
   pc: ['1920x1080', [], [
     c('look fox buggy 3', 'go page build'), 'wait:1.6', 'shot:1_build',
     race('beach'), c('skip 5', 'at 70 -1|pack 7 -2.6 11 -1 16 -3 -5 -3.4 22 0.5 28 -2 -9 -2|item rocket|nitro 1|speed 0.12'), 'wait:1.6', 'shot:2_race',
     c('look cat ufo 3'), race('sky'), c('skip 6', 'at 185 -1|pack 8 -2.6 13 1 19 -3 -6 -3.4 26 0.5 32 -2 -9 -2|item nitro|nitro 1|speed 0.12'), 'wait:1.6', 'shot:4_sky',
+    c('look ghost hotrod 3'), KNOCK, 'shot:7_knock',
     c('look penguin bath 3'), race('farm'), c('skip 3', SLOW, 'wait drift 1', 'item bomb|pack 9 -2 13 1.4 18 -1 24 2 30 0 36 -2 42 0'), 'wait:1.3', 'shot:5_drift',
-    c('speed 1', 'go leave'), calm, c('look shark truck 3', 'go page garage', 'go tab kart'), 'wait:1.4', 'shot:7_garage',
     c('look fox buggy 3', 'podium frog panda'), 'wait:4', 'shot:8_podium']],
   phone: ['960x540', ['--touch=1', '--dpr=2'], [
     c('look bull hotrod 3'), race('mine'), c('skip 4', SLOW, 'wait drift 1', 'item nitro3 3'), 'wait:1.3', 'shot:1_mine',
     c('look frog coco 3'), race('castle'), c('skip 12', 'at 470 0', 'speed 0.3', 'nitro 1', 'item coconut'), 'wait:1.2', 'shot:2_castle',
     c('speed 1', 'go leave'), calm, c('go page build'), 'wait:1.4', 'shot:3_build']],
 };
-SHOTS.play = ['960x540', ['--touch=1', '--dpr=2'], SHOTS.pc[2]];
+SHOTS.play = ['960x540', ['--touch=1', '--dpr=2'], [...SHOTS.pc[2]]];
+SHOTS.pc[2].push(DUO);
 // Взрыв и прыжок ловить на ходу трудно, поэтому это кадры ролика (tools/kart/trailer/shoot.js): надписей на них нет, подходят всем языкам.
 const FRAMES = { '3_smash': 'smash_mine/00044.jpg', '6_glide': 'race_snow/00030.jpg' };
 function screens(bundle, langs, only) { // only: --pc, --phone или --play, переснять часть
@@ -81,6 +86,7 @@ function screens(bundle, langs, only) { // only: --pc, --phone или --play, п
     if (r.status !== 0 || bad.length) { console.error(bad.join('\n') || r.stderr); process.exitCode = 1; }
     for (const f of fs.readdirSync(raw).filter(f => f.endsWith('.png'))) spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(raw, f), '-q:v', '2', path.join(dir, `${name}${f.replace(/_\d+x\d+\.png$/, '.jpg')}`)]);
     if (kind !== 'phone') for (const [shot, frame] of Object.entries(FRAMES)) {
+      if (kind === 'pc' && shot === '6_glide') continue; // на компьютере шестой снимок занят игрой вдвоём
       const f = path.join(ROOT, 'dist', 'trailer', 'clips', frame);
       if (fs.existsSync(f)) fs.copyFileSync(f, path.join(dir, `${name}${shot}.jpg`)); else console.error('нет кадра ' + frame + ': сначала shoot.js');
     }

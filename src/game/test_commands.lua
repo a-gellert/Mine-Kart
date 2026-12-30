@@ -15,19 +15,26 @@ function M.run(line, c)
 	local s = c.scene.current()
 	local n = a[1]
 	local k = s and s.me
-	if n == "skip" then
+	if s and s.duo then k = s.race.humans[M.who or 1] end
+	if n == "as" then M.who = a[2] -- of two players: whom the next commands are about
+	elseif n == "clock" then s.race.knock.t = a[2]
+	elseif n == "lead" then -- in front of everybody
+		local q = s.race.order[1]
+		put(s, k, q.s + (a[2] or 12), 0, k.ph.vmax * 0.9)
+		k.lap = q.lap c.cam.reset(k, s.duo and k.pn or 1)
+	elseif n == "skip" then
 		-- the race goes on without the picture; the player is driven by the computer
-		if s.state == "intro" then s.state = "run" c.cam.reset(k) end
+		if s.state == "intro" then s.state = "run" c.cam.reset(k, s.duo and k.pn or 1) end
 		local was = k.auto
-		k.auto = true
+		for _, q in ipairs(s.race.humans) do q.auto = true end
 		for _ = 1, a[2] * 60 do
 			s.race:step()
-			if k.finished then break end
+			if k.finished and not s.duo or k.out and not s.duo or s.race.phase == "over" then break end
 			if s.rec and s.race.phase == "race" then require("src.game.ghost").mark(s.rec, k) end
 		end
 		s.race:drain()
-		k.auto = was
-		c.cam.reset(k)
+		for _, q in ipairs(s.race.humans) do q.auto = was end
+		for i, q in ipairs(s.race.humans) do c.cam.reset(q, i) end
 	elseif n == "lap" then k.lap, k.laps = 1, 1 for _, q in ipairs(s.race.karts) do q.lap = 1 end
 	elseif n == "laps" then s.race.laps = a[2]
 	elseif n == "auto" then k.auto = a[2] ~= 0
@@ -40,14 +47,14 @@ function M.run(line, c)
 			if (a[2] == "drift" and k.tier >= (a[3] or 1)) or (a[2] == "boost" and k.boost > 0.5) or (a[2] == "air" and not k.ground and not k.hop and k.air > 0.25) or (a[2] == "glide" and k.glide and k.air > 0.8) or (a[2] == "stun" and k.stun > 0.6) or (a[2] == "loot" and (function() for _, e in ipairs(s.race.loot) do if not e.off then local d = (e.s - k.s) % s.track.length if k.road == 1 and d > 8 and d < 12 then return true end end end end)())
 				or (a[2] == "at" and k.s > a[3] and k.s < a[3] + 12) or k.finished then break end
 		end
-		c.cam.reset(k)
+		c.cam.reset(k, s.duo and k.pn or 1)
 	elseif n == "item" then k.item, k.count = a[2], a[3] or 1
 	elseif n == "use" then c.items.use(s.race, a[2] and s.race.karts[a[2]] or k, true)
 	elseif n == "foe" then local q = s.race.karts[a[2]] q.item, q.count = a[3], 1 c.items.use(s.race, q, true)
 	elseif n == "var" then c.app.variant = a[2]
 	elseif n == "speed" then s.speed = a[2]
 	-- for the camera: "at 120 -2" puts the player on the road, "pack 9 2 -6 -1 …" puts the rivals around (metres ahead, metres aside)
-	elseif n == "at" then put(s, k, a[2], a[3] or 0, k.ph.vmax * 0.95) c.cam.reset(k)
+	elseif n == "at" then put(s, k, a[2], a[3] or 0, k.ph.vmax * 0.95) c.cam.reset(k, s.duo and k.pn or 1)
 	elseif n == "pack" then
 		for i, q in ipairs(s.race.karts) do if q ~= k and a[i * 2 + 1] then put(s, q, k.s + a[i * 2], a[i * 2 + 1], k.v) end end
 	elseif n == "strike" then k.inv = 0 s.race:hit(s.race.karts[a[2]], a[3] or "flip", k, "blast")
@@ -58,6 +65,11 @@ function M.run(line, c)
 	elseif n == "later" then film.later(a[2], table.concat(a, " ", 3), c, M.run)
 	elseif n == "film" then film.start(c, a)
 	elseif n == "craft" then film.craft(a[2], a[3] or 3)
+	elseif n == "fit" then -- fit cannon 3 spring 4: blocks of the kart that is driven now instead of its upper ones
+		local list = c.P.blueprint()
+		local at = -2
+		for i = 2, #a, 2 do for _ = 1, a[i + 1] do at = at + 4 list[at % #list + 1][2] = a[i] end end
+		c.P.set_blueprint(c.P.data.kart, list)
 	elseif n == "photo" then c.app.photo = a[2] ~= 0
 	elseif n == "blocks" then for _, b in ipairs(require("src.data.blocks_db").list) do if not b.free then c.P.data.blocks[b.id] = a[2] end end c.app.redraw()
 	elseif n == "hide" or n == "show" then msg.post(msg.url("track_" .. c.P.data.track, "/track", a[2]), n == "hide" and "disable" or "enable")

@@ -12,9 +12,9 @@ local function look(self, m)
 			self.pieces[i] = { url = msg.url("#" .. file), id = hash(piece), on = true }
 		end
 	end
-	local bits = d.rows[m.row]
+	local bits, more = d.rows[m.row], d.rows[m.row2 or m.row]
 	for i, q in ipairs(self.pieces) do
-		local on = not bits or bits:byte(i) == 49
+		local on = not bits or bits:byte(i) == 49 or more:byte(i) == 49
 		if on ~= q.on then
 			q.on = on
 			model.set_mesh_enabled(q.url, q.id, on)

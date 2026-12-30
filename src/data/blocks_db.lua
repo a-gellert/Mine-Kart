@@ -24,6 +24,10 @@ M.list = {
 	{ id = "obsidian", code = "q", tile = "obsidian", w = 1.8, hp = 5, pack = 4, price = 400 },
 	{ id = "gold", code = "r", tile = "gold", w = 1.4, hp = 1.6, pack = 2, price = 500 },
 	{ id = "diamond", code = "s", tile = "diamond", w = 0.5, hp = 4, pack = 1, price = 600 },
+	{ id = "spring", code = "t", tile = "spring", top = "spring_top", w = 0.4, hp = 1.2, pack = 3, price = 260 },
+	{ id = "prop", code = "u", tile = "prop", top = "prop_top", w = 0.3, hp = 0.6, pack = 3, price = 280 },
+	{ id = "spikes", code = "v", tile = "spikes", w = 0.8, hp = 2, pack = 3, price = 320 },
+	{ id = "cannon", code = "w", tile = "cannon", top = "cannon_top", w = 1.2, hp = 1.6, pack = 1, price = 380 },
 }
 M.by_id, M.by_code = {}, {}
 for i, b in ipairs(M.list) do
@@ -41,10 +45,10 @@ M.loot = {
 	snow = { "ice", "iron", "glass", "motor" },
 	mine = { "stone", "iron", "dynamite", "gold", "obsidian" },
 	neon = { "glow", "motor", "magnet", "spark", "diamond" },
-	desert = { "stone", "gold", "rubber", "glass" },
-	farm = { "wood", "rubber", "motor", "slime" },
-	castle = { "obsidian", "iron", "spark", "dynamite" },
-	sky = { "cloud", "magnet", "glow", "diamond" },
+	desert = { "stone", "spikes", "rubber", "gold" },
+	farm = { "wood", "spring", "motor", "slime" },
+	castle = { "iron", "cannon", "spark", "obsidian" },
+	sky = { "cloud", "prop", "magnet", "diamond" },
 }
 
 return M

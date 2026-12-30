@@ -1,0 +1,3 @@
+sound: "/art/audio/sheep.ogg"
+group: "master"
+gain: 1.0

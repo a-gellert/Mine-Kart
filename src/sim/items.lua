@@ -44,6 +44,7 @@ end
 function M.loot(race, n)
 	race.loot = {}
 	if race.no_items or not race.me then return end
+	n = n + #race.humans - 1
 	local t, rnd = race.track, rng.new((race.seed or 1) + 5)
 	local r = t.main
 	for i = 1, n do
@@ -92,7 +93,7 @@ local function weight(w, f)
 end
 
 function M.roll(race, k)
-	local n = #race.karts
+	local n = race.alive
 	local f = n > 1 and (k.place - 1) / (n - 1) or 0
 	local total, W = 0, {}
 	for i, it in ipairs(db.list) do
@@ -191,6 +192,82 @@ function special.robot(race, k, p)
 	end
 end
 
+--- Nobody touches the ghost; the ones it drives through drop what they hold.
+function special.ghost(race, k, p)
+	k.ghost, k.scared = p.time, {}
+	race:emit("ghost", k)
+	race:give_boost(k, 0.8, 1.24, "ghost")
+end
+function M.scare(race, k, q)
+	if q.ghost > 0 or q.star > 0 or q.rocket > 0 or k.scared[q] then return end
+	k.scared[q] = true
+	if q.shield > 0 then return end
+	if q.item then q.item, q.next_item = nil, nil end
+	q.v, q.boost = q.v * 0.72, 0
+	k.stat.hits = k.stat.hits + 1
+	race:emit("scare", q, k)
+end
+--- The one ahead is caught with a bandage; the leader ties up the one behind.
+function special.mummy(race, k, p)
+	local best, bd
+	for _, q in ipairs(race.karts) do
+		local d = q.dist - k.dist
+		if q ~= k and q.resp <= 0 and not q.finished and q.star <= 0 and q.rocket <= 0 and q.ghost <= 0 and d > 5 and d < p.range and (not bd or d < bd) then best, bd = q, d end
+	end
+	if best and best.shield > 0 then best.shield = 0 race:emit("pop", best, k) best = nil race:give_boost(k, 0.8, 1.24, "hook") return end
+	if best then
+		k.hook, k.hook_t = best, p.time
+		k.stat.hits = k.stat.hits + 1
+		race:emit("hook", k, best)
+		race:give_boost(k, 0.3, 1.5, "hook")
+		return
+	end
+	for _, q in ipairs(race.karts) do
+		local d = k.dist - q.dist
+		if q ~= k and q.resp <= 0 and d >= -5 and d < p.range * 0.6 and (not bd or d < bd) then best, bd = q, d end
+	end
+	if best and race:hit(best, "spin", k, "hook") then best.tied = p.tie end
+	race:give_boost(k, 0.8, 1.24, "hook")
+end
+--- Three sheep run in front of the kart and knock down whoever is there.
+function special.sheep(race, k, p)
+	for i = -1, 1 do
+		local e = { kind = "lamb", owner = k, road = k.road, s = k.s + 3, u = k.u + i * 0.8, ku = i * p.wide, v = max(k.v, 12) + p.speed, life = p.life + i * 0.1, r = p.r, t = i * 0.2, done = {} }
+		place(race, e)
+		add(race, e)
+	end
+	race:give_boost(k, 0.8, 1.24, "sheep")
+end
+--- A dash along the rainbow: drives by itself, very fast.
+function special.unicorn(race, k, p) k.rocket, k.rpow, k.rkind = p.time, p.power, "rainbow" race:emit("rainbow", k) end
+
+-- ------------------------------------------------------------------- blocks that fight
+--- Spikes of q: a flat tyre for k.
+function M.prick(race, k, q)
+	local a = q.ph.spikes
+	if a < 0.1 or k.inv > 0 or k.shield > 0 or k.star > 0 or k.rocket > 0 or k.flat > 0 then return end
+	k.flat = 1.0 + 2.2 * a
+	q.stat.hits = q.stat.hits + 1
+	race:emit("flat", k, q)
+end
+
+--- Cannons shoot by themselves at the one ahead.
+local function cannon(race, k, dt)
+	k.gun = k.gun - dt
+	if k.gun > 0 or k.stun > 0 or k.finished or not k.ground then return end
+	local best, bd
+	for _, q in ipairs(race.karts) do
+		local d = q.dist - k.dist
+		if q ~= k and q.road == k.road and q.resp <= 0 and q.ghost <= 0 and d > 4 and d < db.ball.range and abs(q.u - k.u) < 4 + d * 0.14 and (not bd or d < bd) then best, bd = q, d end
+	end
+	if not best then return end
+	k.gun = db.ball.slow - (db.ball.slow - db.ball.fast) * k.ph.cannon
+	local e = { kind = "ball", owner = k, target = best, road = k.road, s = k.s + 2, u = k.u, v = max(k.v, 10) + db.ball.speed, life = db.ball.life, r = db.ball.r }
+	place(race, e, 0.9)
+	add(race, e)
+	race:emit("shot", k, e)
+end
+
 local use = {}
 function use.nitro(race, k) race:give_boost(k, db.nitro.time * k.ph.boost, db.nitro.power, "nitro") end
 use.nitro3 = use.nitro
@@ -284,6 +361,7 @@ function M.kart(race, k, dt)
 		if k.item == "slime" and k.inp.front then back = false elseif k.item == "slime" then back = true end
 		M.use(race, k, back)
 	end
+	if k.ph.cannon > 0 and race.time > 4 then cannon(race, k, dt) end
 	if k.fire > 0 then
 		k.fire = max(0, k.fire - dt)
 		k.fire_t = k.fire_t - dt
@@ -298,7 +376,7 @@ function M.kart(race, k, dt)
 	end
 end
 
-local function touch(k, e, r, h) return k.resp <= 0 and (k.x - e.x) ^ 2 + (k.z - e.z) ^ 2 < r * r and abs(k.y - e.y) < (h or 1.8) end
+local function touch(k, e, r, h) return k.resp <= 0 and k.ghost <= 0 and (k.x - e.x) ^ 2 + (k.z - e.z) ^ 2 < r * r and abs(k.y - e.y) < (h or 1.8) end
 
 local function kill(race, e, how)
 	if e.dead then return end
@@ -395,9 +473,40 @@ function step.wave(race, e, dt)
 		end
 	end
 end
+function step.lamb(race, e, dt)
+	e.t = e.t + dt
+	local r = race.track.roads[e.road]
+	local lo, hi = T.limits(r, e.i)
+	e.off = min(1, (e.off or 0.25) + dt * 2)
+	local want = clamp((e.owner.road == e.road and r.line[e.i] * 0.4 or 0) + e.ku, lo + 1, hi - 1)
+	e.u = e.u + clamp(want - e.u, -6 * dt, 6 * dt)
+	run(race, e, dt, abs(sin(e.t * 9)) * 0.7)
+	for _, k in ipairs(race.karts) do
+		if k ~= e.owner and touch(k, e, e.r + 0.8, 2.4) then
+			race:hit(k, "flip", e.owner, "sheep")
+			return kill(race, e, "hit")
+		end
+	end
+end
+function step.ball(race, e, dt)
+	local q = e.target
+	if q.road == e.road then e.u = e.u + clamp(q.u - e.u, -7 * dt, 7 * dt) end
+	run(race, e, dt, 0.9)
+	for _, k in ipairs(race.karts) do
+		if k ~= e.owner and touch(k, e, e.r + 0.8, 2.2) then
+			if k.star <= 0 and k.rocket <= 0 and k.shield <= 0 and k.inv <= 0 then
+				k.v = k.v * 0.78
+				e.owner.stat.hits = e.owner.stat.hits + 1
+				race:emit("ball_hit", k, e)
+				race:smash(k, 2, -sin(k.yaw), -cos(k.yaw))
+			end
+			return kill(race, e, "hit")
+		end
+	end
+end
 function step.gull(race, e, dt)
 	local q = e.target
-	if q.finished then return kill(race, e, "away") end
+	if q.finished or q.out then return kill(race, e, "away") end
 	local d = race.track:ahead(e.s, q.prog)
 	e.v = d > 40 and 85 or max(46, q.v + 14)
 	e.u = e.u + clamp(q.u - e.u, -9 * dt, 9 * dt)
@@ -454,15 +563,14 @@ function M.step(race, dt)
 			end
 		end
 	end
-	local me = race.me
-	for _, e in ipairs(race.loot) do
+	for _, me in ipairs(race.humans) do for _, e in ipairs(race.loot) do
 		if not e.off and me.resp <= 0 and abs(me.y - e.y) < 2.6 and (me.x - e.x) ^ 2 + (me.z - e.z) ^ 2 < (2.1 + 2.6 * me.ph.magnet) ^ 2 then
 			e.off = true
 			me.loot = me.loot or {}
 			me.loot[#me.loot + 1] = e.id
 			race:emit("loot", me, e)
 		end
-	end
+	end end
 	for _, e in ipairs(race.movers) do
 		local w = (race.time / e.period + e.phase) % 1
 		local f = 0.5 - 0.5 * cos(w * 2 * math.pi)

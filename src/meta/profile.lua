@@ -36,6 +36,7 @@ function M.defaults()
 		gift = { day = 0, streak = 0 }, free = { day = 0, count = 0, t = 0 },
 		races = 0, wins = 0, points = 0, earned = 0, hits = 0, losses_row = 0,
 		tips = {}, bought = {}, noads = false, class = 1, cup = 1, track = "beach",
+		two = { driver = "frog", kart = "buggy", knock = false }, -- the second player on the same screen
 		settings = { sound = true, music = true, shake = true, left = false, steer = "buttons", assist = true, tilt = false },
 	}
 	add_blocks(d, START)
@@ -93,6 +94,7 @@ function M.sane(raw)
 		d.cup = PLACE[d.cup] or 1
 	end
 	for k, v in pairs(d.cups) do d.cups[k] = int(v, 0, 3) end
+	if d.tips.knock then d.tips.knock = int(d.tips.knock, 0, 9) end
 	if not cups.track_n[d.track] then d.track = "beach" end
 	d.class, d.cup, d.opened = int(d.class, 1, #cups.classes), int(d.cup, 1, #cups.cups), int(d.opened, 0, #cups.cups)
 	return d
@@ -248,6 +250,35 @@ function M.look(over)
 	over = over or {}
 	local kart = over.kart or d.kart
 	return { driver = over.driver or d.driver, kart = kart, levels = over.levels or M.levels(kart), build = d.karts[kart] and d.build[kart] or nil, paint = over.paint or d.paint[kart] or "stock", trail = over.trail or d.trail }
+end
+
+--- The second player: only what is owned, never the same driver as the first one.
+function M.second()
+	local d = M.data
+	local t = d.two
+	if not d.karts[t.kart] then t.kart = "buggy" end
+	if not d.drivers[t.driver] or t.driver == d.driver then
+		for _, q in ipairs(drivers.list) do if d.drivers[q.id] and q.id ~= d.driver then t.driver = q.id break end end
+	end
+	return t
+end
+
+--- The next or the previous thing that is owned. n: player.
+function M.turn(n, kind, step)
+	local d, t = M.data, M.second()
+	local list = kind == "kart" and karts.list or drivers.list
+	local have, at = {}, 1
+	local now = n == 1 and d[kind] or t[kind]
+	for _, q in ipairs(list) do
+		if M.owns(kind, q.id) and not (kind == "driver" and q.id == (n == 1 and t.driver or d.driver)) then
+			have[#have + 1] = q.id
+			if q.id == now then at = #have end
+		end
+	end
+	local id = have[(at - 1 + step) % #have + 1]
+	if not id or id == now then return false end
+	if n == 1 then M.wear(kind, id) else t[kind] = id end
+	return true
 end
 
 -- ================================================================ cups

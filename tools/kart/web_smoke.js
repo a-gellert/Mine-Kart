@@ -276,7 +276,7 @@ srv.listen(PORT, '127.0.0.1', async () => {
     F6: 117, F7: 118, F8: 119, F9: 120, F10: 121, KeyQ: 81, KeyA: 65, KeyD: 68, KeyW: 87, KeyS: 83, KeyE: 69, KeyR: 82, KeyF: 70, KeyC: 67, KeyP: 80, ShiftLeft: 16, Tab: 9, Digit1: 49, Digit2: 50, Backspace: 8,
   };
   const key = async (name, type) => {
-    const code = KEYS[name] || name.toUpperCase().charCodeAt(0);
+    const code = KEYS[name] || name.replace(/^Key/, '').toUpperCase().charCodeAt(0);
     await cdp('Input.dispatchKeyEvent', { type, key: name === 'Space' ? ' ' : name, code: name, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code });
   };
   const setHidden = hidden => evalJs(`(function(){

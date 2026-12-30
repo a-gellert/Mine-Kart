@@ -82,6 +82,28 @@ R.free_take(g, 5000, zone)
 wait, left = R.free_state(g, 5060, zone)
 ok(wait == shop.free.wait - 60 and left == shop.free.day - 1, "video waits")
 
+-- two players on one screen: only what is owned, never the same driver
+P.data = P.defaults()
+ok(P.second().driver == "frog" and P.second().kart == "buggy", "second player from the start")
+P.data.driver = "frog"
+ok(P.second().driver == "fox", "the second one gives way to the first")
+ok(not P.turn(2, "driver", 1), "nobody else to choose")
+P.data.drivers.panda = true
+ok(P.turn(2, "driver", 1) and P.second().driver == "panda" and P.turn(1, "driver", -1) and P.data.driver == "fox", "arrows skip what is taken")
+ok(not P.turn(1, "kart", 1), "a single kart stays")
+local odd = P.defaults()
+odd.two = { driver = "unicorn", kart = "ufo", knock = true }
+P.data = P.sane(odd)
+ok(P.second().driver == "frog" and P.second().kart == "buggy" and P.data.two.knock, "a strange save of the second player")
+odd = P.defaults()
+odd.two = 5
+P.data = P.sane(odd)
+ok(P.second().kart == "buggy", "a broken save of the second player")
+odd = P.defaults()
+odd.two = nil
+P.data = P.sane(odd)
+ok(P.second().kart == "buggy", "an old save without the second player")
+
 -- how long does it take: a player with places around the third, 40 % of videos taken
 P.data = P.defaults()
 local total = 0

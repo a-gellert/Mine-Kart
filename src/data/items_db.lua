@@ -24,9 +24,11 @@ return {
 	storm = { time = 4.2, slow = 0.72 },
 	rocket = { time = 4.6, power = 1.42 },
 	gull = { speed = 46 },
+	ball = { speed = 34, life = 1.8, r = 0.6, range = 46, slow = 8, fast = 3 }, -- of the cannon block: seconds between shots
 	special = {
 		fox = { time = 2.6, power = 1.28 }, panda = { time = 4.5, power = 1.18 }, frog = { up = 12.5, push = 7, r = 9 },
 		penguin = { r = 15, time = 2.0 }, shark = { speed = 26, life = 2.6, w = 6.5 }, cat = { time = 6.0, r = 26 },
 		bull = { time = 3.2, power = 1.30 }, robot = { range = 90, time = 2.4 },
+		ghost = { time = 4.5 }, mummy = { range = 65, time = 2.2, tie = 2.6 }, sheep = { speed = 13, life = 3.4, r = 0.9, wide = 3.2 }, unicorn = { time = 2.2, power = 1.62 },
 	},
 }

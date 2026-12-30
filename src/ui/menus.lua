@@ -66,16 +66,21 @@ function pages.home()
 	gui.animate(logo, "scale", v3(1.035, 1.035, 1), gui.EASING_INOUTSINE, 1.6, 0, nil, gui.PLAYBACK_LOOP_PINGPONG)
 	-- races
 	local x = W - 300
-	local go = K.button({ id = "cups", x = x, y = 520, w = 520, h = 196, kind = "main", text = tr("m_cups"), size = 74, icon = "s_trophy", isize = 96, on = send("page", "cups") })
+	local go = K.button({ id = "cups", x = x, y = 528, w = 520, h = 190, kind = "main", text = tr("m_cups"), size = 74, icon = "s_trophy", isize = 96, on = send("page", "cups") })
 	for _, n in ipairs(go.nodes) do gui.animate(n, "scale", gui.get_scale(n) * 1.03, gui.EASING_INOUTSINE, 0.8, 0, nil, gui.PLAYBACK_LOOP_PINGPONG) end
-	K.button({ id = "quick", x = x, y = 342, w = 520, h = 130, kind = "blue", text = tr("m_quick"), size = 48, icon = "s_flag", isize = 66, on = send("page", "quick") })
-	K.button({ id = "trial", x = x, y = 200, w = 520, h = 130, kind = "violet", text = tr("m_trial"), size = 48, icon = "s_clock", isize = 66, on = send("page", "trial") })
+	local two = not app.touch -- one keyboard for two: only where there is one
+	K.button({ id = "quick", x = x, y = 366, w = 520, h = 118, kind = "blue", text = tr("m_quick"), size = 46, icon = "s_flag", isize = 62, on = send("page", "quick") })
+	K.button({ id = "knock", x = x, y = 240, w = 520, h = 118, kind = "red", text = tr("m_knock"), size = 46, icon = "i_bomb", icolor = C.white, isize = 78, badge = not P.data.tips.knock or nil, on = send("page", "knock") })
+	K.button({ id = "trial", x = two and x - 133 or x, y = 114, w = two and 254 or 520, h = 118, kind = "violet", text = tr("m_trial"), size = two and 32 or 46, icon = "s_clock", isize = two and 52 or 62, stack = two, on = send("page", "trial") })
+	if two then K.button({ id = "duo", x = x + 133, y = 114, w = 254, h = 118, kind = "green", text = tr("m_duo"), size = 32, icon = "s_two", isize = 58, stack = true, on = send("page", "duo") }) end
 	-- bottom
 	local can = false
 	for _, p in ipairs(karts.parts) do local c = P.upgrade_price(p) if c and c <= P.data.coins then can = true end end
-	K.button({ id = "build", x = 226, y = 116, w = 380, h = 156, kind = "main", text = tr("m_build"), size = 48, icon = "b_panel", icolor = C.white, isize = 92, badge = not P.data.tips.build or nil, on = send("page", "build") })
-	K.button({ id = "garage", x = 580, y = 116, w = 310, h = 150, kind = "green", text = tr("m_garage"), size = 46, icon = "s_wheel", isize = 70, badge = can or nil, on = send("page", "garage") })
-	K.button({ id = "shop", x = 905, y = 116, w = 320, h = 150, kind = "pink", text = tr("m_shop"), size = 42, icon = "s_cart", isize = 62, on = send("page", "shop") })
+	local room = W - 580 -- up to the buttons of the races
+	local q = min(1, room / 1090)
+	K.button({ id = "build", x = 36 + 190 * q, y = 116, w = 380 * q, h = 156, kind = "main", text = tr("m_build"), size = 48, icon = "b_panel", icolor = C.white, isize = 92, badge = not P.data.tips.build or nil, on = send("page", "build") })
+	K.button({ id = "garage", x = 36 + 544 * q, y = 116, w = 310 * q, h = 150, kind = "green", text = tr("m_garage"), size = 46, icon = "s_wheel", isize = 70, badge = can or nil, on = send("page", "garage") })
+	K.button({ id = "shop", x = 36 + 869 * q, y = 116, w = 320 * q, h = 150, kind = "pink", text = tr("m_shop"), size = 42, icon = "s_cart", isize = 62, on = send("page", "shop") })
 	-- left side
 	local _, ready = R.gift_state(P.data, portal.time(), portal.zone())
 	local y = H * 0.56
@@ -128,13 +133,13 @@ end
 -- ============================================================ quick, trial
 local function tracks(mode)
 	local W, H = V.w, V.h
-	K.box(W / 2, H / 2, W * 1.1, H * 1.1, "white", K.hex(mode == "trial" and "4a1a9c" or "0b3a8c", 0.55))
-	top("home", tr(mode == "trial" and "m_trial" or "m_quick"))
+	local one = mode ~= "trial"
+	K.box(W / 2, H / 2, W * 1.1, H * 1.1, "white", K.hex(({ trial = "4a1a9c", knock = "8c1430", duo = "0f6a3c" })[mode] or "0b3a8c", 0.55))
+	top(mode == "duo" and "duo" or "home", tr("m_" .. mode))
 	local mirror = app.mirror and P.mirror_open() or false
-	if mode == "quick" then classes(H - 216) end
-	local mx = mode == "quick" and W - 150 or W / 2
+	if one then classes(H - 216) end
 	if P.mirror_open() then
-		K.button({ id = "mirror", x = mode == "quick" and W - 190 or W / 2, y = H - 216, w = 300, h = 88, img = mirror and "tab_on" or "tab", icon = "s_mirror", isize = 50, text = tr("mirror"), size = 34, on = send("mirror", not mirror) })
+		K.button({ id = "mirror", x = one and W - 190 or W / 2, y = H - 216, w = 300, h = 88, img = mirror and "tab_on" or "tab", icon = "s_mirror", isize = 50, text = tr("mirror"), size = 34, on = send("mirror", not mirror) })
 	end
 	-- two rows; what does not fit is scrolled sideways
 	local cols, gap = math.ceil(#cups.tracks / 2), 18
@@ -168,6 +173,43 @@ local function tracks(mode)
 end
 function pages.quick() tracks("quick") end
 function pages.trial() tracks("trial") end
+function pages.knock() tracks("knock") end
+function pages.duo_tracks() tracks("duo") end
+
+-- ================================================================ two players
+--- Who drives what: arrows go through what has been bought. The second one is kept apart from the first one.
+function pages.duo()
+	local W, H = V.w, V.h
+	K.box(W / 2, H / 2, W * 1.1, H * 1.1, "white", K.hex("0f6a3c", 0.60))
+	top("home", tr("m_duo"))
+	local two = P.second()
+	local cw = min(700, (W - 120) / 2)
+	for n = 1, 2 do
+		local x, y = W / 2 + (n * 2 - 3) * (cw / 2 + 18), H / 2 + 24
+		local col = require("src.ui.hud2").COLORS[n]
+		local driver, kart = n == 1 and P.data.driver or two.driver, n == 1 and P.data.kart or two.kart
+		K.box(x, y, cw, 640, "card")
+		K.box(x, y + 268, cw - 60, 76, "soft", col, { slice = 18 })
+		K.text(x, y + 269, tr("player_n", n), 44, C.white, { w = cw - 120 })
+		local function row(kind, yy, icon, size, name)
+			K.icon(x, yy, size, icon)
+			K.text(x, yy - 92, name, 32, C.white, { w = cw - 260 })
+			K.button({ id = kind .. n .. "_prev", x = x - cw / 2 + 84, y = yy - 12, w = 104, h = 120, kind = "blue", icon = "s_back", isize = 50, on = send("two", { n, kind, -1 }) })
+			K.button({ id = kind .. n .. "_next", x = x + cw / 2 - 84, y = yy - 12, w = 104, h = 120, kind = "blue", icon = "s_next", isize = 50, on = send("two", { n, kind, 1 }) })
+		end
+		row("driver", y + 138, "d_" .. driver, 150, tr("n_" .. driver))
+		row("kart", y - 76, "k_" .. kart, 158, tr("k_" .. kart))
+		K.box(x, y - 248, cw - 44, 120, "soft", C.navy, { slice = 18 })
+		K.text(x, y - 232, tr("duo_keys" .. n), 27, C.white, { wrap = true, w = cw - 80, h = 76 })
+		K.text(x, y - 288, tr(n == 2 and "duo_pad" or "duo_gas"), 24, C.gold, { w = cw - 80 })
+	end
+	local bw = 330
+	for i, id in ipairs({ "duo_race", "m_knock" }) do
+		local on = (i == 2) == (two.knock == true)
+		K.button({ id = id, x = W / 2 - 420 + (i - 1) * (bw + 12), y = 90, w = bw, h = 108, img = on and "tab_on" or "tab", text = tr(id), size = 34, icon = i == 1 and "s_flag" or "i_bomb", icolor = C.white, isize = 54, on = send("two_knock", i == 2) })
+	end
+	K.button({ id = "next", x = W / 2 + 390, y = 92, w = 440, h = 136, kind = "main", text = tr("duo_go"), size = 48, icon = "s_next", isize = 60, on = send("page", "duo_tracks") })
+end
 
 -- ================================================================== garage
 local TABS = { { "kart", "s_wheel" }, { "driver", "s_person" }, { "up", "s_up" }, { "paint", "s_brush" }, { "trail", "s_bolt" } }
@@ -325,7 +367,8 @@ function pages.build()
 	local px = W - pw / 2 - 20
 	local ptop = H - 150
 	-- the chosen block: what it does, how many are left, where to get more
-	local ch = 300
+	local cols, gap = 5, 2
+	local ch = 276
 	K.box(px, 20 + ch / 2, pw, ch, "panel")
 	local tint = id == "panel" and 1 or id == "panel2" and 2
 	local fp = shop.by.paint[P.data.paint[Wk.kart] or "stock"]
@@ -349,12 +392,11 @@ function pages.build()
 	-- the palette
 	local ph = ptop - ch - 34
 	K.box(px, 34 + ch + ph / 2, pw, ph, "panel")
-	local cols = 5
 	local cw = (pw - 56) / cols
 	local rows = math.ceil(#blocks.list / cols)
-	K.scroll("blocks", px - pw / 2 + 22, ptop - 22, pw - 56, ph - 44, rows * (cw + 8), function()
+	K.scroll("blocks", px - pw / 2 + 22, ptop - 22, pw - 56, ph - 44, rows * (cw + gap), function()
 		for i, q in ipairs(blocks.list) do
-			local x, y = ((i - 1) % cols + 0.5) * cw, -(floor((i - 1) / cols) + 0.5) * (cw + 8)
+			local x, y = ((i - 1) % cols + 0.5) * cw, -(floor((i - 1) / cols) + 0.5) * (cw + gap)
 			local left = Wk.left(q.id)
 			K.button({ id = "b_" .. q.id, x = x, y = y, w = cw - 8, h = cw, img = id == q.id and Wk.tool == "put" and "card_on" or "card", on = send("block", q.id) })
 			pic(x, y + (q.free and 0 or 10), cw * 0.66, q.id, left < 1)

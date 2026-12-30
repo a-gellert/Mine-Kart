@@ -88,6 +88,10 @@ function M.effect(n)
 		magnet = sat(n.magnet, 1, 0.70),
 		gold = sat(n.gold, 0.30, 0.86),
 		glide = sat(n.cloud, 1, 0.84),
+		spring = sat(n.spring, 1, 0.72),   -- a higher hop, a longer push for a trick
+		prop = sat(n.prop, 1, 0.70),       -- faster in the air, comes back sooner after a fall
+		spikes = sat(n.spikes, 1, 0.78),   -- a flat tyre for those who touch the kart
+		cannon = sat(n.cannon, 1, 0.66),   -- shoots at the one ahead by itself
 		w = w, hp = hp,
 	}
 end

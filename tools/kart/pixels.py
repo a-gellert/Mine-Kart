@@ -463,6 +463,57 @@ def tiles():
     dm[3:5, 3:8] = hx("d8fffc")
     dm[10:12, 9:12] = hx("b4fbf6")
     T["diamond"] = dm
+    # ------------------------------------------------ what jumps, flies, pricks and shoots
+    sp = np.tile(hx("2c3350"), (16, 16, 1))
+    for r0, c in ((3, "ffd23a"), (6, "ffb01f"), (9, "ffd23a"), (12, "ffb01f")):  # coils
+        for a in range(2, 14):
+            y = r0 - (1 if a < 6 else 0 if a < 10 else -1)
+            sp[y - 1:y + 1, a] = hx(c)
+            sp[y - 1, a] = hx("fff0a0")
+            sp[y, a] *= 0.86
+    sp[:2] = sp[-2:] = hx("3ecf6a")
+    sp[0] = hx("8df0a4")
+    sp[-1] = hx("2a9a4c")
+    T["spring"] = sp
+    su = bevel(n16(["3ecf6a", "4bdc78", "36c060"], 40, None, 0.5), 0.5, dark=0.22)
+    for a in range(4):  # an arrow up
+        su[4 + a, 7 - a:9 + a] = hx("fffbe0")
+    su[8:12, 6:10] = hx("fffbe0")
+    T["spring_top"] = su
+    pr = bevel(n16(["e8edf6", "f2f6fc", "dbe2ee"], 41, None, 0.5), 0.4, dark=0.2)
+    pr[6:10] = hx("ff5a4a")
+    pr[6] = hx("ff8a7a")
+    pr[9] = hx("c83a30")
+    T["prop"] = pr
+    pt = np.array(bevel(n16(["e8edf6", "f2f6fc", "dbe2ee"], 41, None, 0.5), 0.4, dark=0.2))
+    yy, xx = np.mgrid[0:16, 0:16] - 7.5
+    ang, rad = np.arctan2(yy, xx), np.hypot(yy, xx)
+    bl = (np.sin(ang * 3 + rad * 0.28) > 0.25) & (rad < 7.2)
+    pt[rad < 7.4] = hx("35415f")
+    pt[bl] = hx("ff5a4a")
+    pt[bl & (np.sin(ang * 3 + rad * 0.28) > 0.85)] = hx("ff9a8a")
+    pt[rad < 1.7] = hx("ffd23a")
+    T["prop_top"] = pt
+    sk = bevel(n16(["4a4f62", "535970", "414658"], 42, None, 0.4), 0.3, dark=0.3)
+    for a in (1, 6, 11):
+        for b in (1, 6, 11):
+            for q in range(4):
+                sk[b + q, a + 1 - q // 2:a + 3 + q // 2] = hx("dfe6f2") if q < 3 else hx("a8b2c6")
+            sk[b, a + 1:a + 3] = hx("ff6a5a")
+            sk[b + 1:b + 4, a + 2 + 1] = hx("8a93a8")
+    T["spikes"] = sk
+    cn = bevel(n16(["3a4058", "434a64", "323850"], 43, None, 0.4), 0.3, dark=0.3)
+    cn[rad < 6.6] = hx("ffb02e")
+    cn[rad < 5.4] = hx("8d95a8")
+    cn[rad < 4.3] = hx("151824")
+    cn[(rad < 4.3) & (yy < -1.5)] = hx("2a3044")
+    T["cannon"] = cn
+    ct = bevel(n16(["3a4058", "434a64", "323850"], 44, None, 0.4), 0.3, dark=0.3)
+    ct[2:14, 5:11] = hx("5a6176")
+    ct[2:14, 6] = hx("8d95a8")
+    for q in (3, 8, 12):
+        ct[q, 4:12] = hx("ffb02e")
+    T["cannon_top"] = ct
     return T
 
 

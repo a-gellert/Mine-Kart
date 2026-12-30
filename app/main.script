@@ -47,7 +47,7 @@ local function open_curtain()
 end
 
 -- where the kart stands on the page: middle of the free place (-1 .. 1), distance
-local FRAME = { home = { -0.16, 6.2 }, garage = { -0.50, 6.4, 0.22 }, cups = { 0, 7.5 }, quick = { 0, 7.5 }, trial = { 0, 7.5 }, shop = { 0, 7.5 }, build = { -0.30, 5.2 } }
+local FRAME = { home = { -0.16, 6.2 }, garage = { -0.50, 6.4, 0.22 }, cups = { 0, 7.5 }, quick = { 0, 7.5 }, trial = { 0, 7.5 }, knock = { 0, 7.5 }, duo = { 0, 9.5 }, duo_tracks = { 0, 7.5 }, shop = { 0, 7.5 }, build = { -0.30, 5.2 } }
 
 local function dressed()
 	local v = app.preview or {}
@@ -81,6 +81,7 @@ end
 
 local function menu(name)
 	scene.stop()
+	app.duo = false
 	season, cfg = nil, nil
 	app.popup, app.result, app.final = nil, nil, nil
 	page(name or "home")
@@ -123,7 +124,7 @@ local function race(c, text)
 			P.data.track = c.track
 			app.mode, app.popup, app.result, app.final, app.paused = c.mode, nil, nil, nil, false
 			app.feed = {}
-			scene.start(c)
+			app.duo = scene.start(c).duo
 			app.screen = "race"
 			app.rev = (app.rev or 0) + 1
 			audio.music(c.track)
@@ -134,12 +135,15 @@ local function race(c, text)
 	end)
 end
 
---- The player and seven rivals; he starts from the last row.
-local function racers(rivals, look)
+--- The player and seven rivals (two players and six): people start from the last row.
+local function racers(rivals, look, second)
 	local list = {}
 	for i = #rivals, 1, -1 do local q = rivals[i] list[#list + 1] = { driver = q.driver, kart = q.kart, levels = q.levels, skill = q.skill } end
-	look = look or P.look()
-	list[#list + 1] = { driver = look.driver, kart = look.kart, levels = look.levels, build = look.build, paint = look.paint, trail = look.trail, human = true, assist = P.data.settings.assist and 0.9 or 0 }
+	local function human(q)
+		list[#list + 1] = { driver = q.driver, kart = q.kart, levels = q.levels, build = q.build, paint = q.paint, trail = q.trail, human = true, assist = P.data.settings.assist and 0.9 or 0 }
+	end
+	human(look or P.look())
+	if second then human(second) end
 	return list
 end
 
@@ -160,6 +164,28 @@ local function quick_race(track, mirror, look, tutor)
 		level = tutor and 0 or level_of(class), class = class, seed = os.time() % 65536, look = look, tutor = tutor })
 end
 
+-- Knockout: the last one is out when the time is up. The first time is longer: everybody has to get going.
+local KNOCK = { first = 24, every = 13 }
+local function knock_race(track, mirror)
+	local class = P.data.class
+	race({ mode = "knock", knock = KNOCK, track = track, mirror = mirror, racers = racers(S.rivals(P.data.driver, class, os.time() % 100000 + P.data.races)), laps = cups.laps, base = cups.classes[class].base,
+		level = level_of(class), class = class, seed = os.time() % 65536 })
+end
+
+--- Two players on one screen and six rivals.
+local function duo_race(track, mirror)
+	local class, two = P.data.class, P.second()
+	local a = P.look()
+	local b = P.look({ driver = two.driver, kart = two.kart })
+	if a.kart == b.kart then -- the same kart: other colours, or nobody knows whose is whose
+		for _, q in ipairs(shop.paints) do if q.id ~= a.paint and q.id ~= "stock" then b.paint = q.id break end end
+	end
+	local rivals = {}
+	for _, q in ipairs(S.rivals(a.driver, class, os.time() % 100000 + P.data.races)) do if q.driver ~= b.driver then rivals[#rivals + 1] = q end end
+	if #rivals > 6 then table.remove(rivals, 1) end
+	race({ mode = "duo", knock = two.knock and KNOCK or nil, track = track, mirror = mirror, racers = racers(rivals, a, b), laps = cups.laps, base = cups.classes[class].base, level = cups.classes[class].level, class = class, seed = os.time() % 65536 })
+end
+
 local function trial(track, mirror)
 	local g = ghost.load(track, mirror)
 	local list = racers({})
@@ -167,20 +193,25 @@ local function trial(track, mirror)
 		record = P.data.best[track .. (mirror and "_m" or "")] })
 end
 
-local TIPS = { "tip_l_build", "tip_l_drift", "tip_l_break", "tip_l_start", "tip_l_draft", "tip_l_trick", "tip_l_coins", "tip_l_shield", "tip_l_up" }
+local TIPS = { "tip_l_build", "tip_l_drift", "tip_l_break", "tip_l_start", "tip_l_draft", "tip_l_trick", "tip_l_coins", "tip_l_shield", "tip_l_up", "tip_l_knock" }
 
 local function counters(k, place)
 	local st = k.stat
 	return { race = 1, podium = place <= 3 and 1 or 0, win = place == 1 and 1 or 0, drift = st.drifts, pink = st.pink or 0, hit = st.hits, coin = st.coins, trick = st.tricks, start = st.start and 1 or 0,
-		special = st.special or 0, loot = #(k.loot or {}), clean = st.falls == 0 and st.taken == 0 and 1 or 0, draft = st.drafts or 0 }
+		special = st.special or 0, outlast = cfg.knock and 8 - place or 0, loot = #(k.loot or {}), clean = st.falls == 0 and st.taken == 0 and 1 or 0, draft = st.drafts or 0 }
 end
 
 local function finish()
 	local s = scene.current()
 	local k = s.me
 	local d = P.data
+	local pn -- of two players: the number of the better one, his race goes to the account
+	if s.duo then
+		for _, q in ipairs(s.race.humans) do if q.place <= k.place then k = q end end
+		pn = k.pn
+	end
 	d.races = d.races + 1
-	local r = { mode = cfg.mode, track = cfg.track, class = cfg.class, place = k.place }
+	local r = { mode = cfg.mode, track = cfg.track, class = cfg.class, place = k.place, pn = pn }
 	if cfg.mode == "trial" then
 		local key = cfg.track .. (cfg.mirror and "_m" or "")
 		r.time, r.best = k.finished, d.best[key]
@@ -197,19 +228,21 @@ local function finish()
 		r.coins = { total = sum, place = sum, coins = 0, style = 0 }
 	else
 		r.coins = R.race(k.place, cfg.class, k.stat, k.human and P.effect(k.kart).gold)
-		if P.owns("kart", k.kart) or #(k.loot or {}) > 0 then
-			r.blocks, r.block_n = R.blocks(cfg.track, k.place, k.loot, cfg.seed + d.races)
+		local loot = {}
+		for _, q in ipairs(s.race.humans) do for _, id in ipairs(q.loot or {}) do loot[#loot + 1] = id end end
+		if P.owns("kart", k.kart) or #loot > 0 then
+			r.blocks, r.block_n = R.blocks(cfg.track, k.place, loot, cfg.seed + d.races)
 			for _, q in ipairs(r.blocks) do P.add_block(q[1], q[2]) end
 		end
 		d.points = d.points + cups.points[k.place]
 		d.hits = d.hits + k.stat.hits
 		if k.place == 1 then d.wins = d.wins + 1 end
-		d.losses_row = k.place > 4 and d.losses_row + 1 or 0
+		if not pn then d.losses_row = k.place > 4 and d.losses_row + 1 or 0 end
 		local order = {}
 		r.list = {}
 		for i, q in ipairs(s.race:results()) do
 			order[i] = { driver = q.k.driver, human = q.k.human }
-			r.list[i] = { driver = q.k.driver, me = q.k.human, text = ("%d:%05.2f"):format(math.floor(q.time / 60), q.time % 60) }
+			r.list[i] = { driver = q.k.driver, me = q.k.human, pn = pn and q.k.pn or nil, text = cfg.knock and ("%d:%02d"):format(math.floor(q.time / 60), q.time % 60) or ("%d:%05.2f"):format(math.floor(q.time / 60), q.time % 60) }
 		end
 		if cfg.mode == "cup" then
 			season.before = {}
@@ -226,6 +259,8 @@ local function finish()
 	end
 	P.earn(r.coins.total)
 	P.save()
+	scene.whole(k)
+	app.duo = false
 	app.result, app.screen = r, "result"
 	audio.play(r.place <= 3 and "win" or "lose")
 	audio.music(nil)
@@ -283,12 +318,27 @@ function cmd.cup(a)
 end
 function cmd.quick(a) quick_race(a[1], a[2]) end
 function cmd.trial(a) trial(a[1], a[2]) end
+function cmd.knock(a) knock_race(a[1], a[2]) end
+function cmd.duo(a) duo_race(a[1], a[2]) end
+--- a: player, "driver" or "kart", step
+function cmd.two(a)
+	if not P.turn(a[1], a[2], a[3]) then audio.play("deny") return end
+	P.save(true)
+	if a[1] == 1 then restage() end
+	app.redraw()
+end
+function cmd.two_knock(on) P.data.two.knock = on P.save(true) app.redraw() end
 
 local function after_ad(fn) portal.interstitial(P.data.races, fn) end
 function cmd.again()
 	local c = cfg
 	app.popup = nil
-	after_ad(function() if c.mode == "trial" then trial(c.track, c.mirror) else quick_race(c.track, c.mirror, c.look) end end)
+	after_ad(function()
+		if c.mode == "trial" then trial(c.track, c.mirror)
+		elseif c.mode == "knock" then knock_race(c.track, c.mirror)
+		elseif c.mode == "duo" then duo_race(c.track, c.mirror)
+		else quick_race(c.track, c.mirror, c.look) end
+	end)
 end
 function cmd.next()
 	if app.busy then return end
@@ -298,7 +348,7 @@ function cmd.next()
 		if season.race >= S.count(season) then podium() return end
 		season.race, season.retried = season.race + 1, nil
 		after_ad(cup_race)
-	else after_ad(function() curtain(nil, function() menu(cfg and cfg.mode == "trial" and "trial" or "home") open_curtain() end) end) end
+	else after_ad(function() curtain(nil, function() menu(cfg and (cfg.mode == "trial" or cfg.mode == "duo") and cfg.mode or "home") open_curtain() end) end) end
 end
 function cmd.retry()
 	portal.rewarded("retry", function(ok)
@@ -482,7 +532,10 @@ function cmd.set(a)
 	P.save(true)
 	app.popup_dirty = true
 	local s = scene.current()
-	if s and s.me then s.me.assist = P.data.settings.assist and 0.9 or 0 app.rev = (app.rev or 0) + 1 end
+	if s and s.me then
+		for _, k in ipairs(s.race.humans) do k.assist = P.data.settings.assist and 0.9 or 0 end
+		app.rev = (app.rev or 0) + 1
+	end
 end
 function cmd.lang(code)
 	i18n.set(code)
@@ -533,6 +586,7 @@ end
 function init(self)
 	math.randomseed(os.time())
 	msg.post("/camera#camera", "acquire_camera_focus")
+	cam.split(false)
 	bridge.init()
 	scene.ghost_material = self.ghost_material
 	scene.ghost_block = self.ghost_block
@@ -561,11 +615,14 @@ local function have(list) local n = 0 for _ in pairs(list) do n = n + 1 end retu
 local function report()
 	local s = scene.current()
 	local k = s and s.me
+	local two = s and s.race.humans[2]
 	return { ready = app.screen ~= "boot" and not app.busy, screen = app.screen, page = app.page, popup = app.popup or "", coins = P.data.coins, stars = P.stars(), races = P.data.races, driver = P.data.driver, kart = P.data.kart,
 		lang = i18n.lang, touch = app.touch, state = s and s.state or "", phase = s and s.race.phase or "", t = s and s.race.time or 0, place = k and k.place or 0, lap = k and k.lap or 0, v = k and k.v or 0,
 		item = k and k.item or "", drift = k and k.drift or 0, tier = k and k.tier or 0, boost = k and k.boost or 0, dist = k and k.dist or 0, track = P.data.track, paused = app.paused or false,
 		noads = P.data.noads or false, karts = have(P.data.karts), record = P.data.best.beach or 0, ghost = s and s.gview ~= nil or false,
-		gift = P.data.gift.streak, blocks = W.total or 0, left = W.kart and W.left(W.block) or 0, lost = k and k.stat.lost or 0, loot = k and k.loot and #k.loot or 0, fps = app.fps or 0, curtain = app.curtain and true or false }
+		gift = P.data.gift.streak, blocks = W.total or 0, left = W.kart and W.left(W.block) or 0, lost = k and k.stat.lost or 0, loot = k and k.loot and #k.loot or 0, fps = app.fps or 0, curtain = app.curtain and true or false,
+		mode = app.mode or "", alive = s and s.race.alive or 0, clock = s and s.race.knock and s.race.knock.t or 0, out = k and k.out and true or false, flat = k and k.flat or 0,
+		duo = s and s.duo or false, place2 = two and two.place or 0, v2 = two and two.v or 0, item2 = two and two.item or "", drift2 = two and two.drift or 0, stun2 = two and two.stun or 0, out2 = two and two.out and true or false, p2 = P.data.two.driver .. ":" .. P.data.two.kart }
 end
 
 function on_message(_, id, _, sender) world.message(id, sender) end
@@ -604,8 +661,10 @@ function update(self, dt)
 			local s = scene.current()
 			if app.screen == "race" and s then
 				if s.race.phase == "race" then watch(dt) end
-				if s.race.phase == "race" and not s.me.finished then portal.gameplay_start() end
-				if s.me.finished then
+				local done = s.me.finished or s.me.out
+				if s.duo then done = s.race.phase == "over" end
+				if s.race.phase == "race" and not done then portal.gameplay_start() end
+				if done then
 					over = (over or 0) + slow
 					if over > 3.2 and not app.busy then over = nil finish() end
 				end
